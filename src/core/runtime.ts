@@ -129,6 +129,33 @@ export function step(
       clearConditionFlag();
       break;
     }
+    case "MUL": {
+      const a = popOrThrow(nextState.stack);
+      const b = popOrThrow(nextState.stack);
+      nextState.stack.push(b * a);
+      clearConditionFlag();
+      break;
+    }
+    case "DIV": {
+      const a = popOrThrow(nextState.stack);
+      const b = popOrThrow(nextState.stack);
+      if (a === 0) {
+        throw new Y3RuntimeError("division by zero");
+      }
+      nextState.stack.push(Math.trunc(b / a));
+      clearConditionFlag();
+      break;
+    }
+    case "MOD": {
+      const a = popOrThrow(nextState.stack);
+      const b = popOrThrow(nextState.stack);
+      if (a === 0) {
+        throw new Y3RuntimeError("modulo by zero");
+      }
+      nextState.stack.push(b % a);
+      clearConditionFlag();
+      break;
+    }
     case "COND": {
       const value = popOrThrow(nextState.stack);
       if (value !== 0) {

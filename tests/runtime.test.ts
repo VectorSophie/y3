@@ -204,4 +204,37 @@ describe("runtime", () => {
     const finalState = runProgram(program, initial, { maxSteps: 12 });
     expect(finalState.stepCount).toBe(12);
   });
+
+  it("supports multiply/divide/modulo", () => {
+    const source = `@layer 0
+값은 6이다
+값은 7이다
+값을 곱한다
+값은 5이다
+값을 나눈다
+값은 4이다
+값의 나머지를 구한다
+출력은 값이다`;
+
+    const finalState = runProgram(parseProgram(source));
+    expect(finalState.output).toBe("0");
+  });
+
+  it("throws on division by zero", () => {
+    const source = `@layer 0
+값은 5이다
+값은 0이다
+값을 나눈다`;
+
+    expect(() => runProgram(parseProgram(source))).toThrowError(/division by zero/);
+  });
+
+  it("throws on modulo by zero", () => {
+    const source = `@layer 0
+값은 5이다
+값은 0이다
+값의 나머지를 구한다`;
+
+    expect(() => runProgram(parseProgram(source))).toThrowError(/modulo by zero/);
+  });
 });

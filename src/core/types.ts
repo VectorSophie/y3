@@ -6,6 +6,9 @@ export type Instruction =
   | { type: "ADD" }
   | { type: "SUB" }
   | { type: "POP" }
+  | { type: "MUL" }
+  | { type: "DIV" }
+  | { type: "MOD" }
   | { type: "COND"; direction: Vec3 }
   | { type: "ELSE"; direction: Vec3 }
   | { type: "ROTATE_RIGHT" }

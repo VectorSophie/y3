@@ -12,6 +12,9 @@ const INPUT_PATTERN = /^입력은\s+값이다$/;
 const ADD_PATTERN = /^값을\s+더한다$/;
 const SUB_PATTERN = /^값을\s+뺀다$/;
 const POP_PATTERN = /^값을\s+버린다$/;
+const MUL_PATTERN = /^값을\s+곱한다$/;
+const DIV_PATTERN = /^값을\s+나눈다$/;
+const MOD_PATTERN = /^값의\s+나머지를\s+구한다$/;
 
 const COND_PATTERN = /^조건이면\s+(위로|아래로|왼쪽으로|오른쪽으로|앞으로|뒤로)$/;
 const COND_ANY_PATTERN = /^조건이면\s+(.+)$/;
@@ -76,6 +79,18 @@ function parseInstruction(text: string, lineNumber: number): Instruction {
 
   if (POP_PATTERN.test(text)) {
     return { type: "POP" };
+  }
+
+  if (MUL_PATTERN.test(text)) {
+    return { type: "MUL" };
+  }
+
+  if (DIV_PATTERN.test(text)) {
+    return { type: "DIV" };
+  }
+
+  if (MOD_PATTERN.test(text)) {
+    return { type: "MOD" };
   }
 
   const condMatch = text.match(COND_PATTERN);

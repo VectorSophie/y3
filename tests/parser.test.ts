@@ -80,4 +80,14 @@ describe("parser", () => {
     const program = parseProgram(source);
     expect(program.cells.size).toBe(5);
   });
+
+  it("parses arithmetic completeness instructions", () => {
+    const source = `@layer 0
+값을 곱한다
+값을 나눈다
+값의 나머지를 구한다`;
+
+    const program = parseProgram(source);
+    expect(program.cells.size).toBe(3);
+  });
 });
