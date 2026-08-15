@@ -237,4 +237,30 @@ describe("runtime", () => {
 
     expect(() => runProgram(parseProgram(source))).toThrowError(/modulo by zero/);
   });
+
+  it("divides negative operands by truncating toward zero, not flooring", () => {
+    const source = `@layer 0
+값은 0이다
+값은 7이다
+값을 뺀다
+값은 2이다
+값을 나눈다
+출력은 값이다`;
+
+    const finalState = runProgram(parseProgram(source));
+    expect(finalState.output).toBe("-3");
+  });
+
+  it("computes modulo of a negative operand following the dividend's sign", () => {
+    const source = `@layer 0
+값은 0이다
+값은 7이다
+값을 뺀다
+값은 2이다
+값의 나머지를 구한다
+출력은 값이다`;
+
+    const finalState = runProgram(parseProgram(source));
+    expect(finalState.output).toBe("-1");
+  });
 });
