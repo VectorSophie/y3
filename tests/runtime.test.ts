@@ -386,4 +386,28 @@ describe("runtime", () => {
     expect(finalState.output).toBe("0120120");
     expect(finalState.stepCount).toBe(7);
   });
+
+  it("composes @repeat, @lane, and a comparison conditional in one program", () => {
+    // @repeat pushes 1 then 2; 값이 크면 pops a=2 (top), b=1 (next) - b>a is
+    // 1>2, false, so 아니다 fires and branches 왼쪽으로 onto @lane -1.
+    const source = `@layer 0
+@repeat 2=값은 {i}이다
+값이 크면 오른쪽으로
+아니다 왼쪽으로
+
+@lane 1
+값은 99이다
+값은 99이다
+값은 99이다
+출력은 "R"이다
+
+@lane -1
+값은 99이다
+값은 99이다
+값은 99이다
+출력은 "L"이다`;
+
+    const finalState = runProgram(parseProgram(source));
+    expect(finalState.output).toBe("L");
+  });
 });
