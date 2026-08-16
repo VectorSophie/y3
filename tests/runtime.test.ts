@@ -370,4 +370,20 @@ describe("runtime", () => {
     expect(finalState.halted).toBe(true);
     expect(finalState.stepCount).toBe(5);
   });
+
+  it("wraps a multi-cell range, not just the degenerate single-cell case", () => {
+    // range=1 (a single cell) makes wrapCoordinate always return `min`, which
+    // would still pass even with `value % range` instead of the correct
+    // rebased `(value - min) % range` formula. A 3-row range exercises the
+    // real modulo math and the min-rebasing it depends on.
+    const source = `@topology wrap
+@layer 0
+출력은 "0"이다
+출력은 "1"이다
+출력은 "2"이다`;
+
+    const finalState = runProgram(parseProgram(source), createInitialState(), { maxSteps: 7 });
+    expect(finalState.output).toBe("0120120");
+    expect(finalState.stepCount).toBe(7);
+  });
 });

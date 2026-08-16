@@ -346,6 +346,11 @@ export function step(
     nextState.y += moveDy;
     nextState.z += moveDz;
   }
+  // Gated on the same shouldAutoMove flag as the move above: wrap only
+  // applies to normal directional stepping, not explicit teleports like
+  // PORTAL (which sets shouldAutoMove = false). Any future instruction that
+  // sets shouldAutoMove = false for an unrelated reason will also skip
+  // wrapping - confirm that's intended before adding one.
   if (shouldAutoMove && program.topology === "wrap") {
     nextState.x = wrapCoordinate(nextState.x, program.bounds.minX, program.bounds.maxX);
     nextState.y = wrapCoordinate(nextState.y, program.bounds.minY, program.bounds.maxY);
