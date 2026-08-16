@@ -27,6 +27,10 @@ All v1 grammar remains valid. This document covers only what's new.
 
 ### Arithmetic
 
+Operand order matches `뺀다`: the value popped first (stack top) is the
+right-hand operand, the value popped second is the left-hand operand.
+`값은 6이다 / 값은 3이다 / 값을 나눈다` computes `6 ÷ 3`, not `3 ÷ 6`.
+
 - `값을 곱한다` - multiply
 - `값을 나눈다` - integer divide (truncating), throws on division by zero
 - `값의 나머지를 구한다` - modulo, throws on modulo by zero
