@@ -3,6 +3,7 @@ import { Y3ParseError } from "./errors";
 import type { Cell, Instruction, Program } from "./types";
 
 const LAYER_PATTERN = /^@layer\s+(-?\d+)(?:\s+\[([A-Za-z0-9_-]+)\])?\s*$/;
+const LANE_PATTERN = /^@lane\s+(-?\d+)\s*$/;
 const MACRO_PATTERN = /^@macro\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$/;
 const USE_MACRO_PATTERN = /^@use\s+([A-Za-z_][A-Za-z0-9_]*)\s*$/;
 
@@ -253,8 +254,51 @@ export function parseProgram(source: string): Program {
   const layerMetadata = new Map<number, string | null>();
 
   let currentLayer: number | null = null;
-  const rowIndexByLayer = new Map<number, number>();
-  const lastInstructionByLayer = new Map<number, Instruction>();
+  let currentLane = 0;
+  const rowIndexByLane = new Map<string, number>();
+  const lastInstructionByLane = new Map<string, Instruction>();
+
+  const laneKey = (layer: number, lane: number): string => `${layer}:${lane}`;
+
+  const appendCell = (instruction: Instruction, raw: string, sourceLine: number, rawLine: string): void => {
+    if (currentLayer === null) {
+      throw new Y3ParseError(sourceLine, rawLine, "instruction before first @layer declaration");
+    }
+
+    const key = laneKey(currentLayer, currentLane);
+
+    if (instruction.type === "ELSE") {
+      const previous = lastInstructionByLane.get(key);
+      if (
+        !previous ||
+        (previous.type !== "COND" &&
+          previous.type !== "MEMORY_COND_ZERO" &&
+          previous.type !== "COND_GT" &&
+          previous.type !== "COND_EQ")
+      ) {
+        throw new Y3ParseError(sourceLine, rawLine, "misplaced 아니다. It must immediately follow 조건이면 in same layer");
+      }
+    }
+
+    const y = rowIndexByLane.get(key) ?? 0;
+    const cell: Cell = {
+      x: currentLane,
+      y,
+      z: currentLayer,
+      instruction,
+      raw,
+      sourceLine,
+    };
+
+    const cellKey = keyFor(cell.x, cell.y, cell.z);
+    if (cells.has(cellKey)) {
+      throw new Y3ParseError(sourceLine, rawLine, `duplicate cell coordinate detected at ${cellKey}`);
+    }
+
+    cells.set(cellKey, cell);
+    rowIndexByLane.set(key, y + 1);
+    lastInstructionByLane.set(key, instruction);
+  };
 
   for (let index = 0; index < lines.length; index += 1) {
     const sourceLine = index + 1;
@@ -294,13 +338,30 @@ export function parseProgram(source: string): Program {
       }
 
       currentLayer = Number(layerToken);
+      currentLane = 0;
       const label = layerMatch.at(2) ?? null;
       layerMetadata.set(currentLayer, label);
+      lastInstructionByLane.delete(laneKey(currentLayer, currentLane));
+      continue;
+    }
 
-      if (!rowIndexByLayer.has(currentLayer)) {
-        rowIndexByLayer.set(currentLayer, 0);
+    if (text.startsWith("@lane")) {
+      if (currentLayer === null) {
+        throw new Y3ParseError(sourceLine, rawLine, "lane declared before first @layer");
       }
-      lastInstructionByLayer.delete(currentLayer);
+
+      const laneMatch = text.match(LANE_PATTERN);
+      if (!laneMatch) {
+        throw new Y3ParseError(sourceLine, rawLine, "invalid lane format. Expected: @lane <integer>");
+      }
+
+      const laneToken = laneMatch.at(1);
+      if (!laneToken) {
+        throw new Y3ParseError(sourceLine, rawLine, "invalid lane number");
+      }
+
+      currentLane = Number(laneToken);
+      lastInstructionByLane.delete(laneKey(currentLayer, currentLane));
       continue;
     }
 
@@ -327,38 +388,7 @@ export function parseProgram(source: string): Program {
     }
 
     const instruction = parseInstruction(resolvedText, sourceLine);
-    const y = rowIndexByLayer.get(currentLayer) ?? 0;
-
-    if (instruction.type === "ELSE") {
-      const previous = lastInstructionByLayer.get(currentLayer);
-      if (
-        !previous ||
-        (previous.type !== "COND" &&
-          previous.type !== "MEMORY_COND_ZERO" &&
-          previous.type !== "COND_GT" &&
-          previous.type !== "COND_EQ")
-      ) {
-        throw new Y3ParseError(sourceLine, rawLine, "misplaced 아니다. It must immediately follow 조건이면 in same layer");
-      }
-    }
-
-    const cell: Cell = {
-      x: 0,
-      y,
-      z: currentLayer,
-      instruction,
-      raw: resolvedText,
-      sourceLine,
-    };
-
-    const key = keyFor(cell.x, cell.y, cell.z);
-    if (cells.has(key)) {
-      throw new Y3ParseError(sourceLine, rawLine, `duplicate cell coordinate detected at ${key}`);
-    }
-
-    cells.set(key, cell);
-    rowIndexByLayer.set(currentLayer, y + 1);
-    lastInstructionByLayer.set(currentLayer, instruction);
+    appendCell(instruction, resolvedText, sourceLine, rawLine);
   }
 
   if (cells.size === 0) {

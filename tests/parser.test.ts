@@ -97,4 +97,42 @@ describe("parser", () => {
 
     expect(() => parseProgram(source)).toThrowError(/invalid direction/);
   });
+
+  it("parses @lane to place cells off the x=0 line", () => {
+    const source = `@layer 0
+값은 1이다
+
+@lane 1
+값은 2이다
+값은 3이다
+
+@lane -1
+값은 4이다`;
+
+    const program = parseProgram(source);
+    expect(program.cells.get("0,0,0")?.raw).toBe("값은 1이다");
+    expect(program.cells.get("1,0,0")?.raw).toBe("값은 2이다");
+    expect(program.cells.get("1,1,0")?.raw).toBe("값은 3이다");
+    expect(program.cells.get("-1,0,0")?.raw).toBe("값은 4이다");
+  });
+
+  it("rejects @lane before first @layer", () => {
+    const source = `@lane 1
+값은 1이다`;
+
+    expect(() => parseProgram(source)).toThrowError(/lane declared before first @layer/);
+  });
+
+  it("resets lane to 0 on each @layer switch", () => {
+    const source = `@layer 0
+@lane 1
+값은 1이다
+
+@layer 1
+값은 2이다`;
+
+    const program = parseProgram(source);
+    expect(program.cells.get("1,0,0")?.raw).toBe("값은 1이다");
+    expect(program.cells.get("0,0,1")?.raw).toBe("값은 2이다");
+  });
 });

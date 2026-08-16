@@ -334,4 +334,27 @@ describe("runtime", () => {
     const finalState = runProgram(parseProgram(source));
     expect(finalState.output).toBe("T");
   });
+
+  it("supports x-branching now that lanes are authorable", () => {
+    // 조건이면 오른쪽으로 sits at y=1 (after the single 값은 1이다 push), and an
+    // x-direction branch preserves the pointer's current y-row when it lands -
+    // exactly like z-branching does for @layer. So each lane's real output line
+    // needs one padding line first to also sit at y=1, or the pointer arrives on
+    // an undefined cell and halts silently instead of reaching 출력은.
+    const source = `@layer 0
+값은 1이다
+조건이면 오른쪽으로
+아니다 왼쪽으로
+
+@lane 1
+값은 99이다
+출력은 "R"이다
+
+@lane -1
+값은 99이다
+출력은 "L"이다`;
+
+    const finalState = runProgram(parseProgram(source));
+    expect(finalState.output).toBe("R");
+  });
 });
