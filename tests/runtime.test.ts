@@ -265,6 +265,9 @@ describe("runtime", () => {
   });
 
   it("supports greater-than conditional branch", () => {
+    // The two 값은 99이다 lines in each destination layer are padding, not data:
+    // 값이 크면 fires at y=2 (after two pushes), so the branch target must also
+    // sit at y=2 for the pointer to land on a defined cell instead of halting.
     const source = `@layer 0
 값은 9이다
 값은 3이다
@@ -283,6 +286,32 @@ describe("runtime", () => {
 
     const finalState = runProgram(parseProgram(source));
     expect(finalState.output).toBe("T");
+  });
+
+  it("supports greater-than conditional false branch via 아니다", () => {
+    // 아니다 sits at y=3 here (one row below 값이 크면), so its branch target
+    // needs three padding lines, not two - copying the true-branch test's
+    // two-line padding would silently land on an undefined cell instead.
+    const source = `@layer 0
+값은 3이다
+값은 9이다
+값이 크면 위로
+아니다 아래로
+
+@layer 1
+값은 99이다
+값은 99이다
+값은 99이다
+출력은 "T"이다
+
+@layer -1
+값은 99이다
+값은 99이다
+값은 99이다
+출력은 "F"이다`;
+
+    const finalState = runProgram(parseProgram(source));
+    expect(finalState.output).toBe("F");
   });
 
   it("supports equal conditional branch", () => {
