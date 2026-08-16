@@ -220,6 +220,16 @@ export function App() {
     }, 500);
   };
 
+  const stepForward = () => {
+    stopPlayback();
+    setTraceIndex((prev) => Math.min(prev + 1, trace.length - 1));
+  };
+
+  const stepBackward = () => {
+    stopPlayback();
+    setTraceIndex((prev) => Math.max(prev - 1, 0));
+  };
+
   const handleShare = async () => {
     const url = buildShareUrl(window.location.href, source);
     try {
