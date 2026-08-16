@@ -260,9 +260,16 @@ export function parseProgram(source: string): Program {
 
   const laneKey = (layer: number, lane: number): string => `${layer}:${lane}`;
 
-  const appendCell = (instruction: Instruction, raw: string, sourceLine: number, rawLine: string): void => {
+  // Switching @layer or @lane always forgets the previous conditional at the
+  // target key, so 아니다 can never pair with a COND left over from an earlier
+  // visit to that (layer, lane).
+  const resetLaneTracking = (layer: number, lane: number): void => {
+    lastInstructionByLane.delete(laneKey(layer, lane));
+  };
+
+  const appendCell = (instruction: Instruction, resolvedText: string, sourceLine: number, originalLine: string): void => {
     if (currentLayer === null) {
-      throw new Y3ParseError(sourceLine, rawLine, "instruction before first @layer declaration");
+      throw new Y3ParseError(sourceLine, originalLine, "instruction before first @layer declaration");
     }
 
     const key = laneKey(currentLayer, currentLane);
@@ -276,7 +283,7 @@ export function parseProgram(source: string): Program {
           previous.type !== "COND_GT" &&
           previous.type !== "COND_EQ")
       ) {
-        throw new Y3ParseError(sourceLine, rawLine, "misplaced 아니다. It must immediately follow 조건이면 in same layer");
+        throw new Y3ParseError(sourceLine, originalLine, "misplaced 아니다. It must immediately follow 조건이면 in same layer");
       }
     }
 
@@ -286,13 +293,13 @@ export function parseProgram(source: string): Program {
       y,
       z: currentLayer,
       instruction,
-      raw,
+      raw: resolvedText,
       sourceLine,
     };
 
     const cellKey = keyFor(cell.x, cell.y, cell.z);
     if (cells.has(cellKey)) {
-      throw new Y3ParseError(sourceLine, rawLine, `duplicate cell coordinate detected at ${cellKey}`);
+      throw new Y3ParseError(sourceLine, originalLine, `duplicate cell coordinate detected at ${cellKey}`);
     }
 
     cells.set(cellKey, cell);
@@ -341,7 +348,7 @@ export function parseProgram(source: string): Program {
       currentLane = 0;
       const label = layerMatch.at(2) ?? null;
       layerMetadata.set(currentLayer, label);
-      lastInstructionByLane.delete(laneKey(currentLayer, currentLane));
+      resetLaneTracking(currentLayer, currentLane);
       continue;
     }
 
@@ -361,7 +368,7 @@ export function parseProgram(source: string): Program {
       }
 
       currentLane = Number(laneToken);
-      lastInstructionByLane.delete(laneKey(currentLayer, currentLane));
+      resetLaneTracking(currentLayer, currentLane);
       continue;
     }
 
