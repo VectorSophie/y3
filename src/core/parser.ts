@@ -10,7 +10,6 @@ const REPEAT_PATTERN = /^@repeat\s+(\d+)\s*=\s*(.+)$/;
 
 const PUSH_PATTERN = /^값은\s+(\d+)이다$/;
 const PUSH_ANY_PATTERN = /^값은\s+(.+)이다$/;
-const BARE_NUMBER_PATTERN = /^(\d+)이다$/;
 const INPUT_PATTERN = /^입력은\s+값이다$/;
 const ADD_PATTERN = /^값을\s+더한다$/;
 const SUB_PATTERN = /^값을\s+뺀다$/;
@@ -70,15 +69,6 @@ function parseInstruction(text: string, lineNumber: number): Instruction {
 
   if (PUSH_ANY_PATTERN.test(text)) {
     throw new Y3ParseError(lineNumber, text, "malformed number in PUSH. Expected: 값은 <non-negative integer>이다");
-  }
-
-  const bareNumberMatch = text.match(BARE_NUMBER_PATTERN);
-  if (bareNumberMatch) {
-    const valueToken = bareNumberMatch.at(1);
-    if (!valueToken) {
-      throw new Y3ParseError(lineNumber, text, "malformed number in bare number");
-    }
-    return { type: "PUSH", value: Number(valueToken) };
   }
 
   if (INPUT_PATTERN.test(text)) {

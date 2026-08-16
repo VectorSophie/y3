@@ -138,18 +138,18 @@ describe("parser", () => {
 
   it("expands @repeat into N sequential cells with {i} substituted", () => {
     const source = `@layer 0
-@repeat 3={i}이다`;
+@repeat 3=값은 {i}이다`;
 
     const program = parseProgram(source);
     expect(program.cells.size).toBe(3);
-    expect(program.cells.get("0,0,0")?.raw).toBe("1이다");
-    expect(program.cells.get("0,1,0")?.raw).toBe("2이다");
-    expect(program.cells.get("0,2,0")?.raw).toBe("3이다");
+    expect(program.cells.get("0,0,0")?.raw).toBe("값은 1이다");
+    expect(program.cells.get("0,1,0")?.raw).toBe("값은 2이다");
+    expect(program.cells.get("0,2,0")?.raw).toBe("값은 3이다");
   });
 
   it("rejects @repeat with a count outside 1..10000", () => {
     const source = `@layer 0
-@repeat 0={i}이다`;
+@repeat 0=값은 {i}이다`;
 
     expect(() => parseProgram(source)).toThrowError(/repeat count must be between 1 and 10000/);
   });
