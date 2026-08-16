@@ -6,9 +6,11 @@ const LAYER_PATTERN = /^@layer\s+(-?\d+)(?:\s+\[([A-Za-z0-9_-]+)\])?\s*$/;
 const LANE_PATTERN = /^@lane\s+(-?\d+)\s*$/;
 const MACRO_PATTERN = /^@macro\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$/;
 const USE_MACRO_PATTERN = /^@use\s+([A-Za-z_][A-Za-z0-9_]*)\s*$/;
+const REPEAT_PATTERN = /^@repeat\s+(\d+)\s*=\s*(.+)$/;
 
 const PUSH_PATTERN = /^값은\s+(\d+)이다$/;
 const PUSH_ANY_PATTERN = /^값은\s+(.+)이다$/;
+const BARE_NUMBER_PATTERN = /^(\d+)이다$/;
 const INPUT_PATTERN = /^입력은\s+값이다$/;
 const ADD_PATTERN = /^값을\s+더한다$/;
 const SUB_PATTERN = /^값을\s+뺀다$/;
@@ -68,6 +70,15 @@ function parseInstruction(text: string, lineNumber: number): Instruction {
 
   if (PUSH_ANY_PATTERN.test(text)) {
     throw new Y3ParseError(lineNumber, text, "malformed number in PUSH. Expected: 값은 <non-negative integer>이다");
+  }
+
+  const bareNumberMatch = text.match(BARE_NUMBER_PATTERN);
+  if (bareNumberMatch) {
+    const valueToken = bareNumberMatch.at(1);
+    if (!valueToken) {
+      throw new Y3ParseError(lineNumber, text, "malformed number in bare number");
+    }
+    return { type: "PUSH", value: Number(valueToken) };
   }
 
   if (INPUT_PATTERN.test(text)) {
@@ -330,6 +341,31 @@ export function parseProgram(source: string): Program {
 
       parseInstruction(body.trim(), sourceLine);
       macros.set(name, body.trim());
+      continue;
+    }
+
+    if (text.startsWith("@repeat")) {
+      const repeatMatch = text.match(REPEAT_PATTERN);
+      if (!repeatMatch) {
+        throw new Y3ParseError(sourceLine, rawLine, "invalid repeat format. Expected: @repeat <count>=<instruction with {i}>");
+      }
+
+      const countToken = repeatMatch.at(1);
+      const template = repeatMatch.at(2);
+      if (!countToken || !template) {
+        throw new Y3ParseError(sourceLine, rawLine, "invalid repeat format");
+      }
+
+      const count = Number(countToken);
+      if (count < 1 || count > 10000) {
+        throw new Y3ParseError(sourceLine, rawLine, "repeat count must be between 1 and 10000");
+      }
+
+      for (let i = 1; i <= count; i += 1) {
+        const substituted = template.trim().split("{i}").join(String(i));
+        const instruction = parseInstruction(substituted, sourceLine);
+        appendCell(instruction, substituted, sourceLine, rawLine);
+      }
       continue;
     }
 
