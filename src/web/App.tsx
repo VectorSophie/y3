@@ -17,7 +17,8 @@ const DEFAULT_SOURCE = `@layer 0
 
 function createThreeScene(canvas: HTMLDivElement) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#0f172a");
+  scene.background = new THREE.Color("#0d2b4e");
+  scene.fog = new THREE.Fog(0x0d2b4e, 18, 40);
 
   const camera = new THREE.PerspectiveCamera(70, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
   camera.position.set(6, 8, 10);
@@ -28,17 +29,21 @@ function createThreeScene(canvas: HTMLDivElement) {
   canvas.innerHTML = "";
   canvas.appendChild(renderer.domElement);
 
-  const light = new THREE.DirectionalLight(0xffffff, 1.1);
+  const light = new THREE.DirectionalLight(0xeaf4fb, 1.1);
   light.position.set(8, 12, 8);
   scene.add(light);
-  scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+  scene.add(new THREE.AmbientLight(0x6fb8e0, 0.45));
+
+  const floor = new THREE.GridHelper(40, 40, 0x6fb8e0, 0x2f5578);
+  floor.position.y = -3;
+  scene.add(floor);
 
   const root = new THREE.Group();
   scene.add(root);
 
   const pointerMesh = new THREE.Mesh(
     new THREE.SphereGeometry(0.25, 20, 20),
-    new THREE.MeshStandardMaterial({ color: 0x22d3ee }),
+    new THREE.MeshStandardMaterial({ color: 0xf2a541, emissive: 0xf2a541, emissiveIntensity: 0.4 }),
   );
   scene.add(pointerMesh);
 
@@ -78,29 +83,26 @@ function drawProgramCells(group: THREE.Group, program: Program) {
   group.clear();
 
   const boxGeometry = new THREE.BoxGeometry(0.85, 0.85, 0.85);
-  const material = new THREE.MeshStandardMaterial({ color: 0x334155 });
+  const material = new THREE.MeshBasicMaterial({ color: 0x6fb8e0, wireframe: true, transparent: true, opacity: 0.55 });
 
   for (const cell of program.cells.values()) {
-    const cube = new THREE.Mesh(boxGeometry, material.clone());
+    const cube = new THREE.Mesh(boxGeometry, material);
     cube.position.set(cell.x * 1.2, -cell.y * 1.2, cell.z * 1.2);
     group.add(cube);
   }
 }
 
-function addTrailMarker(trail: THREE.Group, trace: StepTrace) {
-  const marker = new THREE.Mesh(
-    new THREE.SphereGeometry(0.1, 12, 12),
-    new THREE.MeshStandardMaterial({ color: 0xf59e0b }),
-  );
-  marker.position.set(trace.pos.x * 1.2, -trace.pos.y * 1.2, trace.pos.z * 1.2);
-  trail.add(marker);
-
-  if (trail.children.length > 30) {
-    const first = trail.children[0];
-    if (first) {
-      trail.remove(first);
-    }
+function updateTrailLine(trail: THREE.Group, points: THREE.Vector3[]) {
+  trail.clear();
+  if (points.length < 2) {
+    return;
   }
+
+  const geometry = new THREE.BufferGeometry().setFromPoints(points);
+  const material = new THREE.LineDashedMaterial({ color: 0xf2a541, dashSize: 0.18, gapSize: 0.12 });
+  const line = new THREE.Line(geometry, material);
+  line.computeLineDistances();
+  trail.add(line);
 }
 
 export function App() {
@@ -109,6 +111,7 @@ export function App() {
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const sceneRef = useRef<ReturnType<typeof createThreeScene> | null>(null);
   const timerRef = useRef<number | null>(null);
+  const trailPointsRef = useRef<THREE.Vector3[]>([]);
 
   const [source, setSource] = useState(() => extractSourceFromSearch(window.location.search) ?? DEFAULT_SOURCE);
   const [program, setProgram] = useState<Program | null>(null);
@@ -116,6 +119,7 @@ export function App() {
   const [traceIndex, setTraceIndex] = useState(0);
   const [errorText, setErrorText] = useState<string>("");
   const [shareCopied, setShareCopied] = useState(false);
+  const [isRevealing, setIsRevealing] = useState(false);
 
   useEffect(() => {
     if (!editorContainerRef.current) {
@@ -163,6 +167,7 @@ export function App() {
       return;
     }
     drawProgramCells(sceneRef.current.root, program);
+    trailPointsRef.current = [];
     sceneRef.current.trail.clear();
   }, [program]);
 
@@ -176,7 +181,14 @@ export function App() {
       -currentTrace.pos.y * 1.2,
       currentTrace.pos.z * 1.2,
     );
-    addTrailMarker(sceneRef.current.trail, currentTrace);
+
+    trailPointsRef.current.push(
+      new THREE.Vector3(currentTrace.pos.x * 1.2, -currentTrace.pos.y * 1.2, currentTrace.pos.z * 1.2),
+    );
+    if (trailPointsRef.current.length > 60) {
+      trailPointsRef.current.shift();
+    }
+    updateTrailLine(sceneRef.current.trail, trailPointsRef.current);
   }, [currentTrace]);
 
   const stopPlayback = () => {
@@ -197,6 +209,8 @@ export function App() {
       setProgram(parsed);
       const executed = runProgramWithTrace(parsed);
       setTrace(executed.trace);
+      setIsRevealing(true);
+      window.setTimeout(() => setIsRevealing(false), 500);
     } catch (error) {
       setProgram(null);
       if (error instanceof Error) {
