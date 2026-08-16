@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as monaco from "monaco-editor";
 import * as THREE from "three";
 import { parseProgram, runProgramWithTrace, type Program, type StepTrace } from "../core";
+import { buildShareUrl, extractSourceFromSearch } from "./permalink";
 
 const DEFAULT_SOURCE = `@layer 0
 값은 1이다
@@ -109,11 +110,12 @@ export function App() {
   const sceneRef = useRef<ReturnType<typeof createThreeScene> | null>(null);
   const timerRef = useRef<number | null>(null);
 
-  const [source, setSource] = useState(DEFAULT_SOURCE);
+  const [source, setSource] = useState(() => extractSourceFromSearch(window.location.search) ?? DEFAULT_SOURCE);
   const [program, setProgram] = useState<Program | null>(null);
   const [trace, setTrace] = useState<StepTrace[]>([]);
   const [traceIndex, setTraceIndex] = useState(0);
   const [errorText, setErrorText] = useState<string>("");
+  const [shareCopied, setShareCopied] = useState(false);
 
   useEffect(() => {
     if (!editorContainerRef.current) {
@@ -121,7 +123,7 @@ export function App() {
     }
 
     editorRef.current = monaco.editor.create(editorContainerRef.current, {
-      value: DEFAULT_SOURCE,
+      value: source,
       language: "plaintext",
       fontSize: 14,
       minimap: { enabled: false },
@@ -216,6 +218,17 @@ export function App() {
         return prev + 1;
       });
     }, 500);
+  };
+
+  const handleShare = async () => {
+    const url = buildShareUrl(window.location.href, source);
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareCopied(true);
+      window.setTimeout(() => setShareCopied(false), 2000);
+    } catch {
+      window.prompt("Copy this link:", url);
+    }
   };
 
   return (
