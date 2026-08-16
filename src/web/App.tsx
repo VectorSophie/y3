@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as monaco from "monaco-editor";
 import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { parseProgram, runProgramWithTrace, type Program, type StepTrace } from "../core";
 import { buildShareUrl, extractSourceFromSearch } from "./permalink";
 
@@ -17,10 +18,10 @@ const DEFAULT_SOURCE = `@layer 0
 
 function createThreeScene(canvas: HTMLDivElement) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#0d2b4e");
-  scene.fog = new THREE.Fog(0x0d2b4e, 18, 40);
+  scene.background = new THREE.Color("#0a0c10");
+  scene.fog = new THREE.Fog(0x0a0c10, 16, 42);
 
-  const camera = new THREE.PerspectiveCamera(70, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
+  const camera = new THREE.PerspectiveCamera(65, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
   camera.position.set(6, 8, 10);
   camera.lookAt(0, 0, 0);
 
@@ -29,12 +30,19 @@ function createThreeScene(canvas: HTMLDivElement) {
   canvas.innerHTML = "";
   canvas.appendChild(renderer.domElement);
 
-  const light = new THREE.DirectionalLight(0xeaf4fb, 1.1);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.minDistance = 4;
+  controls.maxDistance = 40;
+  controls.target.set(0, 0, 0);
+
+  const light = new THREE.DirectionalLight(0xd7e6f2, 0.9);
   light.position.set(8, 12, 8);
   scene.add(light);
-  scene.add(new THREE.AmbientLight(0x6fb8e0, 0.45));
+  scene.add(new THREE.AmbientLight(0x3a4a5c, 0.7));
 
-  const floor = new THREE.GridHelper(40, 40, 0x6fb8e0, 0x2f5578);
+  const floor = new THREE.GridHelper(60, 24, 0x2a3542, 0x181d24);
   floor.position.y = -3;
   scene.add(floor);
 
@@ -43,7 +51,7 @@ function createThreeScene(canvas: HTMLDivElement) {
 
   const pointerMesh = new THREE.Mesh(
     new THREE.SphereGeometry(0.25, 20, 20),
-    new THREE.MeshStandardMaterial({ color: 0xf2a541, emissive: 0xf2a541, emissiveIntensity: 0.4 }),
+    new THREE.MeshStandardMaterial({ color: 0xf2a541, emissive: 0xf2a541, emissiveIntensity: 0.5 }),
   );
   scene.add(pointerMesh);
 
@@ -51,6 +59,7 @@ function createThreeScene(canvas: HTMLDivElement) {
   scene.add(trail);
 
   const animate = () => {
+    controls.update();
     renderer.render(scene, camera);
     requestAnimationFrame(animate);
   };
@@ -73,6 +82,7 @@ function createThreeScene(canvas: HTMLDivElement) {
     pointerMesh,
     dispose: () => {
       window.removeEventListener("resize", onResize);
+      controls.dispose();
       renderer.dispose();
       canvas.innerHTML = "";
     },
@@ -80,7 +90,12 @@ function createThreeScene(canvas: HTMLDivElement) {
 }
 
 const cellBoxGeometry = new THREE.BoxGeometry(0.85, 0.85, 0.85);
-const cellMaterial = new THREE.MeshBasicMaterial({ color: 0x6fb8e0, wireframe: true, transparent: true, opacity: 0.55 });
+const cellMaterial = new THREE.MeshStandardMaterial({
+  color: 0x2f4d63,
+  emissive: 0x1a2a36,
+  transparent: true,
+  opacity: 0.85,
+});
 
 function drawProgramCells(group: THREE.Group, program: Program) {
   group.clear();

@@ -1,13 +1,14 @@
 :root {
   color-scheme: dark;
-  --bp-ground: #0d2b4e;
-  --bp-ground-deep: #081d38;
-  --bp-line: #6fb8e0;
-  --bp-line-dim: #2f5578;
-  --bp-paper: #eef3f6;
+  --bp-ground: #0a0c10;
+  --bp-ground-deep: #14171f;
+  --bp-line: #6fa8c9;
+  --bp-line-dim: rgba(111, 168, 201, 0.14);
+  --bp-paper: #e6e9ef;
+  --bp-muted: #8891a0;
   --bp-signal: #f2a541;
-  --bp-danger: #e0574c;
-  --bp-danger-ground: #3a1410;
+  --bp-danger: #e5534b;
+  --bp-danger-ground: #2a1210;
   --bp-font-display: "IBM Plex Sans KR", "IBM Plex Sans", system-ui, sans-serif;
   --bp-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -33,24 +34,21 @@ body {
   display: flex;
   align-items: baseline;
   gap: 0.75rem;
-  padding: 0.6rem 1.1rem;
+  padding: 0.7rem 1.25rem;
   border-bottom: 1px solid var(--bp-line-dim);
-  background: var(--bp-ground-deep);
 }
 
 .title-bar .wordmark {
   font-family: var(--bp-font-mono);
   font-weight: 500;
-  font-size: 1.1rem;
-  letter-spacing: 0.08em;
-  color: var(--bp-line);
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  color: var(--bp-paper);
 }
 
 .title-bar .tagline {
   font-size: 0.78rem;
-  color: var(--bp-line);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  color: var(--bp-muted);
 }
 
 .layout {
@@ -65,41 +63,41 @@ body {
 .editor-panel,
 .viewer-panel {
   border: 1px solid var(--bp-line-dim);
-  border-radius: 2px;
+  border-radius: 10px;
   background: var(--bp-ground-deep);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   display: flex;
   flex-direction: column;
   min-height: 0;
+  overflow: hidden;
 }
 
 .editor-panel header {
-  padding: 0.75rem 1rem;
+  padding: 0.85rem 1.1rem;
   border-bottom: 1px solid var(--bp-line-dim);
 }
 
 .editor-panel h1 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
 }
 
 .editor-panel p {
-  margin: 0.35rem 0 0;
-  color: var(--bp-line);
+  margin: 0.3rem 0 0;
+  color: var(--bp-muted);
   font-size: 0.8rem;
 }
 
 .editor {
   flex: 1;
   min-height: 0;
-  background-image: linear-gradient(var(--bp-line-dim) 1px, transparent 1px);
-  background-size: 100% 19px;
   background-color: var(--bp-ground-deep);
 }
 
 .controls {
-  padding: 0.75rem;
+  padding: 0.8rem;
   border-top: 1px solid var(--bp-line-dim);
   display: flex;
   flex-wrap: wrap;
@@ -107,23 +105,21 @@ body {
 }
 
 button {
-  border: 1px solid var(--bp-line);
-  background: transparent;
+  border: 1px solid var(--bp-line-dim);
+  background: rgba(255, 255, 255, 0.03);
   color: var(--bp-paper);
-  border-radius: 2px;
-  padding: 0.4rem 0.75rem;
+  border-radius: 8px;
+  padding: 0.45rem 0.85rem;
   font-family: var(--bp-font-display);
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 0.82rem;
+  font-weight: 500;
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 button:hover:not(:disabled) {
-  background: var(--bp-line);
-  color: var(--bp-ground-deep);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--bp-line);
 }
 
 button:focus-visible {
@@ -140,6 +136,11 @@ button:disabled {
   flex: 1;
   min-height: 0;
   border-bottom: 1px solid var(--bp-line-dim);
+  cursor: grab;
+}
+
+.scene:active {
+  cursor: grabbing;
 }
 
 .scene.is-revealing {
@@ -148,8 +149,8 @@ button:disabled {
 
 @keyframes sheet-reveal {
   from {
-    filter: brightness(1.8);
-    opacity: 0.4;
+    filter: brightness(1.6);
+    opacity: 0.5;
   }
   to {
     filter: brightness(1);
@@ -171,7 +172,7 @@ button:disabled {
 }
 
 .instrument {
-  padding: 0.6rem 0.85rem;
+  padding: 0.65rem 0.9rem;
   border-right: 1px solid var(--bp-line-dim);
 }
 
@@ -184,7 +185,7 @@ button:disabled {
   font-size: 0.65rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--bp-line);
+  color: var(--bp-muted);
   margin-bottom: 0.2rem;
 }
 
