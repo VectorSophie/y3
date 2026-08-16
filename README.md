@@ -102,6 +102,7 @@ The IDE includes:
 - `docs/architecture.md`
 - `docs/language-spec-v0.md`
 - `docs/language-spec-v1.md`
+- `docs/language-spec-v2.md`
 - `docs/turing-completeness.md`
 - `docs/visualization.md`
 - `docs/roadmap.md`
