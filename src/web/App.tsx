@@ -79,14 +79,14 @@ function createThreeScene(canvas: HTMLDivElement) {
   };
 }
 
+const cellBoxGeometry = new THREE.BoxGeometry(0.85, 0.85, 0.85);
+const cellMaterial = new THREE.MeshBasicMaterial({ color: 0x6fb8e0, wireframe: true, transparent: true, opacity: 0.55 });
+
 function drawProgramCells(group: THREE.Group, program: Program) {
   group.clear();
 
-  const boxGeometry = new THREE.BoxGeometry(0.85, 0.85, 0.85);
-  const material = new THREE.MeshBasicMaterial({ color: 0x6fb8e0, wireframe: true, transparent: true, opacity: 0.55 });
-
   for (const cell of program.cells.values()) {
-    const cube = new THREE.Mesh(boxGeometry, material);
+    const cube = new THREE.Mesh(cellBoxGeometry, cellMaterial);
     cube.position.set(cell.x * 1.2, -cell.y * 1.2, cell.z * 1.2);
     group.add(cube);
   }
@@ -111,7 +111,8 @@ export function App() {
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const sceneRef = useRef<ReturnType<typeof createThreeScene> | null>(null);
   const timerRef = useRef<number | null>(null);
-  const trailPointsRef = useRef<THREE.Vector3[]>([]);
+  const isRevealingTimerRef = useRef<number | null>(null);
+  const shareCopiedTimerRef = useRef<number | null>(null);
 
   const [source, setSource] = useState(() => extractSourceFromSearch(window.location.search) ?? DEFAULT_SOURCE);
   const [program, setProgram] = useState<Program | null>(null);
@@ -167,7 +168,6 @@ export function App() {
       return;
     }
     drawProgramCells(sceneRef.current.root, program);
-    trailPointsRef.current = [];
     sceneRef.current.trail.clear();
   }, [program]);
 
@@ -182,14 +182,13 @@ export function App() {
       currentTrace.pos.z * 1.2,
     );
 
-    trailPointsRef.current.push(
-      new THREE.Vector3(currentTrace.pos.x * 1.2, -currentTrace.pos.y * 1.2, currentTrace.pos.z * 1.2),
-    );
-    if (trailPointsRef.current.length > 60) {
-      trailPointsRef.current.shift();
-    }
-    updateTrailLine(sceneRef.current.trail, trailPointsRef.current);
-  }, [currentTrace]);
+    // Derived fresh from [trace, traceIndex] rather than accumulated via a
+    // mutating ref, so stepping back or resetting shows the trail up to the
+    // current point instead of a stray line jumping back across old ground.
+    const visited = trace.slice(0, traceIndex + 1).slice(-60);
+    const points = visited.map((step) => new THREE.Vector3(step.pos.x * 1.2, -step.pos.y * 1.2, step.pos.z * 1.2));
+    updateTrailLine(sceneRef.current.trail, points);
+  }, [currentTrace, trace, traceIndex]);
 
   const stopPlayback = () => {
     if (timerRef.current !== null) {
@@ -209,8 +208,11 @@ export function App() {
       setProgram(parsed);
       const executed = runProgramWithTrace(parsed);
       setTrace(executed.trace);
+      if (isRevealingTimerRef.current !== null) {
+        window.clearTimeout(isRevealingTimerRef.current);
+      }
       setIsRevealing(true);
-      window.setTimeout(() => setIsRevealing(false), 500);
+      isRevealingTimerRef.current = window.setTimeout(() => setIsRevealing(false), 500);
     } catch (error) {
       setProgram(null);
       if (error instanceof Error) {
@@ -248,8 +250,11 @@ export function App() {
     const url = buildShareUrl(window.location.href, source);
     try {
       await navigator.clipboard.writeText(url);
+      if (shareCopiedTimerRef.current !== null) {
+        window.clearTimeout(shareCopiedTimerRef.current);
+      }
       setShareCopied(true);
-      window.setTimeout(() => setShareCopied(false), 2000);
+      shareCopiedTimerRef.current = window.setTimeout(() => setShareCopied(false), 2000);
     } catch {
       window.prompt("Copy this link:", url);
     }
