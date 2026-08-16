@@ -31,6 +31,11 @@ function rotateDown(vector: Vec3): Vec3 {
   return { dx: vector.dx, dy: vector.dz, dz: -vector.dy };
 }
 
+function wrapCoordinate(value: number, min: number, max: number): number {
+  const range = max - min + 1;
+  return min + (((value - min) % range) + range) % range;
+}
+
 function readMemory(state: MachineState): number {
   return state.memory.get(state.memoryPointer) ?? 0;
 }
@@ -340,6 +345,11 @@ export function step(
     nextState.x += moveDx;
     nextState.y += moveDy;
     nextState.z += moveDz;
+  }
+  if (shouldAutoMove && program.topology === "wrap") {
+    nextState.x = wrapCoordinate(nextState.x, program.bounds.minX, program.bounds.maxX);
+    nextState.y = wrapCoordinate(nextState.y, program.bounds.minY, program.bounds.maxY);
+    nextState.z = wrapCoordinate(nextState.z, program.bounds.minZ, program.bounds.maxZ);
   }
   nextState.stepCount += 1;
 

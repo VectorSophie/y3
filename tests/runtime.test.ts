@@ -102,6 +102,7 @@ describe("runtime", () => {
         ],
       ]),
       layerMetadata: new Map([[0, null]]),
+      topology: "halt",
       bounds: {
         minX: 0,
         maxX: 0,
@@ -186,6 +187,7 @@ describe("runtime", () => {
         ],
       ]),
       layerMetadata: new Map([[0, null]]),
+      topology: "halt",
       bounds: {
         minX: 0,
         maxX: 0,
@@ -356,5 +358,16 @@ describe("runtime", () => {
 
     const finalState = runProgram(parseProgram(source));
     expect(finalState.output).toBe("R");
+  });
+
+  it("wraps around bounds instead of halting when topology is wrap", () => {
+    const source = `@topology wrap
+@layer 0
+출력은 "A"이다`;
+
+    const finalState = runProgram(parseProgram(source), createInitialState(), { maxSteps: 5 });
+    expect(finalState.output).toBe("AAAAA");
+    expect(finalState.halted).toBe(true);
+    expect(finalState.stepCount).toBe(5);
   });
 });

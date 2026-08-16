@@ -3,6 +3,7 @@ import { Y3ParseError } from "./errors";
 import type { Cell, Instruction, Program } from "./types";
 
 const LAYER_PATTERN = /^@layer\s+(-?\d+)(?:\s+\[([A-Za-z0-9_-]+)\])?\s*$/;
+const TOPOLOGY_PATTERN = /^@topology\s+(halt|wrap)\s*$/;
 const LANE_PATTERN = /^@lane\s+(-?\d+)\s*$/;
 const MACRO_PATTERN = /^@macro\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$/;
 const USE_MACRO_PATTERN = /^@use\s+([A-Za-z_][A-Za-z0-9_]*)\s*$/;
@@ -256,6 +257,7 @@ export function parseProgram(source: string): Program {
 
   let currentLayer: number | null = null;
   let currentLane = 0;
+  let topology: "halt" | "wrap" = "halt";
   const rowIndexByLane = new Map<string, number>();
   const lastInstructionByLane = new Map<string, Instruction>();
 
@@ -359,6 +361,15 @@ export function parseProgram(source: string): Program {
       continue;
     }
 
+    if (text.startsWith("@topology")) {
+      const topologyMatch = text.match(TOPOLOGY_PATTERN);
+      if (!topologyMatch) {
+        throw new Y3ParseError(sourceLine, rawLine, "invalid topology. Expected: @topology <halt|wrap>");
+      }
+      topology = topologyMatch.at(1) as "halt" | "wrap";
+      continue;
+    }
+
     if (text.startsWith("@layer")) {
       const layerMatch = text.match(LAYER_PATTERN);
       if (!layerMatch) {
@@ -428,6 +439,7 @@ export function parseProgram(source: string): Program {
     return {
       cells,
       layerMetadata,
+      topology,
       bounds: { minX: 0, maxX: 0, minY: 0, maxY: 0, minZ: 0, maxZ: 0 },
     };
   }
@@ -440,6 +452,7 @@ export function parseProgram(source: string): Program {
   return {
     cells,
     layerMetadata,
+    topology,
     bounds: {
       minX: Math.min(...xs),
       maxX: Math.max(...xs),

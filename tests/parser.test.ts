@@ -160,4 +160,29 @@ describe("parser", () => {
 
     expect(() => parseProgram(source)).toThrowError(/unknown sentence for strict grammar/);
   });
+
+  it("defaults topology to halt", () => {
+    const source = `@layer 0
+값은 1이다`;
+
+    const program = parseProgram(source);
+    expect(program.topology).toBe("halt");
+  });
+
+  it("parses @topology wrap", () => {
+    const source = `@topology wrap
+@layer 0
+값은 1이다`;
+
+    const program = parseProgram(source);
+    expect(program.topology).toBe("wrap");
+  });
+
+  it("rejects invalid @topology value", () => {
+    const source = `@topology sideways
+@layer 0
+값은 1이다`;
+
+    expect(() => parseProgram(source)).toThrowError(/invalid topology/);
+  });
 });

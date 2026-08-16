@@ -41,6 +41,7 @@ export type Cell = {
 export type Program = {
   cells: Map<string, Cell>;
   layerMetadata: Map<number, string | null>;
+  topology: "halt" | "wrap";
   bounds: {
     minX: number;
     maxX: number;
