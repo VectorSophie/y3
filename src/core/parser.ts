@@ -20,6 +20,10 @@ const COND_PATTERN = /^조건이면\s+(위로|아래로|왼쪽으로|오른쪽�
 const COND_ANY_PATTERN = /^조건이면\s+(.+)$/;
 const ELSE_PATTERN = /^아니다\s+(위로|아래로|왼쪽으로|오른쪽으로|앞으로|뒤로)$/;
 const ELSE_ANY_PATTERN = /^아니다\s+(.+)$/;
+const COND_GT_PATTERN = /^값이\s+크면\s+(위로|아래로|왼쪽으로|오른쪽으로|앞으로|뒤로)$/;
+const COND_GT_ANY_PATTERN = /^값이\s+크면\s+(.+)$/;
+const COND_EQ_PATTERN = /^값이\s+같으면\s+(위로|아래로|왼쪽으로|오른쪽으로|앞으로|뒤로)$/;
+const COND_EQ_ANY_PATTERN = /^값이\s+같으면\s+(.+)$/;
 
 const ROTATE_RIGHT_PATTERN = /^방향을\s+오른쪽으로\s+회전한다$/;
 const ROTATE_LEFT_PATTERN = /^방향을\s+왼쪽으로\s+회전한다$/;
@@ -126,6 +130,42 @@ function parseInstruction(text: string, lineNumber: number): Instruction {
       lineNumber,
       text,
       `invalid direction '${elseAnyMatch[1]}'. Expected one of: ${VALID_DIRECTIONS.join(", ")}`,
+    );
+  }
+
+  const condGtMatch = text.match(COND_GT_PATTERN);
+  if (condGtMatch) {
+    const directionToken = condGtMatch.at(1);
+    if (!directionToken) {
+      throw new Y3ParseError(lineNumber, text, "invalid direction for COND_GT");
+    }
+    return { type: "COND_GT", direction: parseDirectionOrThrow(directionToken, lineNumber, text, "COND_GT") };
+  }
+
+  const condGtAnyMatch = text.match(COND_GT_ANY_PATTERN);
+  if (condGtAnyMatch) {
+    throw new Y3ParseError(
+      lineNumber,
+      text,
+      `invalid direction '${condGtAnyMatch[1]}'. Expected one of: ${VALID_DIRECTIONS.join(", ")}`,
+    );
+  }
+
+  const condEqMatch = text.match(COND_EQ_PATTERN);
+  if (condEqMatch) {
+    const directionToken = condEqMatch.at(1);
+    if (!directionToken) {
+      throw new Y3ParseError(lineNumber, text, "invalid direction for COND_EQ");
+    }
+    return { type: "COND_EQ", direction: parseDirectionOrThrow(directionToken, lineNumber, text, "COND_EQ") };
+  }
+
+  const condEqAnyMatch = text.match(COND_EQ_ANY_PATTERN);
+  if (condEqAnyMatch) {
+    throw new Y3ParseError(
+      lineNumber,
+      text,
+      `invalid direction '${condEqAnyMatch[1]}'. Expected one of: ${VALID_DIRECTIONS.join(", ")}`,
     );
   }
 
@@ -291,7 +331,13 @@ export function parseProgram(source: string): Program {
 
     if (instruction.type === "ELSE") {
       const previous = lastInstructionByLayer.get(currentLayer);
-      if (!previous || (previous.type !== "COND" && previous.type !== "MEMORY_COND_ZERO")) {
+      if (
+        !previous ||
+        (previous.type !== "COND" &&
+          previous.type !== "MEMORY_COND_ZERO" &&
+          previous.type !== "COND_GT" &&
+          previous.type !== "COND_EQ")
+      ) {
         throw new Y3ParseError(sourceLine, rawLine, "misplaced 아니다. It must immediately follow 조건이면 in same layer");
       }
     }

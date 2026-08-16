@@ -183,6 +183,38 @@ export function step(
       clearConditionFlag();
       break;
     }
+    case "COND_GT": {
+      const a = popOrThrow(nextState.stack);
+      const b = popOrThrow(nextState.stack);
+      if (b > a) {
+        nextState.dx = cell.instruction.direction.dx;
+        nextState.dy = cell.instruction.direction.dy;
+        nextState.dz = cell.instruction.direction.dz;
+        moveDx = nextState.dx;
+        moveDy = nextState.dy;
+        moveDz = nextState.dz;
+        nextState.lastConditionWasTrue = true;
+      } else {
+        nextState.lastConditionWasTrue = false;
+      }
+      break;
+    }
+    case "COND_EQ": {
+      const a = popOrThrow(nextState.stack);
+      const b = popOrThrow(nextState.stack);
+      if (b === a) {
+        nextState.dx = cell.instruction.direction.dx;
+        nextState.dy = cell.instruction.direction.dy;
+        nextState.dz = cell.instruction.direction.dz;
+        moveDx = nextState.dx;
+        moveDy = nextState.dy;
+        moveDz = nextState.dz;
+        nextState.lastConditionWasTrue = true;
+      } else {
+        nextState.lastConditionWasTrue = false;
+      }
+      break;
+    }
     case "ROTATE_RIGHT": {
       const rotated = rotateRight({ dx: nextState.dx, dy: nextState.dy, dz: nextState.dz });
       nextState.dx = rotated.dx;

@@ -263,4 +263,46 @@ describe("runtime", () => {
     const finalState = runProgram(parseProgram(source));
     expect(finalState.output).toBe("-1");
   });
+
+  it("supports greater-than conditional branch", () => {
+    const source = `@layer 0
+값은 9이다
+값은 3이다
+값이 크면 위로
+아니다 아래로
+
+@layer 1
+값은 99이다
+값은 99이다
+출력은 "T"이다
+
+@layer -1
+값은 99이다
+값은 99이다
+출력은 "F"이다`;
+
+    const finalState = runProgram(parseProgram(source));
+    expect(finalState.output).toBe("T");
+  });
+
+  it("supports equal conditional branch", () => {
+    const source = `@layer 0
+값은 5이다
+값은 5이다
+값이 같으면 위로
+아니다 아래로
+
+@layer 1
+값은 99이다
+값은 99이다
+출력은 "T"이다
+
+@layer -1
+값은 99이다
+값은 99이다
+출력은 "F"이다`;
+
+    const finalState = runProgram(parseProgram(source));
+    expect(finalState.output).toBe("T");
+  });
 });

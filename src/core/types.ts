@@ -11,6 +11,8 @@ export type Instruction =
   | { type: "MOD" }
   | { type: "COND"; direction: Vec3 }
   | { type: "ELSE"; direction: Vec3 }
+  | { type: "COND_GT"; direction: Vec3 }
+  | { type: "COND_EQ"; direction: Vec3 }
   | { type: "ROTATE_RIGHT" }
   | { type: "ROTATE_LEFT" }
   | { type: "ROTATE_UP" }

@@ -90,4 +90,11 @@ describe("parser", () => {
     const program = parseProgram(source);
     expect(program.cells.size).toBe(3);
   });
+
+  it("rejects invalid direction for comparison conditionals", () => {
+    const source = `@layer 0
+값이 크면 대각선으로`;
+
+    expect(() => parseProgram(source)).toThrowError(/invalid direction/);
+  });
 });
