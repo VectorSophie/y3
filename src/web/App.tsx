@@ -219,44 +219,83 @@ export function App() {
   };
 
   return (
-    <div className="layout">
-      <section className="editor-panel">
-        <header>
-          <h1>Y3 Web IDE</h1>
-          <p>Monaco + 3D execution view for strict one-line-one-cell Y3 v0.</p>
-        </header>
-        <div ref={editorContainerRef} className="editor" />
-        <div className="controls">
-          <button onClick={parseAndRun}>Validate & Run</button>
-          <button onClick={startPlayback} disabled={trace.length === 0}>
-            Animate
-          </button>
-          <button
-            onClick={() => {
-              stopPlayback();
-              setTraceIndex(0);
-            }}
-            disabled={trace.length === 0}
-          >
-            Reset
-          </button>
-        </div>
-        {errorText ? <pre className="error">{errorText}</pre> : null}
-      </section>
+    <div className="app-shell">
+      <header className="title-bar">
+        <span className="wordmark">Y3</span>
+        <span className="tagline">strict 3D spatial execution — dimensional revision</span>
+      </header>
+      <div className="layout">
+        <section className="editor-panel">
+          <header>
+            <h1>Source</h1>
+            <p>One line, one cell. Strict Korean-token grammar.</p>
+          </header>
+          <div ref={editorContainerRef} className="editor" />
+          <div className="controls">
+            <button onClick={parseAndRun}>Validate &amp; Run</button>
+            <button onClick={startPlayback} disabled={trace.length === 0}>
+              Animate
+            </button>
+            <button onClick={stepBackward} disabled={trace.length === 0 || traceIndex === 0}>
+              Step back
+            </button>
+            <button onClick={stepForward} disabled={trace.length === 0 || traceIndex >= trace.length - 1}>
+              Step forward
+            </button>
+            <button
+              onClick={() => {
+                stopPlayback();
+                setTraceIndex(0);
+              }}
+              disabled={trace.length === 0}
+            >
+              Reset
+            </button>
+            <button onClick={handleShare} disabled={trace.length === 0}>
+              {shareCopied ? "Link copied" : "Share"}
+            </button>
+          </div>
+          {errorText ? <pre className="error">{errorText}</pre> : null}
+        </section>
 
-      <section className="viewer-panel">
-        <div ref={sceneContainerRef} className="scene" />
-        <div className="runtime-panel">
-          <h2>Runtime State</h2>
-          <div>position: {currentTrace ? `(${currentTrace.pos.x},${currentTrace.pos.y},${currentTrace.pos.z})` : "-"}</div>
-          <div>direction: {currentTrace ? `(${currentTrace.dir.dx},${currentTrace.dir.dy},${currentTrace.dir.dz})` : "-"}</div>
-          <div>stack: {currentTrace ? `[${currentTrace.stack.join(",")}]` : "[]"}</div>
-          <div>memory: {currentTrace ? `ptr=${currentTrace.memoryPointer}, val=${currentTrace.memoryValue}` : "ptr=0, val=0"}</div>
-          <div>output: {currentTrace ? currentTrace.output : ""}</div>
-          <div>step: {currentTrace ? currentTrace.step : 0}</div>
-          <div>trail points: {sceneRef.current?.trail.children.length ?? 0}</div>
-        </div>
-      </section>
+        <section className="viewer-panel">
+          <div ref={sceneContainerRef} className={`scene${isRevealing ? " is-revealing" : ""}`} />
+          <div className="instrument-row">
+            <div className="instrument">
+              <span className="label">Position</span>
+              <span className="value">
+                {currentTrace ? `${currentTrace.pos.x},${currentTrace.pos.y},${currentTrace.pos.z}` : "—"}
+              </span>
+            </div>
+            <div className="instrument">
+              <span className="label">Direction</span>
+              <span className="value">
+                {currentTrace ? `${currentTrace.dir.dx},${currentTrace.dir.dy},${currentTrace.dir.dz}` : "—"}
+              </span>
+            </div>
+            <div className="instrument">
+              <span className="label">Stack</span>
+              <span className="value">{currentTrace ? `[${currentTrace.stack.join(",")}]` : "[]"}</span>
+            </div>
+            <div className="instrument">
+              <span className="label">Memory</span>
+              <span className="value">
+                {currentTrace ? `${currentTrace.memoryPointer}:${currentTrace.memoryValue}` : "0:0"}
+              </span>
+            </div>
+            <div className="instrument">
+              <span className="label">Output</span>
+              <span className="value">{currentTrace ? currentTrace.output : ""}</span>
+            </div>
+            <div className="instrument">
+              <span className="label">Step</span>
+              <span className="value">
+                {currentTrace ? `${currentTrace.step}/${trace.length}` : `0/${trace.length}`}
+              </span>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
