@@ -31,6 +31,11 @@ function rotateDown(vector: Vec3): Vec3 {
   return { dx: vector.dx, dy: vector.dz, dz: -vector.dy };
 }
 
+function wrapCoordinate(value: number, min: number, max: number): number {
+  const range = max - min + 1;
+  return min + (((value - min) % range) + range) % range;
+}
+
 function readMemory(state: MachineState): number {
   return state.memory.get(state.memoryPointer) ?? 0;
 }
@@ -129,6 +134,33 @@ export function step(
       clearConditionFlag();
       break;
     }
+    case "MUL": {
+      const a = popOrThrow(nextState.stack);
+      const b = popOrThrow(nextState.stack);
+      nextState.stack.push(b * a);
+      clearConditionFlag();
+      break;
+    }
+    case "DIV": {
+      const a = popOrThrow(nextState.stack);
+      const b = popOrThrow(nextState.stack);
+      if (a === 0) {
+        throw new Y3RuntimeError("division by zero");
+      }
+      nextState.stack.push(Math.trunc(b / a));
+      clearConditionFlag();
+      break;
+    }
+    case "MOD": {
+      const a = popOrThrow(nextState.stack);
+      const b = popOrThrow(nextState.stack);
+      if (a === 0) {
+        throw new Y3RuntimeError("modulo by zero");
+      }
+      nextState.stack.push(b % a);
+      clearConditionFlag();
+      break;
+    }
     case "COND": {
       const value = popOrThrow(nextState.stack);
       if (value !== 0) {
@@ -154,6 +186,38 @@ export function step(
         moveDz = nextState.dz;
       }
       clearConditionFlag();
+      break;
+    }
+    case "COND_GT": {
+      const a = popOrThrow(nextState.stack);
+      const b = popOrThrow(nextState.stack);
+      if (b > a) {
+        nextState.dx = cell.instruction.direction.dx;
+        nextState.dy = cell.instruction.direction.dy;
+        nextState.dz = cell.instruction.direction.dz;
+        moveDx = nextState.dx;
+        moveDy = nextState.dy;
+        moveDz = nextState.dz;
+        nextState.lastConditionWasTrue = true;
+      } else {
+        nextState.lastConditionWasTrue = false;
+      }
+      break;
+    }
+    case "COND_EQ": {
+      const a = popOrThrow(nextState.stack);
+      const b = popOrThrow(nextState.stack);
+      if (b === a) {
+        nextState.dx = cell.instruction.direction.dx;
+        nextState.dy = cell.instruction.direction.dy;
+        nextState.dz = cell.instruction.direction.dz;
+        moveDx = nextState.dx;
+        moveDy = nextState.dy;
+        moveDz = nextState.dz;
+        nextState.lastConditionWasTrue = true;
+      } else {
+        nextState.lastConditionWasTrue = false;
+      }
       break;
     }
     case "ROTATE_RIGHT": {
@@ -281,6 +345,16 @@ export function step(
     nextState.x += moveDx;
     nextState.y += moveDy;
     nextState.z += moveDz;
+  }
+  // Gated on the same shouldAutoMove flag as the move above: wrap only
+  // applies to normal directional stepping, not explicit teleports like
+  // PORTAL (which sets shouldAutoMove = false). Any future instruction that
+  // sets shouldAutoMove = false for an unrelated reason will also skip
+  // wrapping - confirm that's intended before adding one.
+  if (shouldAutoMove && program.topology === "wrap") {
+    nextState.x = wrapCoordinate(nextState.x, program.bounds.minX, program.bounds.maxX);
+    nextState.y = wrapCoordinate(nextState.y, program.bounds.minY, program.bounds.maxY);
+    nextState.z = wrapCoordinate(nextState.z, program.bounds.minZ, program.bounds.maxZ);
   }
   nextState.stepCount += 1;
 

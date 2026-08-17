@@ -6,8 +6,13 @@ export type Instruction =
   | { type: "ADD" }
   | { type: "SUB" }
   | { type: "POP" }
+  | { type: "MUL" }
+  | { type: "DIV" }
+  | { type: "MOD" }
   | { type: "COND"; direction: Vec3 }
   | { type: "ELSE"; direction: Vec3 }
+  | { type: "COND_GT"; direction: Vec3 }
+  | { type: "COND_EQ"; direction: Vec3 }
   | { type: "ROTATE_RIGHT" }
   | { type: "ROTATE_LEFT" }
   | { type: "ROTATE_UP" }
@@ -36,6 +41,7 @@ export type Cell = {
 export type Program = {
   cells: Map<string, Cell>;
   layerMetadata: Map<number, string | null>;
+  topology: "halt" | "wrap";
   bounds: {
     minX: number;
     maxX: number;

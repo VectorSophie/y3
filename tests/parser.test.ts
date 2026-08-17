@@ -80,4 +80,109 @@ describe("parser", () => {
     const program = parseProgram(source);
     expect(program.cells.size).toBe(5);
   });
+
+  it("parses arithmetic completeness instructions", () => {
+    const source = `@layer 0
+값을 곱한다
+값을 나눈다
+값의 나머지를 구한다`;
+
+    const program = parseProgram(source);
+    expect(program.cells.size).toBe(3);
+  });
+
+  it("rejects invalid direction for comparison conditionals", () => {
+    const source = `@layer 0
+값이 크면 대각선으로`;
+
+    expect(() => parseProgram(source)).toThrowError(/invalid direction/);
+  });
+
+  it("parses @lane to place cells off the x=0 line", () => {
+    const source = `@layer 0
+값은 1이다
+
+@lane 1
+값은 2이다
+값은 3이다
+
+@lane -1
+값은 4이다`;
+
+    const program = parseProgram(source);
+    expect(program.cells.get("0,0,0")?.raw).toBe("값은 1이다");
+    expect(program.cells.get("1,0,0")?.raw).toBe("값은 2이다");
+    expect(program.cells.get("1,1,0")?.raw).toBe("값은 3이다");
+    expect(program.cells.get("-1,0,0")?.raw).toBe("값은 4이다");
+  });
+
+  it("rejects @lane before first @layer", () => {
+    const source = `@lane 1
+값은 1이다`;
+
+    expect(() => parseProgram(source)).toThrowError(/lane declared before first @layer/);
+  });
+
+  it("resets lane to 0 on each @layer switch", () => {
+    const source = `@layer 0
+@lane 1
+값은 1이다
+
+@layer 1
+값은 2이다`;
+
+    const program = parseProgram(source);
+    expect(program.cells.get("1,0,0")?.raw).toBe("값은 1이다");
+    expect(program.cells.get("0,0,1")?.raw).toBe("값은 2이다");
+  });
+
+  it("expands @repeat into N sequential cells with {i} substituted", () => {
+    const source = `@layer 0
+@repeat 3=값은 {i}이다`;
+
+    const program = parseProgram(source);
+    expect(program.cells.size).toBe(3);
+    expect(program.cells.get("0,0,0")?.raw).toBe("값은 1이다");
+    expect(program.cells.get("0,1,0")?.raw).toBe("값은 2이다");
+    expect(program.cells.get("0,2,0")?.raw).toBe("값은 3이다");
+  });
+
+  it("rejects @repeat with a count outside 1..10000", () => {
+    const source = `@layer 0
+@repeat 0=값은 {i}이다`;
+
+    expect(() => parseProgram(source)).toThrowError(/repeat count must be between 1 and 10000/);
+  });
+
+  it("rejects @repeat whose template is not a single valid instruction", () => {
+    const source = `@layer 0
+@repeat 2=이건 말이 안 된다`;
+
+    expect(() => parseProgram(source)).toThrowError(/unknown sentence for strict grammar/);
+  });
+
+  it("defaults topology to halt", () => {
+    const source = `@layer 0
+값은 1이다`;
+
+    const program = parseProgram(source);
+    expect(program.topology).toBe("halt");
+  });
+
+  it("parses @topology wrap", () => {
+    const source = `@topology wrap
+@layer 0
+값은 1이다`;
+
+    const program = parseProgram(source);
+    expect(program.topology).toBe("wrap");
+  });
+
+  it("rejects invalid @topology value", () => {
+    const source = `@topology sideways
+@layer 0
+값은 1이다`;
+
+    expect(() => parseProgram(source)).toThrowError(/invalid topology/);
+  });
 });
