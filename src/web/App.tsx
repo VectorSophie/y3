@@ -58,10 +58,11 @@ function createThreeScene(canvas: HTMLDivElement) {
   const trail = new THREE.Group();
   scene.add(trail);
 
+  let animationFrameId: number;
   const animate = () => {
     controls.update();
     renderer.render(scene, camera);
-    requestAnimationFrame(animate);
+    animationFrameId = requestAnimationFrame(animate);
   };
   animate();
 
@@ -95,6 +96,7 @@ function createThreeScene(canvas: HTMLDivElement) {
       controls.update();
     },
     dispose: () => {
+      cancelAnimationFrame(animationFrameId);
       window.removeEventListener("resize", onResize);
       controls.dispose();
       renderer.dispose();
@@ -338,10 +340,10 @@ export function App() {
           <header>
             <h1>3D Trace</h1>
             <div className="camera-controls">
-              <button onClick={() => sceneRef.current?.zoomIn()} title="Zoom in">
+              <button onClick={() => sceneRef.current?.zoomIn()} title="Zoom in" aria-label="Zoom in">
                 +
               </button>
-              <button onClick={() => sceneRef.current?.zoomOut()} title="Zoom out">
+              <button onClick={() => sceneRef.current?.zoomOut()} title="Zoom out" aria-label="Zoom out">
                 −
               </button>
               <button onClick={() => sceneRef.current?.resetView()} title="Reset camera">
