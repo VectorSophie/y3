@@ -75,11 +75,25 @@ function createThreeScene(canvas: HTMLDivElement) {
 
   window.addEventListener("resize", onResize);
 
+  const zoomBy = (factor: number) => {
+    const offset = camera.position.clone().sub(controls.target);
+    offset.multiplyScalar(factor);
+    camera.position.copy(controls.target).add(offset);
+    controls.update();
+  };
+
   return {
     scene,
     root,
     trail,
     pointerMesh,
+    zoomIn: () => zoomBy(0.8),
+    zoomOut: () => zoomBy(1.25),
+    resetView: () => {
+      camera.position.set(6, 8, 10);
+      controls.target.set(0, 0, 0);
+      controls.update();
+    },
     dispose: () => {
       window.removeEventListener("resize", onResize);
       controls.dispose();
@@ -278,6 +292,11 @@ export function App() {
   return (
     <div className="app-shell">
       <header className="title-bar">
+        <span className="traffic-lights">
+          <span className="dot dot-red" />
+          <span className="dot dot-yellow" />
+          <span className="dot dot-green" />
+        </span>
         <span className="wordmark">Y3</span>
         <span className="tagline">strict 3D spatial execution — dimensional revision</span>
       </header>
@@ -289,15 +308,15 @@ export function App() {
           </header>
           <div ref={editorContainerRef} className="editor" />
           <div className="controls">
-            <button onClick={parseAndRun}>Validate &amp; Run</button>
+            <button onClick={parseAndRun}>▶ Validate &amp; Run</button>
             <button onClick={startPlayback} disabled={trace.length === 0}>
-              Animate
+              ⏵ Animate
             </button>
             <button onClick={stepBackward} disabled={trace.length === 0 || traceIndex === 0}>
-              Step back
+              ⏮ Step back
             </button>
             <button onClick={stepForward} disabled={trace.length === 0 || traceIndex >= trace.length - 1}>
-              Step forward
+              ⏭ Step forward
             </button>
             <button
               onClick={() => {
@@ -306,17 +325,32 @@ export function App() {
               }}
               disabled={trace.length === 0}
             >
-              Reset
+              ↺ Reset
             </button>
             <button onClick={handleShare} disabled={trace.length === 0}>
-              {shareCopied ? "Link copied" : "Share"}
+              {shareCopied ? "✓ Link copied" : "⛓ Share"}
             </button>
           </div>
           {errorText ? <pre className="error">{errorText}</pre> : null}
         </section>
 
         <section className="viewer-panel">
+          <header>
+            <h1>3D Trace</h1>
+            <div className="camera-controls">
+              <button onClick={() => sceneRef.current?.zoomIn()} title="Zoom in">
+                +
+              </button>
+              <button onClick={() => sceneRef.current?.zoomOut()} title="Zoom out">
+                −
+              </button>
+              <button onClick={() => sceneRef.current?.resetView()} title="Reset camera">
+                ⤾ Reset view
+              </button>
+            </div>
+          </header>
           <div ref={sceneContainerRef} className={`scene${isRevealing ? " is-revealing" : ""}`} />
+          <p className="scene-hint">Drag to orbit · scroll to zoom</p>
           <div className="instrument-row">
             <div className="instrument">
               <span className="label">Position</span>
@@ -353,6 +387,12 @@ export function App() {
           </div>
         </section>
       </div>
+      <footer className="status-bar">
+        <span className="status-dot" data-active={trace.length > 0} />
+        <span>{trace.length > 0 ? "Ready" : "Idle"}</span>
+        <span className="status-sep">·</span>
+        <span>Y3 v2</span>
+      </footer>
     </div>
   );
 }
