@@ -8,7 +8,7 @@ Y3 v2 already has spatial execution, temporal constraints, typed compilation, ru
 
 ## RO and OCPRI
 
-- **RO (dimension reduced):** the Y3 volume is the Leviathan. Individual 2D planes may appear separate or temporally different; zooming out reveals their relationship within one 3D structure. Use a continuous transition between floorplan, section, exploded stack and assembled whole. No Y4 or fourth spatial axis. Spatial position and execution time remain distinct in the runtime.
+- **RO (dimension reduced):** the complete three-dimensional Leviathan embodies a run through the program. Individual 2D planes show partial intersections of its body, which may look separate or appear at different execution times; the zoomed-out view reveals their continuity. No Y4 or fourth spatial axis. Spatial position and execution time remain distinct in the runtime.
 - **OCPRI:** explore identification of functions, processes and entities across dimensional contexts. Distinguish a definition, its local manifestations, runtime instances and their containing structure. For example, two placements of one named plane can share a definition while their coordinates and execution instances differ. Start by visualizing existing identities; formal naming rules and any new syntax are deferred.
 - The structural view is a representation of actual program data, not an invented decorative geometry. Local appearance need not exhaust the identity of the whole.
 
@@ -16,18 +16,30 @@ Y3 v2 already has spatial execution, temporal constraints, typed compilation, ru
 
 Use the project owner's architectural reference image (intended path: `reference/ide-architecture.png`; verify it exists). Black/white technical drawings, thin linework, translucent sheets, dotted axes, precise Korean typography, ghosted geometry and a restrained active-state accent. Detailed procedural geometry where it conveys structure; no neon city, arbitrary towers, or generic dashboard. Keep editor text readable.
 
+## Architecture and the Leviathan
+
+The architecture is the program; the Leviathan is the visible continuity of an execution through it.
+
+- Organize the scene by source file/module, not a single global stack. Within each group, the main Y3 volume and its Y2 floors are separate from callable plane definitions. Named-plane placements retain their actual local coordinates; functions appear as distinct architectural chambers or floating sheets. Arrange imported modules as additional groups. Global scene placement is visualization only.
+- A serpent-like, somewhat monstrous Leviathan winds through the groups in recorded execution order. Its head marks the current instruction; its body records the traversed route, including calls, returns, floor changes and loops. Think pale skeletal/segmented body, dark negative space, wire contours and translucent intersections, rather than a literal cube or a cartoon mascot.
+- Local plane mode shows the intersection of the creature with that plane: apparently disconnected segments can belong to one continuous run. Zoom out to reveal the whole creature and the relationships between chambers. A completed run can be inspected as a whole; during playback distinguish actual history from any preview of recorded later events.
+- Use trace step and frame identity to distinguish repeated visits, recursive calls and return paths. Multiple visits to the same cell must not be collapsed into one event. Inter-group curves are display routes for calls/returns, not new spatial instructions; preserve true pose and ordering in the inspector.
+- OCPRI-inspired identity lens: selecting a function definition reveals its instances across the creature's body; selecting a particular segment reveals its call frame, source cell and execution step. Keep causal constraint threads visually distinct from the serpent's chronological route.
+
+Three.js prototype: trace-driven piecewise curves, swept/tapered tube or segmented instanced geometry, restrained anatomical detail, clipping or geometric intersection in plane mode. Preserve exact cell anchors even if decorative bends are smoothed. Use a bounded visible trail or level of detail for very long runs. No new runtime semantics are necessary.
+
 ## Features worth stealing
 
 | Feature | Y3 adaptation |
 | --- | --- |
 | Semantic zoom | Sentence → 2D plane → 3D Leviathan; animate the transition |
-| Explode / collapse | Adjustable layer separation without changing program coordinates |
+| Explode / collapse | Separate module groups, callable chambers and individual floors without changing program coordinates |
 | Orthographic and orbit views | Top, front, side, axonometric; preserve selection |
 | Section / isolation | Clip or isolate selected planes, fade other layers |
 | Linked selection | Select source, cell, function, trace event or identity and reveal its counterparts |
 | Spatial navigation | Pick cells, focus, pan, orbit, zoom; edit via existing model transactions |
 | Identity lens | Highlight shared definitions, distinct placements and call instances; OCPRI exploration |
-| Ghost execution | Show pointer path, facing, previous positions and optionally upcoming recorded steps |
+| Ghost execution | Leviathan head and body follow trace order; show facing, prior visits and optionally later recorded steps |
 | Timeline | Scrub recorded execution, inspect variable versions and effects; no real reversal of external effects |
 | Causal threads | Dashed curves for real constraint edges/channels, separate from spatial motion |
 | Diagnosis | Trace paradoxes/ambiguities to their source cells and equations |
@@ -70,6 +82,6 @@ Official references: [Three.js examples](https://threejs.org/examples/), [clippi
 
 ## First deliverable
 
-One polished working v2 IDE scene: edit and run a real multi-plane example, transition between its 2D planes and assembled 3D whole, select identities and scrub actual execution. Include a temporal example with a real causal link. Prioritize screenshots and hands-on visual review at multiple zoom levels over expanding language scope. Additional features are optional until that works.
+One polished working v2 IDE scene: edit and run a real multi-plane example with a callable plane, transition between local planes and separated architectural groups, and watch the Leviathan travel through calls and returns. Select identities and scrub actual execution. Include a temporal example with a real causal link. Prioritize screenshots and hands-on visual review at multiple zoom levels over expanding language scope. Additional features are optional until that works.
 
 Research is a reference shortlist based on project descriptions/documentation; demos and licenses have not been independently tested.
