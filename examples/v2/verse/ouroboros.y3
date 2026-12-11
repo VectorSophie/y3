@@ -1,0 +1,9 @@
+# 수 is sent back to its own past, doubled on the way.
+# Only one number survives that: β = 2β, so β = 0. Nothing outside the loop caused it.
+⟦ 우로보로스
+    수가 다음에서 온다.
+    수에 수를 더한다.
+    수를 말한다.
+    수를 전으로 보낸다.
+    끝이다.
+⟧

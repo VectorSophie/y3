@@ -15,8 +15,8 @@ describe("pack / unpack", () => {
     const files = unpackDocument(readRepoFile("examples/v2/stairwell-named.y3"));
     expect([...files.keys()].sort()).toEqual([MANIFEST_PATH, "planes/detour.y2", MAIN_PATH].sort());
     expect(files.get(MANIFEST_PATH)).toBe('name = "stairwell"\n');
-    expect(files.get(MAIN_PATH)).toContain("    ⟦ :detour: ⟧");
-    expect(files.get("planes/detour.y2")).toBe('⟦\n[ ]\n[ ]\n[ ]\n["둘"을 말한다.]\n[아래층으로 간다.]\n⟧\n');
+    expect(files.get(MAIN_PATH)).toContain("    ⟦ detour ⟧");
+    expect(files.get("planes/detour.y2")).toBe('⟦\n    ·\n    ·\n    ·\n    "둘"을 말한다.\n    아래층으로 간다.\n⟧\n');
   });
 
   it("keeps signatures and type declarations through fmt and pack/unpack (M6)", () => {

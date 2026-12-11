@@ -156,6 +156,10 @@ export function elaborate(
         return typed({ node: "Field", record: expr(e.target), field: e.name, index: -1 });
       case "index":
         return typed({ node: "Index", base: expr(e.target), index: expr(e.index) });
+      case "arith": {
+        const node = ({ 더하기: "Add", 빼기: "Sub", 곱하기: "Mul", 나누기: "Div" } as const)[e.op];
+        return typed({ node, left: expr(e.left), right: expr(e.right) });
+      }
     }
   };
 

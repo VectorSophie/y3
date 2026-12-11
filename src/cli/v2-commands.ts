@@ -25,6 +25,12 @@ import { describeProgramOutcome, PROGRAM_EXIT_CODES } from "../runtime/program-o
 import { packDocument, unpackDocument, type FileMap } from "../container/pack";
 import { formatDocument } from "../format/formatter";
 import { isProjection, PROJECTIONS } from "../format/projection";
+import type { Notation } from "../format/formatter";
+import { parseDocument } from "../language/document-parser";
+
+// Every cell of every plane, in order: what a notation rewrite must keep.
+const cellTexts = (ast: import("../language/ast").DocumentAst): string =>
+  JSON.stringify([...ast.volume.map((s) => s.plane), ...(ast.appendix?.definitions.map((d) => d.plane) ?? [])].map((p) => (p.kind === "ref" ? p.name : p.rows.map((r) => r.cells.map((c) => c.text)))));
 import { formatDiagnostic, hasErrors, Y3DocumentError } from "../language/diagnostics";
 
 function fatal(message: string): never {
@@ -317,12 +323,23 @@ export function registerV2Commands(cli: Command): void {
     .option("-p, --projection <style>", `depth projection: ${PROJECTIONS.join(" | ")}`, "perspective")
     .option("-w, --write", "rewrite the file in place")
     .option("--check", "exit 1 if the file is not already formatted")
-    .action((filePath: string, options: { projection: string; write?: boolean; check?: boolean }) => {
+    .option("-n, --notation <notation>", "rewrite every plane as verse | cells (experimental)")
+    .action((filePath: string, options: { projection: string; write?: boolean; check?: boolean; notation?: string }) => {
       if (!isProjection(options.projection)) {
         fatal(`unknown projection '${options.projection}'. Expected: ${PROJECTIONS.join(", ")}`);
       }
+      if (options.notation !== undefined && options.notation !== "verse" && options.notation !== "cells") {
+        fatal(`unknown notation '${options.notation}'. Expected: verse, cells`);
+      }
       const { ast } = loadOrExit(filePath);
-      const formatted = formatDocument(ast, { projection: options.projection });
+      const formatted = formatDocument(ast, { projection: options.projection, notation: options.notation as Notation | undefined });
+      // A sentence that is not well formed could split differently as verse: refuse
+      // any rewrite that changes the space.
+      const reparsed = parseDocument(formatted);
+      const baseline = parseDocument(formatDocument(ast, { projection: options.projection }));
+      if (options.notation !== undefined && (!reparsed.ok || !baseline.ok || cellTexts(reparsed.ast) !== cellTexts(baseline.ast))) {
+        fatal(`${filePath}: cannot rewrite as ${options.notation ?? "formatted"} without changing its cells`);
+      }
       if (options.check) {
         if (readFileSync(filePath, "utf8") !== formatted) {
           fatal(`${filePath}: not formatted`);

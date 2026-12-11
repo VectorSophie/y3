@@ -1,7 +1,7 @@
 import type { Compass, Relative, Turn } from "../space/orientation";
 import { canonicalParticle, endingOf, type ParticlePair } from "./korean";
 import type { NumericName } from "../types/types";
-import type { ActAst, CallAst, CallReading, ConditionAst, ExprAst, MatchAst, PatternAst, PlaceAst, PlaceStep, RelationAst, SentenceAst, TimeAnchor } from "./sentence-ast";
+import type { ActAst, SpokenOp, CallAst, CallReading, ConditionAst, ExprAst, MatchAst, PatternAst, PlaceAst, PlaceStep, RelationAst, SentenceAst, TimeAnchor } from "./sentence-ast";
 
 // Parses one cell's sentence. Tense is read from the sentence-final form: present
 // tense is an act (it executes), past and future tense are relations (they constrain).
@@ -88,7 +88,42 @@ export const RESERVED_WORDS = new Set([
   ...Object.keys(COMPASS_WORDS),
   ...Object.keys(STEP_WORDS),
   ...Object.keys(FLOOR_WORDS),
+  "더하기",
+  "빼기",
+  "곱하기",
+  "나누기",
 ]);
+
+const ARITH_OPS: ReadonlySet<string> = new Set<SpokenOp>(["더하기", "빼기", "곱하기", "나누기"]);
+
+// A copula's value, possibly spoken arithmetic: operand (operator operand)*. The tense
+// ending has already been taken off the last word.
+function valueExpr(tokens: readonly string[]): ExprAst {
+  if (tokens.length % 2 === 0) fail(SENTENCE_CODES.BAD_PHRASE, `'${tokens.join(" ")}' is not a value: write '가 더하기 1', '가 곱하기 2 빼기 4'`);
+  const operands: ExprAst[] = [];
+  const ops: SpokenOp[] = [];
+  tokens.forEach((token, i) => {
+    if (i % 2 === 1) {
+      if (!ARITH_OPS.has(token)) fail(SENTENCE_CODES.BAD_PHRASE, `'${token}' is not 더하기, 빼기, 곱하기 or 나누기`);
+      ops.push(token as SpokenOp);
+    } else {
+      if (ARITH_OPS.has(token)) fail(SENTENCE_CODES.BAD_PHRASE, `'${token}' needs a value on each side`);
+      operands.push(expr(token));
+    }
+  });
+  // 곱하기/나누기 first, then 더하기/빼기, each left to right.
+  const terms: ExprAst[] = [operands[0] as ExprAst];
+  const addOps: SpokenOp[] = [];
+  ops.forEach((op, i) => {
+    const right = operands[i + 1] as ExprAst;
+    if (op === "곱하기" || op === "나누기") terms.push({ kind: "arith", op, left: terms.pop() as ExprAst, right });
+    else {
+      addOps.push(op);
+      terms.push(right);
+    }
+  });
+  return addOps.reduce<ExprAst>((left, op, i) => ({ kind: "arith", op, left, right: terms[i + 1] as ExprAst }), terms[0] as ExprAst);
+}
 
 const PRESENT_VERBS = new Set(["더한다", "뺀다", "곱한다", "나눈다", "말한다", "본다", "간다", "온다", "보낸다", "돌려준다", "돌아간다"]);
 const LATER_VERBS: Readonly<Record<string, string>> = {
@@ -338,19 +373,19 @@ function parseRelation(words: string[], issues: SentenceIssue[]): RelationAst | 
     if (!before.endsWith("일") || before.length < 2) {
       fail(SENTENCE_CODES.VERB_TENSE, "verbs are present tense only (더한다, not 더할 것이다); only states take tense");
     }
-    if (words.length !== 3) {
+    if (words.length < 3) {
       fail(SENTENCE_CODES.WRONG_ROLES, "a promise is written 'N은 E일 것이다'");
     }
-    return { kind: "promise", ...relationSubject(words[0] ?? "", "future", issues), value: expr(before.slice(0, -1)) };
+    return { kind: "promise", ...relationSubject(words[0] ?? "", "future", issues), value: valueExpr([...words.slice(1, -2), before.slice(0, -1)]) };
   }
   const past = last.endsWith("이었다") ? "이었다" : last.endsWith("였다") ? "였다" : null;
   if (past && last.length > past.length) {
-    if (words.length !== 2) {
+    if (words.length < 2) {
       fail(SENTENCE_CODES.WRONG_ROLES, "a past statement is written 'N은 E이었다'");
     }
     const value = last.slice(0, -past.length);
     const first = phrase(words[0] ?? "", []);
-    if (first.stem === "처음" && first.role === "subject" && value === "끝") {
+    if (words.length === 2 && first.stem === "처음" && first.role === "subject" && value === "끝") {
       return { kind: "fixed" };
     }
     const ending = endingOf(value);
@@ -362,7 +397,7 @@ function parseRelation(words: string[], issues: SentenceIssue[]): RelationAst | 
         message: `non-canonical Korean: write '${value}${canonical}' instead of '${value}${past}'`,
       });
     }
-    return { kind: "assert", ...relationSubject(words[0] ?? "", "past", issues), value: expr(value) };
+    return { kind: "assert", ...relationSubject(words[0] ?? "", "past", issues), value: valueExpr([...words.slice(1, -1), value]) };
   }
   return null;
 }
@@ -534,13 +569,15 @@ function parseAct(words: string[], issues: SentenceIssue[]): ActAst {
   }
   if (last.endsWith("이다") && last.length > 2) {
     const value = last.slice(0, -2);
-    if (rest.length !== 1) {
+    if (rest.length < 1) {
       fail(SENTENCE_CODES.WRONG_ROLES, "a statement is written 'N은 E이다' (one subject, one value)");
     }
+    const spoken = rest.slice(1);
     const subject = phrase(rest[0] ?? "", issues);
     if (subject.role !== "subject") {
       fail(SENTENCE_CODES.WRONG_ROLES, "a statement is written 'N은 E이다' (one subject, one value)");
     }
+    if (spoken.length > 0) return { kind: "assign", place: place(subject.stem), value: valueExpr([...spoken, value]) };
     if (subject.stem === "여기" && value === "처음") return { kind: "anchor" };
     if (subject.stem === "끝" && value === "처음") return { kind: "back" };
     if (value === "미정") return { kind: "declare", noun: noun(subject.stem) };

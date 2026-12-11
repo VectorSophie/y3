@@ -20,8 +20,12 @@ export type CellAst = {
 
 export type RowAst = { cells: CellAst[]; span: Span };
 
-export type InlinePlaneAst = { kind: "inline"; rows: RowAst[]; span: Span };
-export type PlaneRefAst = { kind: "ref"; name: string; span: Span };
+// `notation: "verse"` (experimental): the plane was written as sentences, one row per
+// line, "·" for a blank cell, rather than as "[…]" cells. Presentation only, like
+// indentation; `label` names an inline floor ("⟦ 주체") and carries no meaning either.
+// `breaks`: rows preceded by a blank line (a stanza break), kept for the formatter.
+export type InlinePlaneAst = { kind: "inline"; rows: RowAst[]; span: Span; notation?: "verse"; label?: string; breaks?: number[] };
+export type PlaneRefAst = { kind: "ref"; name: string; span: Span; notation?: "verse" };
 
 export type PlaneSlotAst = {
   plane: InlinePlaneAst | PlaneRefAst;

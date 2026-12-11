@@ -718,6 +718,8 @@ function renameNoun(ast: SentenceAst, from: string, to: string, isConstructor: (
         return { ...e, target: expr(e.target, shadowed) };
       case "index":
         return { ...e, target: expr(e.target, shadowed), index: expr(e.index, shadowed) };
+      case "arith":
+        return { ...e, left: expr(e.left, shadowed), right: expr(e.right, shadowed) };
       default:
         return e;
     }

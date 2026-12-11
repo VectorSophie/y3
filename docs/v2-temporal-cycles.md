@@ -56,8 +56,9 @@ A `보낸다` with no open channel is a `PARADOX`: no past is listening.
 **What a fixed point covers.** `처음은 끝이었다` covers *every* name written during the
 iteration, including loop counters. It is a whole-scope fixed point: the iteration as a
 whole changes nothing. Names introduced during the iteration have no `처음` and are left
-out. A selective form that constrains one name without freezing loop-management state,
-`[처음의 수는 끝의 수였다.]`, is planned for when the general core grows.
+out. The selective form constrains one name without freezing loop-management state:
+`[처음의 수는 끝의 수였다.]` already works, since `처음의` and `끝의` are ordinary anchored
+reads; it is re-stated each iteration, so every iteration's end is tied to its start.
 
 **Fixed points and branches.** A value determined only by its iteration's fixed point is
 open until that iteration ends. A condition on it inside the iteration is `UNRESOLVED`.

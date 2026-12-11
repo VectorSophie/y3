@@ -521,8 +521,18 @@ export function createRuntime(program: CompiledProgram, options: RunOptions = {}
     arithmetic: (op, type, left, right) => {
       if (left.kind === "concrete" && right.kind === "concrete") return concrete(arith(op, type, left.value, right.value));
       // Only bigint is temporal (the solver's integers are unbounded), and time solves
-      // straight lines: a symbol may be added or subtracted, nothing more.
+      // straight lines: a symbol may be added, subtracted, or multiplied by a known
+      // integer, nothing more.
       if (type !== "bigint") throw new Error(`a symbolic ${type}; the type checker should have caught this`);
+      const known = left.kind === "concrete" ? left : right.kind === "concrete" ? right : null;
+      if (op === "mul" && known && known.value.kind === "int") {
+        try {
+          return { kind: "symbolic", term: store.scale(termOf(known === left ? right : left), known.value.value) };
+        } catch (error) {
+          if (error instanceof TermError) throw new RuntimeFault(error.message);
+          throw error;
+        }
+      }
       if (op !== "add" && op !== "sub") {
         const [l, r] = needNow([left, right], op === "mul" ? "this multiplication" : "this division");
         return concrete(arith(op, type, l as ConcreteValue, r as ConcreteValue));

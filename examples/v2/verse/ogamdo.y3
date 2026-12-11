@@ -1,0 +1,53 @@
++++
+name = "오감도"
++++
+
+# A countdown that knows its own total before it has counted it.
+# 총합 comes from the future: each line says how much is still to come,
+# held until the end sends the total back to the second line.
+⟦ 일층
+    수는 4이다.
+    총합이 다음에서 온다.
+    누계는 0이다.
+
+    여기가 처음이다.
+    남은몫은 총합 빼기 누계이다.
+    남은몫을 말한다.
+    누계에 수를 더한다.
+    수가 2이면 위층으로 간다.
+    ·
+    수에서 1을 뺀다.
+    수가 0이 아니면 끝은 처음이다.
+
+    삼각은 누적: 4
+    삼각을 말한다.
+    총합은 누계이다.
+    총합을 전으로 보낸다.
+    끝이다.
+⟧
+
+    # A detour upstairs: around the landing, then back down past the blank cell.
+    ⟦ 이층
+        ·                 ·
+        ·                 ·
+        ·                 ·
+        ·                 ·
+        ·                 ·
+        ·                 ·
+        ·                 ·
+        동쪽을 본다.       남쪽을 본다.
+        남쪽을 본다.       서쪽을 본다.
+        아래층으로 간다.   ·
+    ⟧
+
+※
+
+누적 (수: i64) → i64
+⟦
+    수가 0이면 0을 돌려준다.
+
+    작은수는 수 빼기 1이다.
+    결과는 누적: 작은수
+    결과에 수를 더한다.
+    결과를 돌려준다.
+⟧

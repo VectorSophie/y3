@@ -145,7 +145,8 @@ export function canonicalCell(text: string): string {
     const stop = rawTail.endsWith(".") && !rawTail.endsWith("..") ? "." : "";
     const tail = stop ? rawTail.slice(0, -1) : rawTail;
     const args = tail.trim().length === 0 ? [] : splitTop(tail, ",").map(canonicalArgument);
-    candidate = `${head}:${args.length ? ` ${args.join(", ")}` : ""}${stop}`;
+    // A call is syntax, not prose: its full stop is optional, and canonically absent.
+    candidate = `${head}:${args.length ? ` ${args.join(", ")}` : ""}`;
   }
   return candidate !== text && same(text, candidate) ? candidate : text;
 }

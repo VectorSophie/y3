@@ -17,7 +17,12 @@ export type ExprAst =
   | { readonly kind: "noun"; readonly name: string } // a noun, or a constructor with no fields (None)
   | { readonly kind: "anchored"; readonly anchor: TimeAnchor; readonly name: string } // 처음의 N, 끝의 N
   | { readonly kind: "field"; readonly target: ExprAst; readonly name: string } // 위치의 가로
-  | { readonly kind: "index"; readonly target: ExprAst; readonly index: ExprAst }; // 수들의 0번, 수들의 i번
+  | { readonly kind: "index"; readonly target: ExprAst; readonly index: ExprAst } // 수들의 0번, 수들의 i번
+  // Spoken arithmetic in a copula's value (experimental): 베타 더하기 1, 알파 곱하기 2 빼기 4.
+  // 곱하기 and 나누기 bind tighter than 더하기 and 빼기; each level reads left to right.
+  | { readonly kind: "arith"; readonly op: SpokenOp; readonly left: ExprAst; readonly right: ExprAst };
+
+export type SpokenOp = "더하기" | "빼기" | "곱하기" | "나누기";
 
 // Where a value can be written: a noun, or a field or element inside one.
 export type PlaceStep = { readonly kind: "field"; readonly name: string } | { readonly kind: "index"; readonly index: ExprAst };

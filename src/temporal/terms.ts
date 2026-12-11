@@ -64,6 +64,13 @@ export function combine(a: SymbolicTerm, b: SymbolicTerm, sign: 1n | -1n): Symbo
   return fromLinear({ constant: left.constant + sign * right.constant, coefficients });
 }
 
+// k·a, for a numeric term and a known integer k: still a straight line.
+export function scale(a: SymbolicTerm, k: bigint): SymbolicTerm {
+  const linear = toLinear(a);
+  if (!linear) throw new TermError("arithmetic needs integers, not text");
+  return fromLinear({ constant: k * linear.constant, coefficients: new Map([...linear.coefficients].map(([id, c]) => [id, k * c])) });
+}
+
 // Whether a term carries an operational cause of its own, judged on its normal form:
 // a concrete value does, and so does a non-zero constant. Symbols alone do not, so a
 // neutral step (x + 0, x - 0, x + 3 - 3) leaves a value exactly as uncaused as before.

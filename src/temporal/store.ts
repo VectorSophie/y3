@@ -1,6 +1,6 @@
 import { sameValue, type ConcreteValue } from "../semantics/values";
 import { LinearSystem } from "./solver";
-import { combine, formatTerm, substitute, symbol, symbolsOf, toLinear, TermError, type SymbolicTerm, type SymbolId } from "./terms";
+import { combine, scale, formatTerm, substitute, symbol, symbolsOf, toLinear, TermError, type SymbolicTerm, type SymbolId } from "./terms";
 
 // The temporal store: symbols, the constraints on them, and what has been determined.
 // A symbol moves through   declared → constrained → resolved   (or stays open).
@@ -114,6 +114,16 @@ export class TemporalStore {
       info.sort = "int";
     }
     return combine(this.current(a), this.current(b), sign);
+  }
+
+  // k·a: multiplying by a known integer keeps a term linear.
+  scale(a: SymbolicTerm, k: bigint): SymbolicTerm {
+    for (const id of symbolsOf(a)) {
+      const info = this.info(id);
+      if (info.sort === "text") throw new TermError(`${info.label} is text and cannot take part in arithmetic`);
+      info.sort = "int";
+    }
+    return scale(this.current(a), k);
   }
 
   // Adds the constraint a = b, made at `step`.

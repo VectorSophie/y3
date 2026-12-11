@@ -10,7 +10,17 @@ export { canonicalSignature };
 // canonicalizeDocument(parse(s)) for every projection, which is parse(s) itself
 // whenever s is already canonical.
 
-export type FormatOptions = { projection?: Projection };
+// `notation` rewrites every plane in one notation (experimental); omitted, each plane
+// keeps the notation it was written in.
+export type Notation = "verse" | "cells";
+export type FormatOptions = { projection?: Projection; notation?: Notation };
+
+function withNotation<P extends InlinePlaneAst | PlaneRefAst>(plane: P, notation: Notation | undefined): P {
+  if (notation === undefined) return plane;
+  if (notation === "verse") return { ...plane, notation: "verse" };
+  const { notation: _n, label: _l, breaks: _b, ...rest } = plane as InlinePlaneAst;
+  return rest as P;
+}
 
 function renderCell(text: string | null): string {
   return `[${text === null ? " " : canonicalCell(text)}]`;
@@ -45,10 +55,30 @@ function renderRows(plane: InlinePlaneAst, style: PlaneStyle): string[] {
   });
 }
 
+// Verse notation: each cell is its sentence; a call that is not last on its row takes
+// its (optional) full stop, so the row still splits where it did; "·" is a blank cell.
+function renderVerseRows(plane: InlinePlaneAst, style: PlaneStyle): string[] {
+  const rows = plane.rows.map((row) =>
+    row.cells.map((cell, x) => {
+      if (cell.text === null) return "·";
+      const text = canonicalCell(cell.text);
+      return x < row.cells.length - 1 && !text.endsWith(".") ? `${text}.` : text;
+    }),
+  );
+  const widths: number[] = [];
+  for (const row of rows) row.forEach((cell, x) => (widths[x] = Math.max(widths[x] ?? 0, displayWidth(cell))));
+  const indent = " ".repeat(style.indent + 4);
+  const breaks = new Set(plane.breaks ?? []);
+  return rows.flatMap((row, y) => [...(breaks.has(y) ? [""] : []), indent + row.map((cell, x) => (x < row.length - 1 ? cell + " ".repeat((widths[x] ?? 0) - displayWidth(cell) + 2) : cell)).join("")]);
+}
+
 function renderPlane(plane: InlinePlaneAst | PlaneRefAst, style: PlaneStyle): string[] {
   const indent = " ".repeat(style.indent);
   if (plane.kind === "ref") {
-    return [`${indent}⟦ :${plane.name}: ⟧`];
+    return [plane.notation === "verse" ? `${indent}⟦ ${plane.name} ⟧` : `${indent}⟦ :${plane.name}: ⟧`];
+  }
+  if (plane.notation === "verse") {
+    return [plane.label ? `${indent}⟦ ${plane.label}` : `${indent}⟦`, ...renderVerseRows(plane, style), `${indent}⟧`];
   }
   return [`${indent}⟦`, ...renderRows(plane, style), `${indent}⟧`];
 }
@@ -97,7 +127,13 @@ export function definitionHead(definition: Pick<DefinitionAst, "name" | "signatu
 }
 
 export function formatDocument(source: DocumentAst, options: FormatOptions = {}): string {
-  const ast = canonicalizeDocument(source);
+  const n = options.notation;
+  const converted: DocumentAst = n === undefined ? source : {
+    ...source,
+    volume: source.volume.map((slot) => ({ ...slot, plane: withNotation(slot.plane, n) })),
+    appendix: source.appendix && { ...source.appendix, definitions: source.appendix.definitions.map((d) => ({ ...d, plane: withNotation(d.plane, n) })) },
+  };
+  const ast = canonicalizeDocument(converted);
   const projection = options.projection ?? "perspective";
   const blocks: string[][] = [];
 
@@ -117,7 +153,11 @@ export function formatDocument(source: DocumentAst, options: FormatOptions = {})
     }
     for (const definition of ast.appendix.definitions) {
       const [open, ...rest] = renderPlane(definition.plane, APPENDIX_STYLE);
-      blocks.push([...renderComments(definition.comments, ""), `${definitionHead(definition)} ${open}`, ...rest]);
+      const head =
+        definition.plane.notation === "verse"
+          ? [definition.signature === null ? definition.name : `${definition.name} ${canonicalSignature(definition.signature)}`, open ?? "⟦"]
+          : [`${definitionHead(definition)} ${open}`];
+      blocks.push([...renderComments(definition.comments, ""), ...head, ...rest]);
     }
   }
 

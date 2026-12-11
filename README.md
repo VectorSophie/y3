@@ -9,26 +9,32 @@ document model) is done: a `.y3` file is one plain-text space made of Y2 planes.
 
 ```
 ⟦
-[값은 3이다.]
-[값이 2이면 위층으로 간다.]
-[끝이다.]
+    값은 3이다.
+    값이 2이면 위층으로 간다.
+    끝이다.
 ⟧
 
-    ⟦ :detour: ⟧
+    ⟦ detour ⟧
 
 ※
 
-:detour: ⟦
-[ ]
-["둘"을 말한다.]
+detour
+⟦
+    ·
+    "둘"을 말한다.
 ⟧
 ```
 
 - `⟦ … ⟧` is a plane; plane order is `z`, rows are `y`, cells are `x`.
-- `[ … ]` is a cell, and `[ ]` is a blank one. Planes must be rectangular.
-- `⟦ :name: ⟧` places a named plane from the `※` section; it means exactly the same as
+- Each line is a row and each sentence a cell: a sentence's own full stop ends the cell,
+  so a row of several cells reads as several sentences. `·` is a blank cell. Planes
+  must be rectangular.
+- `⟦ 이름 ⟧` places a named plane from the `※` section; it means exactly the same as
   writing the plane inline.
 - Indentation and gaps are projection only; the parser never reads them.
+- The earlier cell notation (`[값은 3이다.]`, `[ ]`, `:이름:`) is still read, and may be
+  mixed plane by plane. `y3 fmt` keeps each plane's notation; `y3 fmt -n verse` or
+  `-n cells` converts one way or the other without changing a cell.
 
 ```bash
 y3 check program.y3                      # structure, manifest, and sentences
@@ -46,12 +52,12 @@ named nouns, arithmetic, output, movement, conditionals and anchor-based loops
 
 ```
 ⟦
-[값은 3이다.]
-[여기가 처음이다.]
-[값을 말한다.]
-[값에서 1을 뺀다.]
-[값이 0이 아니면 끝은 처음이다.]
-[끝이다.]
+    값은 3이다.
+    여기가 처음이다.
+    값을 말한다.
+    값에서 1을 뺀다.
+    값이 0이 아니면 끝은 처음이다.
+    끝이다.
 ⟧
 ```
 
@@ -65,12 +71,12 @@ y3 trace countdown.y3    # every executed cell and its effects
 
 ```
 ⟦
-[값은 미정이다.]
-[원래는 값이다.]
-[값에 1을 더한다.]
-[원래를 말한다.]
-[값은 4였다.]
-[끝이다.]
+    값은 미정이다.
+    원래는 값이다.
+    값에 1을 더한다.
+    원래를 말한다.
+    값은 4였다.
+    끝이다.
 ⟧
 ```
 
@@ -84,11 +90,11 @@ name at the start or end of an iteration. A value can cause itself:
 
 ```
 ⟦
-[수가 다음에서 온다.]
-[수에 수를 더한다.]
-[수를 말한다.]
-[수를 전으로 보낸다.]
-[끝이다.]
+    수가 다음에서 온다.
+    수에 수를 더한다.
+    수를 말한다.
+    수를 전으로 보낸다.
+    끝이다.
 ⟧
 ```
 
@@ -104,10 +110,10 @@ calls use a colon:
 
 ```
 ⟦
-[값은 -7이다.]
-[크기는 수학 절댓값: 값]
-[표준 줄출력: 크기]
-[끝이다.]
+    값은 -7이다.
+    크기는 수학 절댓값: 값
+    표준 줄출력: 크기
+    끝이다.
 ⟧
 ```
 
@@ -125,20 +131,21 @@ the cell each statement came from.
 
 ```
 ⟦
-[합은 누적: 3]
-[합을 말한다.]
-[끝이다.]
+    합은 누적: 3
+    합을 말한다.
+    끝이다.
 ⟧
 
 ※
 
-:누적: (수: i64) → i64 ⟦
-[수가 0이면 0을 돌려준다.]
-[작은것은 수이다.]
-[작은것에서 1을 뺀다.]
-[나머지는 누적: 작은것]
-[나머지에 수를 더한다.]
-[나머지를 돌려준다.]
+누적 (수: i64) → i64
+⟦
+    수가 0이면 0을 돌려준다.
+    작은것은 수이다.
+    작은것에서 1을 뺀다.
+    나머지는 누적: 작은것
+    나머지에 수를 더한다.
+    나머지를 돌려준다.
 ⟧
 ```
 
@@ -189,13 +196,40 @@ rename, hover, completion and semantic tokens (`docs/v2-lsp-services.md`). Bytec
 
 ```
 ⟦
-[이름은 표준 줄읽기:]
-[글은 이름에 따라: Some(n) → n, None → "아무개"]
-[인사는 표준 형식: "안녕, {}!", 글]
-[인사를 말한다.]
-[끝이다.]
+    이름은 표준 줄읽기:
+    글은 이름에 따라: Some(n) → n, None → "아무개"
+    인사는 표준 형식: "안녕, {}!", 글
+    인사를 말한다.
+    끝이다.
 ⟧
 ```
+
+**Experimental (December 2026):**
+
+- **Verse notation** is now the default way programs are written (above). `⟦ 이름` labels
+  a floor, and in `※` a head line `이름 (수: i64) → i64` precedes `⟦`. Blank lines are
+  stanza breaks, kept by `fmt`.
+- **Spoken arithmetic** in copula values: `알파는 베타 더하기 1이었다.`,
+  `베타는 알파 곱하기 2 빼기 4였다.` (곱하기/나누기 before 더하기/빼기). A symbol times a
+  known integer is now linear, as §5.2 of the design always said.
+
+```
+⟦ 연립
+    알파는 미정이다.
+    베타는 미정이다.
+
+    알파는 베타 더하기 1이었다.
+    베타는 알파 곱하기 2 빼기 4였다.
+
+    알파를 말한다.
+    베타를 말한다.
+    끝이다.
+⟧
+```
+
+Neither statement determines its value alone; together they print `3` and `2`.
+Examples are in `examples/v2/verse/`.
+
 `run` and `trace` choose v1 or v2 from the file: v2 documents contain planes. The
 sections below describe v1, whose examples are in `examples/v1/`; v2 examples are in
 `examples/v2/`.
