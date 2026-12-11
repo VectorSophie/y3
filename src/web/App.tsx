@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as monaco from "monaco-editor";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { parseProgram, runProgramWithTrace, type Program, type StepTrace } from "../core";
+import { parseProgram, runProgramWithTrace, type Program, type StepTrace } from "../v1/core";
 import { buildShareUrl, extractSourceFromSearch } from "./permalink";
 
 const DEFAULT_SOURCE = `@layer 0
