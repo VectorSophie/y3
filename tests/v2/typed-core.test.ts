@@ -290,6 +290,9 @@ describe("algebraic data types", () => {
     anchor: () => {
       throw new Error("no time");
     },
+    moment: () => {
+      throw new Error("no time");
+    },
     arithmetic: (op, type, a, b) => {
       if (a.kind !== "concrete" || b.kind !== "concrete") throw new Error("symbolic");
       return concrete(arith(op, type, a.value, b.value));

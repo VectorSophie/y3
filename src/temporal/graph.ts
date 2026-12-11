@@ -5,7 +5,7 @@
 
 export type TemporalSymbolNode = {
   readonly label: string; // α1, β2, ε3
-  readonly origin: "미정" | "다음" | "끝";
+  readonly origin: "미정" | "다음" | "끝" | "곱";
   readonly noun: string;
   readonly born: number; // step
   readonly frame: string | null; // the activation it was born in

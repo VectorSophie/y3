@@ -69,12 +69,12 @@ describe("bytecode verifier", () => {
   });
 
   it("refuses another bytecode version, cleanly", () => {
-    const text = writeArtifact(base).replace(/^Y3BC 3/, "Y3BC 4");
-    expect(() => readArtifact(text)).toThrow(/bytecode version 4 is not supported: this toolchain reads version 3/);
-    // Released versions are refused, never reinterpreted under version 3 rules.
-    for (const old of [1, 2]) {
-      const v = writeArtifact({ ...base, version: old }).replace(/^Y3BC 3/, `Y3BC ${old}`);
-      expect(() => readArtifact(v)).toThrow(new RegExp(`bytecode version ${old} is not supported: this toolchain reads version 3; rebuild from source`));
+    const text = writeArtifact(base).replace(/^Y3BC 4/, "Y3BC 5");
+    expect(() => readArtifact(text)).toThrow(/bytecode version 5 is not supported: this toolchain reads version 4/);
+    // Released versions are refused, never reinterpreted under version 4 rules.
+    for (const old of [1, 2, 3]) {
+      const v = writeArtifact({ ...base, version: old }).replace(/^Y3BC 4/, `Y3BC ${old}`);
+      expect(() => readArtifact(v)).toThrow(new RegExp(`bytecode version ${old} is not supported: this toolchain reads version 4; rebuild from source`));
     }
     expect(() => moduleOf("hello")).toThrow(BytecodeError);
   });

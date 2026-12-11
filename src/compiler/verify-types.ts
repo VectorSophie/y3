@@ -283,6 +283,11 @@ export function verifyTypes(ctx: TypeContext): void {
             if (o.moment === "end" && !temporal(t)) fail(`'끝의' reads a temporal value, and #${o.noun} is ${show(t)}`);
             return set(o.dst, t);
           }
+          case "momentRead": {
+            const t = noun(o.noun, where);
+            if (o.next && !temporal(t)) fail(`'다음 ${o.moment} 때의' reads a temporal value, and #${o.noun} is ${show(t)}`);
+            return set(o.dst, t);
+          }
           case "move":
             return set(o.dst, type(o.src));
           case "now":
@@ -402,7 +407,11 @@ export function verifyTypes(ctx: TypeContext): void {
             return;
           case "promise":
             return expect(o.src, noun(o.noun, where), `the value promised for #${o.noun}`);
+          case "orderLater":
+            if (!same(type(o.left), type(o.right))) fail(`an ordering compares ${show(type(o.left))} with ${show(type(o.right))}`);
+            return;
           case "fixedPoint":
+          case "mark":
           case "anchor":
           case "leave":
           case "end":

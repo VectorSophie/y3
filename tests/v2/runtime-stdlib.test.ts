@@ -287,10 +287,11 @@ describe("the temporal numeric boundary", () => {
     expect(run(["x는 미정이다.", "x는 7이었다.", "y는 변환 i64: x", "y를 말한다.", "끝이다."]).output).toEqual(["7"]);
   });
 
-  it("time solves straight lines: a symbol times a known integer is linear; times a symbol, or divided, is UNRESOLVED", () => {
+  it("time solves straight lines: a symbol times a known integer is linear; times a symbol, or divided, it is held until it is", () => {
     expect(run(["x는 미정이다.", "x에 2를 곱한다.", "x는 6이었다.", "끝이다."]).outcome.status).toBe("HALT");
-    expect(run(["x는 미정이다.", "x에 x를 곱한다.", "끝이다."]).outcome.status).toBe("UNRESOLVED");
-    expect(run(["x는 미정이다.", "x를 2로 나눈다.", "끝이다."]).outcome.status).toBe("UNRESOLVED");
+    // x × x is held as its own symbol; nothing ever makes it linear, so what reads it stays open.
+    expect(run(["x는 미정이다.", "x에 x를 곱한다.", "x를 말한다.", "끝이다."]).outcome.status).toBe("AMBIGUOUS");
+    expect(run(["x는 미정이다.", "y는 x이다.", "y를 2로 나눈다.", "x는 7이었다.", "y를 말한다.", "끝이다."]).output).toEqual(["3"]);
     expect(run(["x는 미정이다.", "x에 x를 더한다.", "x는 6이었다.", "x를 말한다.", "끝이다."]).output).toEqual(["6"]); // addition is still linear
   });
 

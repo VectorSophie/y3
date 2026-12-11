@@ -60,6 +60,12 @@ export function runProgram(program: CompiledProgram, manifest: Manifest, options
       case "TemporalFixedPoint":
         rt.fixedPoint();
         return forward;
+      case "TemporalMark":
+        rt.mark(stmt.moment);
+        return forward;
+      case "TemporalOrder":
+        rt.orderLater(stmt.order.op, evaluate(stmt.order.left, env), evaluate(stmt.order.right, env));
+        return forward;
       case "Move":
         return { op: "step", relative: stmt.relative };
       case "Turn":

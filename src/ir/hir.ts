@@ -56,6 +56,8 @@ export type Expr = Typed &
     // A call across the FFI boundary to an 외부 declaration (docs/v2-ffi.md).
     | { readonly node: "ForeignCall"; readonly foreign: string; readonly args: readonly Expr[] }
     | { readonly node: "TemporalAnchorRead"; readonly noun: NounId; readonly moment: Moment } // 처음의 N, 끝의 N
+    // 갑 때의 N (next: false) and 다음 갑 때의 N (next: true): N at a named moment (experimental)
+    | { readonly node: "TemporalMomentRead"; readonly noun: NounId; readonly moment: string; readonly next: boolean }
     // Algebraic data: build a variant (or a record, variant null), take a record field,
     // and match by pattern.
     | { readonly node: "Construct"; readonly typeName: string; readonly variant: string | null; readonly args: readonly Expr[] }
@@ -90,6 +92,9 @@ export type Stmt = Located &
     | { readonly node: "TemporalReceive"; readonly noun: NounId } // a value from later
     | { readonly node: "TemporalSend"; readonly noun: NounId } // back to the most recent receive
     | { readonly node: "TemporalFixedPoint" } // 처음은 끝이었다
+    | { readonly node: "TemporalMark"; readonly moment: string } // 이때가 갑이다 (experimental)
+    // N은 E보다 컸다 (experimental): `order` is the Compare it states; checked once both sides are known
+    | { readonly node: "TemporalOrder"; readonly order: Expr & { readonly node: "Compare" } }
     // Calls to callable planes. A call allocates a frame: the caller's pose (position
     // and full orientation), the arguments as the callee's parameter nouns, and the
     // callee's locals. Returning restores the pose and writes the results to `results`
@@ -128,6 +133,8 @@ export function childExprs(item: Stmt | Expr): Expr[] {
       return [item.base];
     case "Branch":
       return [item.condition];
+    case "TemporalOrder":
+      return [item.order];
     case "Add":
     case "Sub":
     case "Mul":

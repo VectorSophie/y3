@@ -11,8 +11,9 @@ export type SymbolState = "declared" | "constrained" | "resolved";
 
 // Where a symbol came from: 미정 (declared), a channel from later (다음), or a value read
 // from the end of the iteration (끝의 N).
-export type SymbolOrigin = "미정" | "다음" | "끝";
-const PREFIX: Readonly<Record<SymbolOrigin, string>> = { 미정: "α", 다음: "β", 끝: "ε" };
+// A product (곱) stands for a nonlinear term, held until one factor is known (experimental).
+export type SymbolOrigin = "미정" | "다음" | "끝" | "곱";
+const PREFIX: Readonly<Record<SymbolOrigin, string>> = { 미정: "α", 다음: "β", 끝: "ε", 곱: "π" };
 
 export type SymbolInfo = {
   readonly id: SymbolId;

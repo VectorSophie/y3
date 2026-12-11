@@ -334,7 +334,7 @@ describe("HIR, MIR and trace links", () => {
   it("builds are Y3BC 3, stamped with their revision; the artifact keeps every cell's ids", () => {
     const { model, doc, at } = open();
     const build = model.build(doc);
-    expect(build.artifact).toMatch(/^Y3BC 3\n/);
+    expect(build.artifact).toMatch(/^Y3BC 4\n/);
     expect(build.loaded?.revision).toBe(model.revision);
     expect(build.loaded?.executable.nodes.some((n) => n.ids?.cell === at(0, 0))).toBe(true);
   });

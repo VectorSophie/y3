@@ -28,6 +28,7 @@ export type MirOp =
   | { readonly op: "load"; readonly dst: Reg; readonly noun: NounId } // a noun's value, settled; records a use
   | { readonly op: "recorded"; readonly dst: Reg; readonly noun: NounId } // the version itself, symbolic identity kept
   | { readonly op: "anchorRead"; readonly dst: Reg; readonly noun: NounId; readonly moment: Moment }
+  | { readonly op: "momentRead"; readonly dst: Reg; readonly noun: NounId; readonly moment: string; readonly next: number }
   | { readonly op: "move"; readonly dst: Reg; readonly src: Reg }
   | { readonly op: "arith"; readonly dst: Reg; readonly arith: ArithOp; readonly type: NumericName; readonly a: Reg; readonly b: Reg }
   | { readonly op: "now"; readonly dst: Reg; readonly src: Reg; readonly purpose: string } // concrete now, or UNRESOLVED
@@ -60,6 +61,8 @@ export type MirOp =
   | { readonly op: "past"; readonly left: Reg; readonly right: Reg; readonly moment: "now" | "start" }
   | { readonly op: "promise"; readonly noun: NounId; readonly src: Reg }
   | { readonly op: "fixedPoint" }
+  | { readonly op: "mark"; readonly moment: string }
+  | { readonly op: "orderLater"; readonly cmp: string; readonly left: Reg; readonly right: Reg }
   | { readonly op: "anchor"; readonly pose: Pose }
   | { readonly op: "leave" } // a conditional back-edge not taken leaves the innermost loop
   | { readonly op: "end" };
@@ -142,6 +145,11 @@ export function lowerToMir(program: CompiledProgram, cfg: Cfg): Mir {
         case "TemporalAnchorRead": {
           const d = dst();
           emit({ op: "anchorRead", dst: d, noun: e.noun, moment: e.moment });
+          return d;
+        }
+        case "TemporalMomentRead": {
+          const d = reg();
+          emit({ op: "momentRead", dst: d, noun: e.noun, moment: e.moment, next: e.next ? 1 : 0 });
           return d;
         }
         case "Add":
@@ -318,6 +326,12 @@ export function lowerToMir(program: CompiledProgram, cfg: Cfg): Mir {
         case "TemporalFixedPoint":
           emit({ op: "fixedPoint" });
           return leave();
+        case "TemporalMark":
+          emit({ op: "mark", moment: stmt.moment });
+          return leave();
+        case "TemporalOrder":
+          emit({ op: "orderLater", cmp: stmt.order.op, left: expr(stmt.order.left, noLocals), right: expr(stmt.order.right, noLocals) });
+          return leave();
         case "Move":
         case "Turn":
         case "FloorMove":
@@ -408,6 +422,12 @@ export function formatMirOp(o: MirOp): string {
       return `${r(o.dst)} = ${o.op} #${o.noun}`;
     case "anchorRead":
       return `${r(o.dst)} = anchorRead ${o.moment} #${o.noun}`;
+    case "momentRead":
+      return `${r(o.dst)} = momentRead ${o.next ? "다음 " : ""}${o.moment} #${o.noun}`;
+    case "mark":
+      return `mark ${o.moment}`;
+    case "orderLater":
+      return `orderLater ${r(o.left)} ${o.cmp} ${r(o.right)}`;
     case "move":
       return `${r(o.dst)} = ${r(o.src)}`;
     case "arith":

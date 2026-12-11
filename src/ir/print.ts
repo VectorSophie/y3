@@ -34,6 +34,8 @@ export function formatExpr(e: Expr, nouns: ReadonlyMap<number, string>): string 
         return e.local;
       case "TemporalAnchorRead":
         return `TemporalAnchorRead(${e.moment}, ${noun(e.noun)})`;
+      case "TemporalMomentRead":
+        return `TemporalMomentRead(${e.next ? "다음 " : ""}${e.moment}, ${noun(e.noun)})`;
       case "Add":
       case "Sub":
       case "Mul":
@@ -91,6 +93,10 @@ export function formatStmt(s: Stmt, nouns: ReadonlyMap<number, string>): string 
       return `Turn ${s.turn ?? s.compass}`;
     case "FloorMove":
       return `FloorMove ${s.delta > 0 ? "+1" : "-1"}`;
+    case "TemporalMark":
+      return `TemporalMark ${s.moment}`;
+    case "TemporalOrder":
+      return `TemporalOrder ${expr(s.order)}`;
     case "Anchor":
     case "BackEdge":
     case "End":

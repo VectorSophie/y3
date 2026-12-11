@@ -8,15 +8,15 @@ instruction. `compiler/bytecode.ts` defines the format; `runtime/vm.ts` runs it.
 The artifact is text: a header line, then one JSON document.
 
 ```
-Y3BC 3
-{"magic":"Y3BC","version":3,"module":"countdown","maxSteps":10000,"start":{…},"registers":3,
+Y3BC 4
+{"magic":"Y3BC","version":4,"module":"countdown","maxSteps":10000,"start":{…},"registers":3,
  "bodies":[…],"procedures":[…],"constants":[…],"patterns":[…],"types":[…],"edges":[…],
  "entries":[…],"nodes":[…],"blocks":[…],"libraries":[…],"foreign":[…]}
 ```
 
 | Field | Holds |
 |---|---|
-| `magic`, `version` | `Y3BC`, `3`. Any other version is refused with "rebuild from source". |
+| `magic`, `version` | `Y3BC`, `4`. Any other version is refused with "rebuild from source". |
 | `module`, `maxSteps`, `start` | the manifest's name, step limit and start pose |
 | `registers` | registers per step, at most |
 | `bodies` | the noun table of the main volume and of each callable plane: id, name and **resolved type** |
@@ -195,6 +195,10 @@ statement ids, all opaque strings: the loader checks their shape and never inter
 them) and the module's `revision`. Instructions and their meaning are unchanged. Versions
 1 and 2 are refused with "rebuild from source". A build without an editor model has no
 ids and a null revision, so plain builds stay reproducible.
+
+**Version 4 (experimental)** appends `momentRead`, `mark` and `orderLater` (opcodes
+36–38) for named moments and orderings checked once known; opcodes 0–35 keep their
+numbers. Versions 1–3 are refused with "rebuild from source".
 
 A WebAssembly artifact (`docs/v2-wasm.md`) carries its Y3BC text in a custom section and
 is verified through it.

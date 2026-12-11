@@ -47,10 +47,10 @@ describe("spoken arithmetic", () => {
     expect(never.outcome.status).toBe("PARADOX");
   });
 
-  it("keeps a symbol times a known integer linear, in present tense too; a symbol times a symbol is still UNRESOLVED", () => {
+  it("keeps a symbol times a known integer linear, in present tense too; a symbol times a symbol is held as its own symbol", () => {
     const scaled = runAll(column(["수는 미정이다.", "세배는 수 곱하기 3이다.", "세배를 말한다.", "수에 5를 곱한다.", "수는 10이었다.", "끝이다."]));
     expect([scaled.outcome.status, scaled.output]).toEqual(["HALT", ["6"]]);
-    const square = runAll(column(["수는 미정이다.", "제곱은 수 곱하기 수이다.", "끝이다."]));
-    expect(square.outcome.status).toBe("UNRESOLVED");
+    const square = runAll(column(["수는 미정이다.", "제곱은 수 곱하기 수이다.", "제곱을 말한다.", "끝이다."]));
+    expect(square.outcome.status).toBe("AMBIGUOUS");
   });
 });

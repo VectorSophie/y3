@@ -65,6 +65,12 @@ export function describeEffect(effect: Effect): string {
       return `channel ${effect.slot} never answered: ${effect.symbol} has no sender`;
     case "endread":
       return `끝의 ${effect.name} = ${effect.symbol}  [due ${effect.due}]`;
+    case "mark":
+      return `이때가 ${effect.name}${effect.answers > 0 ? `  [answers ${effect.answers} read(s) from earlier]` : ""}`;
+    case "claim":
+      return `claim ${effect.claim}  [checked when known]`;
+    case "unchecked":
+      return `claim ${effect.claim} never checked: its values stayed open`;
     case "fixed":
       return `처음은 끝이었다  [due ${effect.due}]`;
     case "promise":

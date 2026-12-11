@@ -1,0 +1,54 @@
++++
+name = "결산"
++++
+
+# Year-end settlement: the circular reference every accountant knows. The bonus is
+# a tenth of profit after tax; the tax is three tenths of profit after the bonus.
+# A spreadsheet iterates until the numbers stop moving. Here the bonus is computed
+# first, using a tax that only a later function decides, and the books close
+# when that function marks the moment the tax is fixed.
+⟦ 결산
+    월별은 배열: 600, 700, 900, 800, 750, 850, 800, 950, 700, 850, 900, 900
+    이익은 합계: 월별
+    상여는 상여금: 이익
+    세금은 세액: 이익, 상여
+
+    표준 출력: "상여 "
+    표준 줄출력: 상여
+    표준 출력: "세금 "
+    표준 줄출력: 세금
+    끝이다.
+⟧
+
+※
+
+합계 (수들: [bigint; 12]) → bigint
+⟦
+    합은 0이다.
+    i는 0이다.
+    여기가 처음이다.
+    합에 수들의 i번을 더한다.
+    i에 1을 더한다.
+    i가 12보다 작으면 끝은 처음이다.
+    합을 돌려준다.
+⟧
+
+상여금 (이익: bigint) → bigint
+⟦
+    세금은 다음 세금확정 때의 세금이다.
+    상여는 미정이다.
+    열배는 상여 곱하기 10이다.
+    열배는 이익 빼기 세금이었다.
+    상여는 0보다 컸다.
+    상여를 돌려준다.
+⟧
+
+세액 (이익: bigint, 상여: bigint) → bigint
+⟦
+    세금은 미정이다.
+    열배는 세금 곱하기 10이다.
+    열배는 이익 곱하기 3 빼기 상여 곱하기 3이었다.
+    세금은 이익보다 작았다.
+    이때가 세금확정이다.
+    세금을 돌려준다.
+⟧

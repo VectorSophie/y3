@@ -11,6 +11,7 @@ import type { Instruction } from "./instructions";
 import { stepOutcome } from "./machine";
 import { nextPose } from "./movement";
 import type { Outcome } from "./outcomes";
+import type { OrderOp } from "../semantics/numeric";
 import type { ProgramOutcome } from "./program-outcome";
 
 // The bytecode VM. It runs a verified executable (decoded bytecode: blocks of MIR-shaped
@@ -70,6 +71,8 @@ export function executeOp(o: MirOp, rt: Runtime, regs: Registers): void {
       return write(o.dst, rt.recorded(o.noun));
     case "anchorRead":
       return write(o.dst, env.anchor(o.noun, o.moment));
+    case "momentRead":
+      return write(o.dst, env.moment(o.noun, o.moment, o.next === 1));
     case "move":
       return write(o.dst, read(o.src));
     case "arith":
@@ -131,6 +134,10 @@ export function executeOp(o: MirOp, rt: Runtime, regs: Registers): void {
       return rt.promise(o.noun, read(o.src));
     case "fixedPoint":
       return rt.fixedPoint();
+    case "mark":
+      return rt.mark(o.moment);
+    case "orderLater":
+      return rt.orderLater(o.cmp as OrderOp, read(o.left), read(o.right));
     case "anchor":
       return rt.anchor(o.pose);
     case "leave":

@@ -17,6 +17,8 @@ export type Value = { readonly kind: "concrete"; readonly value: ConcreteValue }
 export interface EvalEnv {
   load(noun: NounId): Value;
   anchor(noun: NounId, moment: Moment): Value;
+  // N at a named moment: the last one, or (next) the next one, as a symbol it will settle.
+  moment(noun: NounId, name: string, next: boolean): Value;
   // Arithmetic of this numeric type; the environment handles symbolic operands.
   arithmetic(op: ArithOp, type: NumericName, left: Value, right: Value): Value;
   // Standard output: the one effect whose value may still be symbolic (the write is held).
@@ -169,6 +171,8 @@ export function evaluate(e: Expr, env: EvalEnv, locals: ReadonlyMap<string, Conc
     }
     case "TemporalAnchorRead":
       return env.anchor(e.noun, e.moment);
+    case "TemporalMomentRead":
+      return env.moment(e.noun, e.moment, e.next);
     case "Add":
     case "Sub":
     case "Mul":

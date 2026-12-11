@@ -152,6 +152,8 @@ export function elaborate(
       }
       case "anchored":
         return typed({ node: "TemporalAnchorRead", noun: noun(e.name), moment: e.anchor === "처음" ? "start" : "end" });
+      case "moment":
+        return typed({ node: "TemporalMomentRead", noun: noun(e.name), moment: e.moment, next: e.next });
       case "field":
         return typed({ node: "Field", record: expr(e.target), field: e.name, index: -1 });
       case "index":
@@ -368,6 +370,8 @@ export function elaborate(
         return node({ node: "FloorMove", delta: s.delta });
       case "anchor":
         return node({ node: "Anchor" });
+      case "mark":
+        return node({ node: "TemporalMark", moment: s.moment });
       case "back":
         return node({ node: "BackEdge" });
       case "end":
@@ -384,6 +388,10 @@ export function elaborate(
         return node({ node: "TemporalPromise", noun: noun(s.noun), value: expr(s.value) });
       case "fixed":
         return node({ node: "TemporalFixedPoint" });
+      case "order": {
+        const left = s.anchor === "처음" ? typed({ node: "TemporalAnchorRead", noun: noun(s.noun), moment: "start" }) : typed({ node: "LoadNoun", noun: noun(s.noun) });
+        return node({ node: "TemporalOrder", order: typed({ node: "Compare", op: s.op, left, right: expr(s.value) }) as Expr & { node: "Compare" } });
+      }
       case "when": {
         const { left, right, order } = s.condition;
         if (order) return node({ node: "Branch", condition: typed({ node: "Compare", op: order, left: expr(left), right: expr(right) }), then: stmt(s.then) });

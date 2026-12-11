@@ -1,0 +1,31 @@
++++
+name = "십삼인의아해"
++++
+
+# 이상, 「오감도 시제1호」: 13인의아해가도로로질주하오. (길은막다른골목이적당하오.)
+#
+# Each child runs in its own call. Each says how many run behind it before anyone
+# behind it has run: the number comes back from the dead end, a moment marked only
+# in the last child's frame. The children's lines wait, in order, until it comes.
+⟦ 도로
+    아해: 1
+    "(길은막다른골목이적당하오.)"를 말한다.
+    끝이다.
+⟧
+
+※
+
+아해 (번호: bigint)
+⟦
+    남은수는 다음 막다른골목 때의 번호 빼기 번호이다.
+    표준 출력: "제"
+    표준 출력: 번호
+    표준 출력: "의아해가무섭다고그리오. 뒤에 "
+    표준 줄출력: 남은수
+
+    번호가 13이면 이때가 막다른골목이다.
+    번호가 13이면 돌아간다.
+    뒷아해는 번호 더하기 1이다.
+    아해: 뒷아해
+    돌아간다.
+⟧

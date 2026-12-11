@@ -16,6 +16,9 @@ export type ExprAst =
   | { readonly kind: "bool"; readonly value: boolean } // 참, 거짓
   | { readonly kind: "noun"; readonly name: string } // a noun, or a constructor with no fields (None)
   | { readonly kind: "anchored"; readonly anchor: TimeAnchor; readonly name: string } // 처음의 N, 끝의 N
+  // A named moment (experimental): 갑 때의 N is N at the last 갑; 다음 갑 때의 N is N at the
+  // next 갑, wherever and in whichever frame it is marked.
+  | { readonly kind: "moment"; readonly moment: string; readonly next: boolean; readonly name: string }
   | { readonly kind: "field"; readonly target: ExprAst; readonly name: string } // 위치의 가로
   | { readonly kind: "index"; readonly target: ExprAst; readonly index: ExprAst } // 수들의 0번, 수들의 i번
   // Spoken arithmetic in a copula's value (experimental): 베타 더하기 1, 알파 곱하기 2 빼기 4.
@@ -82,6 +85,7 @@ export type ActAst =
   | { readonly kind: "step"; readonly relative: Relative } // 앞으로 간다 …
   | { readonly kind: "floor"; readonly delta: 1 | -1 } // 위층으로 간다, 아래층으로 간다
   | { readonly kind: "anchor" } // 여기가 처음이다
+  | { readonly kind: "mark"; readonly moment: string } // 이때가 갑이다 (experimental)
   | { readonly kind: "back" } // 끝은 처음이다
   | { readonly kind: "end" }; // 끝이다
 
@@ -89,7 +93,9 @@ export type ActAst =
 export type RelationAst =
   | { readonly kind: "assert"; readonly noun: string; readonly anchor: TimeAnchor | null; readonly value: ExprAst } // (처음의) N은 E이었다
   | { readonly kind: "promise"; readonly noun: string; readonly anchor: TimeAnchor | null; readonly value: ExprAst } // (끝의) N은 E일 것이다
-  | { readonly kind: "fixed" }; // 처음은 끝이었다
+  | { readonly kind: "fixed" } // 처음은 끝이었다
+  // N은 E보다 컸다 (experimental): an ordering the run checks once both sides are known.
+  | { readonly kind: "order"; readonly noun: string; readonly anchor: TimeAnchor | null; readonly op: "gt" | "lt" | "ge" | "le"; readonly value: ExprAst };
 
 // N이 E이면, N이 E이 아니면; or an ordering: N이 E보다 크면 (gt), 작으면 (lt),
 // 크거나 같으면 (ge), 작거나 같으면 (le).

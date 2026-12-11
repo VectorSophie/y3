@@ -84,6 +84,7 @@ export const RESERVED_WORDS = new Set([
   "미정",
   "전",
   "다음",
+  "이때",
   ...Object.keys(TURN_WORDS),
   ...Object.keys(COMPASS_WORDS),
   ...Object.keys(STEP_WORDS),
@@ -267,6 +268,7 @@ function unquote(literal: string): string {
 const ANCHORED = /^(처음|끝)의 (.+)$/u;
 const GENITIVE = "의 "; // X의 Y: Y of X (a field, an element, or a moment)
 const INDEX = /^(.+)번$/u; // 수들의 2번: element 2
+const MOMENT = /^(?:(다음) )?([\p{L}_][\p{L}\p{N}_]*) 때의 (.+)$/u; // 갑 때의 N, 다음 갑 때의 N
 
 function noun(stem: string): string {
   if (ANCHORED.test(stem)) {
@@ -300,6 +302,16 @@ function place(stem: string): PlaceAst {
 }
 
 function expr(stem: string): ExprAst {
+  const moment = stem.match(MOMENT);
+  if (moment) {
+    const [name, ...rest] = (moment[3] ?? "").split(GENITIVE);
+    let target: ExprAst = { kind: "moment", moment: noun(moment[2] ?? ""), next: moment[1] === "다음", name: noun(name ?? "") };
+    for (const part of rest) {
+      const s = step(part);
+      target = s.kind === "field" ? { kind: "field", target, name: s.name } : { kind: "index", target, index: s.index };
+    }
+    return target;
+  }
   if (stem.includes(GENITIVE) && !stem.startsWith('"')) {
     const parts = stem.split(GENITIVE);
     const [base, ...rest] = parts;
@@ -369,6 +381,17 @@ function relationSubject(word: string, tense: "past" | "future", issues: Sentenc
 function parseRelation(words: string[], issues: SentenceIssue[]): RelationAst | null {
   const last = words[words.length - 1] ?? "";
   const before = words[words.length - 2] ?? "";
+  // N은 E보다 컸다 / 작았다 / 크거나 같았다 / 작거나 같았다: an ordering, checked once known.
+  const orderWords = last === "컸다" ? 1 : last === "작았다" ? 1 : last === "같았다" && (before === "크거나" || before === "작거나") ? 2 : 0;
+  if (orderWords > 0) {
+    const op = last === "컸다" ? "gt" : last === "작았다" ? "lt" : before === "크거나" ? "ge" : "le";
+    const value = words.slice(1, words.length - orderWords);
+    const tail = value[value.length - 1] ?? "";
+    if (value.length < 1 || !tail.endsWith("보다") || tail.length <= 2) {
+      fail(SENTENCE_CODES.WRONG_ROLES, "an ordering is written 'N은 E보다 컸다' (작았다, 크거나 같았다, 작거나 같았다)");
+    }
+    return { kind: "order", ...relationSubject(words[0] ?? "", "past", issues), op, value: valueExpr([...value.slice(0, -1), tail.slice(0, -2)]) };
+  }
   if (last === "것이다") {
     if (!before.endsWith("일") || before.length < 2) {
       fail(SENTENCE_CODES.VERB_TENSE, "verbs are present tense only (더한다, not 더할 것이다); only states take tense");
@@ -452,6 +475,15 @@ function mergeGenitives(words: readonly string[]): string[] {
     } else {
       merged.push(word);
     }
+  }
+  // 갑 때의 N and 다음 갑 때의 N are one phrase too.
+  for (let i = merged.length - 1; i > 0; i -= 1) {
+    const word = merged[i] as string;
+    if (!word.startsWith("때의 ")) continue;
+    let from = i - 1;
+    if (from > 0 && merged[from - 1] === "다음") from -= 1;
+    merged.splice(from, i - from + 1, merged.slice(from, i + 1).join(" "));
+    i = from;
   }
   return merged;
 }
@@ -579,6 +611,7 @@ function parseAct(words: string[], issues: SentenceIssue[]): ActAst {
     }
     if (spoken.length > 0) return { kind: "assign", place: place(subject.stem), value: valueExpr([...spoken, value]) };
     if (subject.stem === "여기" && value === "처음") return { kind: "anchor" };
+    if (subject.stem === "이때") return { kind: "mark", moment: noun(value) };
     if (subject.stem === "끝" && value === "처음") return { kind: "back" };
     if (value === "미정") return { kind: "declare", noun: noun(subject.stem) };
     return { kind: "assign", place: place(subject.stem), value: expr(value) };

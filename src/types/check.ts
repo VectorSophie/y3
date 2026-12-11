@@ -198,6 +198,9 @@ export class TypeChecker {
       case "TemporalPromise":
         this.noun(s.noun, this.expr(s.value), s.at);
         return;
+      case "TemporalOrder":
+        this.expr(s.order);
+        return;
       case "CallPlane":
         this.callPlane(s);
         return;
@@ -224,6 +227,9 @@ export class TypeChecker {
         return this.nounType(e.noun);
       case "TemporalAnchorRead":
         if (e.moment === "end") this.temporal.push({ noun: e.noun, at: e.at, what: "끝의" });
+        return this.nounType(e.noun);
+      case "TemporalMomentRead":
+        if (e.next) this.temporal.push({ noun: e.noun, at: e.at, what: `다음 ${e.moment} 때의` });
         return this.nounType(e.noun);
       case "LoadLocal": {
         for (let i = this.locals.length - 1; i >= 0; i -= 1) {

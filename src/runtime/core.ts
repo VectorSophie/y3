@@ -127,7 +127,11 @@ export type Effect =
   // how time can stop a run
   | { readonly kind: "contradiction"; readonly reason: string }
   | { readonly kind: "unresolved"; readonly symbols: readonly string[] }
-  | { readonly kind: "ambiguous"; readonly symbols: readonly string[] };
+  | { readonly kind: "ambiguous"; readonly symbols: readonly string[] }
+  // named moments and deferred claims (experimental)
+  | { readonly kind: "mark"; readonly name: string; readonly answers: number }
+  | { readonly kind: "claim"; readonly claim: string }
+  | { readonly kind: "unchecked"; readonly claim: string };
 
 // `frame` names the activation the cell ran in ("제곱#2"); null for the main volume.
 // `ids`: the authored cell that ran, when the program carries identities (an editor build).
@@ -240,6 +244,23 @@ export function createRuntime(program: CompiledProgram, options: RunOptions = {}
     slots = f.slots;
   };
   let slotCount = 0;
+  // Named moments (experimental): the frame's values at the last 이때가 갑이다, and reads of
+  // the next 갑 still waiting for it. A moment belongs to time, not to a frame: a read in
+  // one activation is answered wherever the moment next comes.
+  const moments = new Map<string, { readonly values: Map<NounId, Version>; readonly at: number }>();
+  const awaiting: { readonly moment: string; readonly noun: NounId; readonly symbol: SymbolicTerm; readonly madeAt: number; readonly sentence: string }[] = [];
+  // Orderings stated in the past (N은 E보다 컸다), checked once both sides are known.
+  const claims: { readonly op: OrderOp; readonly left: SymbolicTerm; readonly right: SymbolicTerm; readonly sentence: string; readonly text: string }[] = [];
+  // Products of two open values, held until one factor is known and the term is linear.
+  // A moment crosses frames, and each body has its own nouns: a moment's noun is found by name.
+  const valueAt = (values: ReadonlyMap<NounId, Version>, noun: NounId): Version | undefined => {
+    const direct = values.get(noun);
+    if (direct) return direct;
+    const name = nameOf(noun);
+    for (const [id, v] of values) if (nameOf(id) === name) return v;
+    return undefined;
+  };
+  const products: { readonly product: SymbolicTerm; readonly op: "mul" | "div"; readonly left: SymbolicTerm; readonly right: SymbolicTerm; readonly sentence: string }[] = [];
   let effects: Effect[] = [];
   let now = 0; // the step being executed
   let sentence = "";
@@ -415,7 +436,59 @@ export function createRuntime(program: CompiledProgram, options: RunOptions = {}
         selfLoop: resolution.symbol.selfLoop,
       });
     }
-    if (resolutions.length > 0) flushHeld();
+    if (resolutions.length > 0) {
+      flushHeld();
+      settleProducts();
+      checkClaims();
+    }
+  };
+
+  const ORDER_SIGN: Readonly<Record<OrderOp, string>> = { lt: "<", le: "≤", gt: ">", ge: "≥" };
+  const checkClaims = () => {
+    for (let i = 0; i < claims.length && !stop; ) {
+      const c = claims[i] as (typeof claims)[number];
+      const l = store.resolve(c.left);
+      const r = store.resolve(c.right);
+      if (!l || !r) {
+        i += 1;
+        continue;
+      }
+      claims.splice(i, 1);
+      judge(c.op, l, r, c.sentence);
+    }
+  };
+  const judge = (op: OrderOp, l: ConcreteValue, r: ConcreteValue, statement: string) => {
+    const holds = order(op, l, r);
+    effects.push({ kind: "order", op, left: l, right: r, holds });
+    if (!holds) {
+      const reason = `${renderValue(l)} ${ORDER_SIGN[op]} ${renderValue(r)} is false`;
+      effects.push({ kind: "contradiction", reason });
+      halt("PARADOX", `[${statement}] cannot hold: ${reason}`);
+    }
+  };
+
+  // A held product becomes linear once a factor is known (a quotient, once both are).
+  const settleProducts = () => {
+    for (let i = 0; i < products.length && !stop; ) {
+      const p = products[i] as (typeof products)[number];
+      const l = store.resolve(p.left);
+      const r = store.resolve(p.right);
+      let value: SymbolicTerm | null = null;
+      try {
+        if (p.op === "mul" && l?.kind === "int") value = store.scale(p.right, l.value);
+        else if (p.op === "mul" && r?.kind === "int") value = store.scale(p.left, r.value);
+        else if (p.op === "div" && l && r) value = literal(arith("div", "bigint", l, r));
+      } catch (error) {
+        if (error instanceof TermError) throw new RuntimeFault(error.message);
+        throw error;
+      }
+      if (!value) {
+        i += 1;
+        continue;
+      }
+      products.splice(i, 1);
+      constrain(p.product, value, "product, now linear", p.sentence);
+    }
   };
 
   // Adds left = right as a constraint and reports what it settles.
@@ -518,6 +591,20 @@ export function createRuntime(program: CompiledProgram, options: RunOptions = {}
   const env: EvalEnv = {
     load: (noun) => bound(noun),
     anchor: (noun: NounId, moment: Moment) => (moment === "start" ? settle(atStart(noun)) : fromEnd(noun)),
+    moment: (noun: NounId, name: string, next: boolean) => {
+      if (next) {
+        const symbol = store.declare(nameOf(noun), now, "다음");
+        born(symbol, noun);
+        awaiting.push({ moment: name, noun, symbol, madeAt: now, sentence });
+        effects.push({ kind: "open", slot: `다음 ${name}`, name: nameOf(noun), symbol: store.format(symbol) });
+        return { kind: "symbolic", term: symbol };
+      }
+      const at = moments.get(name);
+      if (!at) throw new RuntimeFault(`'${name}' has not happened yet; for the next one write '다음 ${name} 때의 ${nameOf(noun)}'`);
+      const v = valueAt(at.values, noun);
+      if (!v) throw new RuntimeFault(`'${nameOf(noun)}' had no value at ${name} (t${at.at})`);
+      return settle(use(v).binding);
+    },
     arithmetic: (op, type, left, right) => {
       if (left.kind === "concrete" && right.kind === "concrete") return concrete(arith(op, type, left.value, right.value));
       // Only bigint is temporal (the solver's integers are unbounded), and time solves
@@ -533,8 +620,15 @@ export function createRuntime(program: CompiledProgram, options: RunOptions = {}
           throw error;
         }
       }
+      if (op === "mul" || op === "div") {
+        // Not a straight line yet: hold the product as its own symbol until it becomes one.
+        const product = store.declare(`${show(left)}${op === "mul" ? "×" : "÷"}${show(right)}`, now, "곱");
+        products.push({ product, op, left: termOf(left), right: termOf(right), sentence });
+        effects.push({ kind: "declare", name: store.info(symbolsOf(product)[0] as number).noun, symbol: store.format(product) });
+        return { kind: "symbolic", term: product };
+      }
       if (op !== "add" && op !== "sub") {
-        const [l, r] = needNow([left, right], op === "mul" ? "this multiplication" : "this division");
+        const [l, r] = needNow([left, right], "this operation");
         return concrete(arith(op, type, l as ConcreteValue, r as ConcreteValue));
       }
       try {
@@ -631,6 +725,33 @@ export function createRuntime(program: CompiledProgram, options: RunOptions = {}
     s.promises.push({ noun, term, madeAt: now, sentence });
   };
 
+  // 이때가 갑이다: remember this frame's values as 갑, and answer every read of the next 갑.
+  const mark = (name: string) => {
+    moments.set(name, { values: new Map(current), at: now });
+    const due = awaiting.filter((read) => read.moment === name);
+    effects.push({ kind: "mark", name, answers: due.length });
+    for (const read of due) {
+      if (stop) return;
+      awaiting.splice(awaiting.indexOf(read), 1);
+      const v = valueAt(current, read.noun);
+      if (!v) throw new RuntimeFault(`'다음 ${name} 때의 ${nameOf(read.noun)}' was read, but '${nameOf(read.noun)}' has no value at ${name}`);
+      const sent = termOf(use(v).binding);
+      const selfLoop = noteLoop(read.symbol, sent, `${name} 때`);
+      effects.push({ kind: "close", slot: `다음 ${name}`, sent: store.format(sent), openedAt: read.madeAt, selfLoop });
+      constrain(read.symbol, sent, `다음 ${name} 때의 ${nameOf(read.noun)} from t${read.madeAt}`, read.sentence);
+    }
+  };
+
+  // N은 E보다 컸다: judged now if both sides are known, otherwise when they become known.
+  const orderLater = (op: OrderOp, left: Value, right: Value) => {
+    const l = settle(left);
+    const r = settle(right);
+    if (l.kind === "concrete" && r.kind === "concrete") return judge(op, l.value, r.value, sentence);
+    const text = `${show(l)} ${ORDER_SIGN[op]} ${show(r)}`;
+    claims.push({ op, left: termOf(l), right: termOf(r), sentence, text });
+    effects.push({ kind: "claim", claim: text });
+  };
+
   const fixedPoint = () => {
     const s = scope();
     if (!s.anchor) throw new RuntimeFault("'처음은 끝이었다' needs an open '여기가 처음이다' whose start it can compare with");
@@ -716,6 +837,8 @@ export function createRuntime(program: CompiledProgram, options: RunOptions = {}
     while (cycles.length > 0 && !stop) leaveInnermost();
     endIteration(run);
     effects.push({ kind: "end" });
+    for (const read of awaiting.splice(0)) effects.push({ kind: "unanswered", slot: `다음 ${read.moment}`, symbol: store.format(read.symbol) });
+    for (const claim of claims.splice(0)) effects.push({ kind: "unchecked", claim: claim.text });
     for (const [, open] of slots) {
       for (const slot of open) effects.push({ kind: "unanswered", slot: slot.id, symbol: store.format(slot.symbol) });
     }
@@ -825,6 +948,8 @@ export function createRuntime(program: CompiledProgram, options: RunOptions = {}
     past,
     promise,
     fixedPoint,
+    mark,
+    orderLater,
     anchor,
     backEdge,
     leaveInnermost,

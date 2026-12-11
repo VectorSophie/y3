@@ -22,7 +22,7 @@ export const BYTECODE_MAGIC = "Y3BC";
 // and the pinned libraries. Version 3 (M10) adds stable identities to the debug map (each
 // node's cell, plane, module, document and statement) and the ProgramRevision a build was
 // made from. Older artifacts are refused, never reinterpreted.
-export const BYTECODE_VERSION = 3;
+export const BYTECODE_VERSION = 4;
 
 export class BytecodeError extends Error {}
 
@@ -67,6 +67,10 @@ const OPS: readonly (readonly [MirOp["op"], readonly (readonly [string, Kind])[]
   ["leave", []],
   ["end", []],
   ["foreign", [["dst", "reg"], ["callee", "str"], ["args", "regs"]]], // Y3BC 2
+  // Y3BC 4 (experimental temporal additions): named moments and deferred orderings.
+  ["momentRead", [["dst", "reg"], ["noun", "noun"], ["moment", "str"], ["next", "int"]]],
+  ["mark", [["moment", "str"]]],
+  ["orderLater", [["cmp", "str"], ["left", "reg"], ["right", "reg"]]],
 ];
 const OPCODE = new Map(OPS.map(([name], i) => [name, i]));
 const ARITH_OPS = new Set(["add", "sub", "mul", "div", "rem"]);
