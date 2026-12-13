@@ -33,33 +33,21 @@ nothing here overrides `v2-space-and-time.md` unless it says so.
 | Call cells canonically drop their optional full stop | `format/canonical.ts` | needed for the round trip |
 | Spoken arithmetic in copula values (더하기 빼기 곱하기 나누기, now reserved words) | `language/sentence-parser.ts`, `semantics/elaborate.ts` | `tests/v2/spoken-arithmetic.test.ts`, all three engines |
 | Symbol × known integer is linear | `temporal/terms.ts`, `runtime/core.ts` | the M7 test now pins the real boundary: × symbol and ÷ stay UNRESOLVED |
-| Workbench: the program as a compact layered object; stanza-aware packing; traces through ports; a timetable of the run; plane entry and in-place editing | `web/workbench/` | `tests/v2/workbench-model.test.ts`, `tests/v2/workbench-pack.test.ts`; screenshots, and enter/edit driven through DOM events |
+| Workbench: cells as modules at their coordinates; angular execution and temporal routes; floor slicing; a timetable; in-place editing in an editor shell | `web/workbench/` | `tests/v2/workbench-model.test.ts`, `tests/v2/workbench-pack.test.ts`; screenshots, and enter/edit driven through DOM events |
 
-**How the workbench maps the program to form** (branch `workbench-composition`).
-- *Sentence → tile*, as tall as its wrapped text; a sentence that never ran is set
-  fainter. A blank cell (`·`) is a hollow tile; VOID, no cell, is nothing.
-- *Stanza → block.* Stanza breaks come from the parser (`InlinePlaneAst.breaks`, now
-  exposed as `PlaneView.stanzas`, imported modules included). A linear verse plane's
-  stanzas are set whole, in reading order, in balanced columns: the ordered linear
-  partition (`pack.ts`), choosing the column count whose footprint is nearest 3:2. A plane
-  without breaks stays one column; a spatial plane keeps its authored grid.
-- *Plane → layer; module → stack.* The appendix (※) is the substrate and floors stand on
-  it in their own order, so the top of the stack is the program's own volume; imports lie
-  deepest. Display coordinates are a mapping (`rects[y][x]`, `cellOf`) used by picking,
-  the cursor, the cell editor and the traces alike.
-- *Three compositions*, behind `?lab=1`: **A** one tight stack, centred; **B** articulated:
-  floors hold one corner, callables the other, each layer stepping a little further out
-  so its edge shows (after SANAA's New Museum); **C** section: one stack per module and
-  kind, shelved in order into a compact block. A spacing slider moves continuously from
-  compact to exploded (KLayout's separate z scale). Entering a plane lifts the layers above
-  it and dims the rest (KiCad's high-contrast mode); `[` `]` move between planes.
-- *Time.* Each relation is a trace from its cell to a port on the stack's front face, up
-  or down a riser, and into the other cell (a via, after TSV cross-sections), so no layer
-  hides it. Identical routes merge with a count (thirteen: ×13). Solid when settled,
-  dashed when left open, cut across the riser for a paradox, ringed when self-caused.
-- *Timetable* (`시간표`, after Ibry's and Marey's train charts): time left to right,
-  sentences as stations in reading order; each activation a train that waits level while
-  its callee runs; calls as ties; relations in vermilion; held outputs as a wait.
+**How the workbench maps the program to form** (branch `workbench-composition`; the
+stanza-tile stack and its three compositions are in commit `aa83dfe`).
+- *Cell → module*, at its own column (east), row (south) and floor (up), in Habitat 67's
+  proportions (`massing.ts`): the code's shape is the building's. A blank cell (`·`) is an
+  open frame; VOID, no cell, is absent. Callables stand west of their first caller's row.
+- *Movement* on the west side: walks along the roofs, jumps back on lanes, stairs between
+  floors, calls and returns across corridors. *Time* on a vermilion bus on the east side,
+  from the stating cell back to the settled one: solid when settled, dashed when open, cut
+  for a paradox, ringed when self-caused. Lines keep their width on screen, turn at 90° and
+  45°, end in an arrowhead; hidden parts show faintly through the mass.
+- *Floors* can be sliced (the ones above become outlines). Click selects (the text follows
+  both ways); double-click writes the sentence in place, as an ordinary undoable edit.
+- *Timetable* (after Ibry and Marey) is a panel tab beside output and symbols.
 
 A skeletal-serpent rendering of the run was explored and shelved (December 2026); its code
 is kept in `web/workbench/creature.ts` and `art/blender/` (the latter targets the old
@@ -134,11 +122,9 @@ Recommendations first; none of these is implemented beyond what §2 lists.
 
 ## 5. Known gaps
 
-- **Workbench.** In a tight stack, lower planes are reached by `[` `]`, the timetable or
-  an exposed edge, not by clicking through the top layer. Stacks are shelved by a greedy
-  order-preserving pass; ELK's `rectpacking` (order-preserving, aspect-targeted) is the
-  candidate replacement, not yet installed. Distant-zoom bundling of different routes,
-  per-sentence tile widths, and the choice between the three compositions are open.
+- **Workbench.** Ports are on west/east faces even when a neighbour in the row blocks
+  them (the route then passes through it, ghosted). Roof text is legible only zoomed in.
+  Stanza packing is not offered as a reading projection yet. The desktop host is open.
 - **No original RO or OCPRI material was found in the repository.** Identity work so far
   covers ancestry naming, frame ids and visit counts. The owner's material should inform
   the next step rather than invented definitions.
