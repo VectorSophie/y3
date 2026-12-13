@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { HINGE, jawGeometry, skullGeometry, vertebraGeometry } from "./anatomy";
-import { CELL_W, INK } from "./architecture";
+import { INK } from "./architecture";
+const CELL_W = 2.4; // the cell width of the slab layout this was drawn for (shelved)
 import type { StepView, ThreadView, WorkbenchModel } from "./model";
 
 // The Leviathan: a skeleton laid along the execution path, its head at the current step.

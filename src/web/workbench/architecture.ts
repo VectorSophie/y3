@@ -1,191 +1,278 @@
 import * as THREE from "three";
 import type { PlaneView, StepView, WorkbenchModel } from "./model";
+import { cellOf, pack, type Packing, type Rect } from "./pack";
 
-// The program as a stack of tiles. Each sentence is a tile, packed tight; a blank is a
-// missing tile. A long plane wraps into columns so it stays a compact block. Every plane
-// is a layer of one stack, close above the last. Display only: program coordinates
-// (x, y) are unchanged and map to tiles through `at`.
+// The program as a compact layered object. A sentence is a tile, as tall as its wrapped
+// text; a stanza a block of tiles; a plane a thin layer, its footprint packed from its
+// stanzas (pack.ts); planes and callables stack into a module; modules into the whole.
+// A blank cell is a hollow tile (it exists, holds no sentence); VOID, no cell, is nothing.
+// Positions are computed, never stored: `arrange` places every layer for a spread
+// (compact 0 … exploded 1) and an exposed plane, so the scene can move between them.
 
-export const CELL_W = 1.7; // one tile, x
-export const CELL_D = 0.62; // one tile, z
-const GUTTER = 0.05; // between tiles
-const COLUMN = 0.22; // between wrapped columns
-const TILE = 0.07; // tile thickness
+export type Composition = "stanza" | "articulated" | "section";
+export const COMPOSITIONS: readonly Composition[] = ["stanza", "articulated", "section"];
 export const INK = 0xf2f0ea;
+const TILE = 0.05; // tile thickness
+const PX = 150; // texture pixels per world unit
+const FONT = 21; // sentence size, px
+const LINE = 0.19; // line height, world
+
+let measurer: CanvasRenderingContext2D | null = null;
+const measure = (text: string) => {
+  measurer ??= document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
+  measurer.font = `500 ${FONT}px 'IBM Plex Sans KR', sans-serif`;
+  return measurer.measureText(text).width / PX;
+};
+const METRICS = { measure, line: LINE, pad: 0.13, gap: 0.035, stanzaGap: 0.2, columnGap: 0.16, minW: 1.15, maxW: 2.3, aspect: 1.5 };
 
 export type Placed = {
   readonly plane: PlaneView;
-  readonly origin: THREE.Vector3; // the block's corner, top of its tiles
-  readonly size: THREE.Vector2; // the block's width (x) and depth (z)
+  readonly packing: Packing;
+  readonly origin: THREE.Vector3; // the layer's corner, top of its tiles; moved by `arrange`
+  readonly size: THREE.Vector2; // footprint: width (x), depth (z)
   readonly pick: THREE.Mesh;
   readonly sheet: THREE.Group; // the sentences again, drawn over everything when the plane is entered
   readonly group: THREE.Group;
-  at(x: number, y: number): THREE.Vector3; // a cell's corner, local to the block
-  cell(local: THREE.Vector3): { x: number; y: number } | null; // the inverse
+  readonly faces: THREE.MeshBasicMaterial;
+  readonly name: THREE.Mesh; // its caption
+  readonly stack: string; // which stack it belongs to
+  readonly level: number; // its place in that stack, from the bottom
+  rect(x: number, y: number): Rect | null;
+  cell(local: THREE.Vector3): { x: number; y: number } | null;
 };
 
-// How a plane wraps: rows per column, chosen so the block is roughly square.
-function wrap(plane: PlaneView) {
-  const W = Math.max(1, plane.width), H = Math.max(1, plane.height);
-  const columns = Math.max(1, Math.round(Math.sqrt((H * CELL_D) / (W * CELL_W))));
-  const rows = Math.ceil(H / columns);
-  const step = W * CELL_W + COLUMN;
-  return {
-    rows,
-    width: Math.ceil(H / rows) * step - COLUMN,
-    depth: Math.min(H, rows) * CELL_D,
-    at: (x: number, y: number) => new THREE.Vector3(Math.floor(y / rows) * step + x * CELL_W, 0, (y % rows) * CELL_D),
-    cell: (local: THREE.Vector3) => {
-      const c = Math.floor(local.x / step), x = Math.floor((local.x - c * step) / CELL_W), r = Math.floor(local.z / CELL_D);
-      const y = c * rows + r;
-      return x >= 0 && x < W && r >= 0 && r < rows && y < H ? { x, y } : null;
-    },
-  };
-}
-
-function lettering(plane: PlaneView, w: ReturnType<typeof wrap>): THREE.Mesh {
-  const PX = 180 / CELL_W; // pixels per world unit
+function lettering(plane: PlaneView, p: Packing, ran: Set<string>): THREE.Mesh {
   const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil(w.width * PX);
-  canvas.height = Math.ceil(w.depth * PX);
+  canvas.width = Math.ceil(p.width * PX);
+  canvas.height = Math.ceil(p.depth * PX);
   const g = canvas.getContext("2d") as CanvasRenderingContext2D;
   const anchors = new Map(plane.anchors.map((a) => [`${a.x},${a.y}`, a.iterations]));
-  plane.cells.forEach((row, y) =>
-    row.forEach((cell, x) => {
-      if (cell.text === null) return;
-      const p = w.at(x, y);
-      const cx = p.x * PX + 8, cy = p.z * PX;
+  p.rects.forEach((row, y) =>
+    row.forEach((r, x) => {
+      const lines = p.lines[y]?.[x] ?? [];
+      if (lines.length === 0) return;
+      const cx = r.x * PX + 0.08 * PX, cy = r.z * PX + (METRICS.pad / 2) * PX;
+      // A sentence that never ran is set fainter.
+      g.fillStyle = ran.has(`${x},${y}`) ? "rgba(244,242,236,0.95)" : "rgba(244,242,236,0.45)";
+      g.font = `500 ${FONT}px 'IBM Plex Sans KR', sans-serif`;
+      lines.forEach((l, i) => g.fillText(l, cx, cy + (i + 0.78) * LINE * PX));
       const loops = anchors.get(`${x},${y}`);
       if (loops) {
-        g.fillStyle = "rgba(255,75,43,0.9)";
-        g.font = "500 11px 'IBM Plex Mono', monospace";
-        g.fillText(`↺${loops}`, cx + CELL_W * PX - 40, cy + 14);
+        g.fillStyle = "rgba(255,75,43,0.95)";
+        g.font = `500 ${FONT - 6}px 'IBM Plex Mono', monospace`;
+        g.textAlign = "right";
+        g.fillText(`×${loops}`, (r.x + r.w) * PX - 8, cy + 0.78 * LINE * PX);
+        g.textAlign = "left";
       }
-      g.fillStyle = "rgba(246,244,238,0.92)";
-      g.font = "500 15px 'IBM Plex Sans KR', sans-serif";
-      let text = "";
-      let ly = cy + 22;
-      for (const word of cell.text.split(" ")) {
-        const next = text ? `${text} ${word}` : word;
-        if (g.measureText(next).width > CELL_W * PX - 18 && text) {
-          g.fillText(text, cx, ly);
-          text = word;
-          ly += 17;
-        } else text = next;
-      }
-      g.fillText(text, cx, ly);
     }),
   );
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w.width, w.depth), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false }));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(p.width, p.depth), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false }));
   mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(w.width / 2, 0.004, w.depth / 2);
+  mesh.position.set(p.width / 2, 0.003, p.depth / 2);
   return mesh;
 }
 
-function title(text: string): THREE.Mesh {
+export function caption(text: string, size: number, opacity: number, rgb = "244,242,236"): THREE.Mesh {
   const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 48;
   const g = canvas.getContext("2d") as CanvasRenderingContext2D;
-  g.fillStyle = "rgba(246,244,238,0.55)";
-  g.font = "500 28px 'IBM Plex Sans KR', sans-serif";
-  g.fillText(text, 2, 34);
+  const font = `500 40px 'IBM Plex Sans KR', sans-serif`;
+  g.font = font;
+  canvas.width = Math.ceil(g.measureText(text).width) + 8;
+  canvas.height = 52;
+  g.font = font;
+  g.fillStyle = `rgba(${rgb},${opacity})`;
+  g.fillText(text, 2, 40);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.3), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false }));
-  mesh.geometry.translate(1.6, 0, 0);
+  const w = (canvas.width / canvas.height) * size;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, size), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false }));
+  mesh.geometry.translate(w / 2, -size / 2, 0);
   mesh.rotation.x = -Math.PI / 2;
   return mesh;
 }
 
-// One stack, in reading order: each module's floors, then its callables. Layers sit
-// close; a new module leaves a little more room. Blocks are centred on one axis.
-export function layout(model: WorkbenchModel, spread: number): Map<string, THREE.Vector3> {
-  const gap = 0.24 + 0.36 * spread;
-  const origins = new Map<string, THREE.Vector3>();
-  let y = 0.4;
-  let level = 0;
-  for (const module of model.modules) {
+// Stacks, bottom to top. The appendix (※, the callables) is the substrate and the floors
+// stand on it in their own order, ground floor first, so the top of a stack is the
+// program's own volume; imported modules lie deepest. One stack of everything, or, for
+// the section, one stack per module and kind.
+function stacks(model: WorkbenchModel, composition: Composition): { name: string; planes: PlaneView[] }[] {
+  const out: { name: string; planes: PlaneView[] }[] = [];
+  for (const module of [...model.modules].reverse()) {
     const own = model.planes.filter((p) => p.module === module);
-    for (const p of [...own.filter((q) => q.kind === "floor"), ...own.filter((q) => q.kind === "callable")]) {
-      const w = wrap(p);
-      // Each layer a little behind the one below, so every edge shows: a stacked deck.
-      origins.set(p.key, new THREE.Vector3(-w.width / 2 - level * 0.28, y, -w.depth / 2 - level * 0.28));
-      y += gap;
-      level += 1;
+    const floors = own.filter((p) => p.kind === "floor"), callables = own.filter((p) => p.kind === "callable");
+    if (composition === "section") {
+      if (callables.length) out.push({ name: `${module}:callables`, planes: callables });
+      if (floors.length) out.push({ name: `${module}:floors`, planes: floors });
+    } else {
+      if (!out[0]) out.push({ name: "all", planes: [] });
+      out[0]!.planes.push(...callables, ...floors);
     }
-    y += gap * 0.8;
   }
-  return origins;
+  return out;
 }
 
-export function buildArchitecture(model: WorkbenchModel, spread: number): { root: THREE.Group; placed: Map<string, Placed>; cellAt: (step: StepView) => THREE.Vector3 } {
+export function buildArchitecture(model: WorkbenchModel, composition: Composition) {
   const root = new THREE.Group();
   const placed = new Map<string, Placed>();
-  const origins = layout(model, spread);
-  const tile = new THREE.BoxGeometry(CELL_W - GUTTER, TILE, CELL_D - GUTTER);
-  tile.translate(CELL_W / 2, -TILE / 2, CELL_D / 2);
-  const edges = new THREE.EdgesGeometry(tile);
+  const unit = new THREE.BoxGeometry(1, TILE, 1).translate(0.5, -TILE / 2, 0.5);
+  const ran = new Map<string, Set<string>>();
+  for (const s of model.steps) {
+    if (!ran.has(s.plane)) ran.set(s.plane, new Set());
+    ran.get(s.plane)!.add(`${s.x},${s.y}`);
+  }
+  const order = stacks(model, composition);
   const total = model.planes.length;
+  let index = 0;
 
-  model.planes.forEach((plane, index) => {
-    const origin = origins.get(plane.key);
-    if (!origin) return;
-    const w = wrap(plane);
-    const group = new THREE.Group();
-    group.position.copy(origin);
-    // Subtle layering: lower layers a shade denser, callables a shade fainter.
-    const depth = 1 - index / Math.max(1, total);
-    const shade = (plane.kind === "callable" ? 0.075 : 0.1) + 0.03 * (1 - depth);
-    const face = new THREE.MeshBasicMaterial({ color: new THREE.Color(shade, shade, shade * 1.04), toneMapped: false });
-    const edge = new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: plane.kind === "callable" ? 0.35 : 0.55, toneMapped: false });
-    const cells = plane.cells.flatMap((row, y) => row.map((c, x) => ({ c, x, y }))).filter(({ c }) => c.text !== null);
-    const faces = new THREE.InstancedMesh(tile, face, Math.max(1, cells.length));
-    const m = new THREE.Matrix4();
-    cells.forEach(({ x, y }, i) => {
-      const p = w.at(x, y);
-      faces.setMatrixAt(i, m.makeTranslation(p.x, 0, p.z));
-      const e = new THREE.LineSegments(edges, edge);
-      e.position.copy(p);
-      group.add(e);
+  for (const stack of order)
+    stack.planes.forEach((plane, level) => {
+      const p = pack(plane, METRICS);
+      const group = new THREE.Group();
+      const callable = plane.kind === "callable";
+      // Subtle layering: lower layers a shade lighter; callables a shade cooler.
+      const depth = index / Math.max(1, total - 1);
+      index += 1;
+      const tone = 0.135 - 0.03 * depth;
+      const faces = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(tone, tone * (callable ? 1.02 : 1), tone * (callable ? 1.08 : 1.01), THREE.SRGBColorSpace), toneMapped: false });
+      const filled: Rect[] = [], hollow: Rect[] = [];
+      p.rects.forEach((row, y) => row.forEach((r, x) => (plane.cells[y]?.[x]?.text == null ? hollow : filled).push(r)));
+      const tiles = new THREE.InstancedMesh(unit, faces, Math.max(1, filled.length));
+      const m = new THREE.Matrix4();
+      filled.forEach((r, i) => tiles.setMatrixAt(i, m.makeScale(r.w, 1, r.d).setPosition(r.x, 0, r.z)));
+      tiles.count = filled.length;
+      group.add(tiles);
+      // Hairline edges on every tile's top, blanks included.
+      const edge: number[] = [];
+      for (const r of [...filled, ...hollow]) {
+        const [x0, x1, z0, z1] = [r.x, r.x + r.w, r.z, r.z + r.d];
+        edge.push(x0, 0.001, z0, x1, 0.001, z0, x1, 0.001, z0, x1, 0.001, z1, x1, 0.001, z1, x0, 0.001, z1, x0, 0.001, z1, x0, 0.001, z0);
+      }
+      group.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(edge, 3)), new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: callable ? 0.22 : 0.3, toneMapped: false })));
+      const letters = lettering(plane, p, ran.get(plane.key) ?? new Set());
+      letters.renderOrder = 1; // after its tiles, also when the layer is dimmed and both are transparent
+      group.add(letters);
+      // The plane's name, small, behind its back edge; a callable's with its signature.
+      const name = caption(callable ? `${plane.title} ${plane.signature ?? ""}` : plane.title, 0.15, 0.5);
+      name.position.set(0, 0.002, -0.03);
+      name.geometry.translate(0, 0.15, 0);
+      group.add(name);
+
+      const sheet = new THREE.Group();
+      const paper = new THREE.Mesh(new THREE.PlaneGeometry(p.width + 0.2, p.depth + 0.2), new THREE.MeshBasicMaterial({ color: 0x070708, transparent: true, opacity: 0.72, depthTest: false, depthWrite: false }));
+      paper.rotation.x = -Math.PI / 2;
+      paper.position.set(p.width / 2, 0, p.depth / 2);
+      const top = letters.clone();
+      top.material = (letters.material as THREE.MeshBasicMaterial).clone();
+      (top.material as THREE.MeshBasicMaterial).depthTest = false;
+      paper.renderOrder = 1;
+      top.renderOrder = 2;
+      sheet.add(paper, top);
+
+      const pick = new THREE.Mesh(new THREE.PlaneGeometry(p.width, p.depth), new THREE.MeshBasicMaterial({ visible: false }));
+      pick.rotation.x = -Math.PI / 2;
+      pick.position.set(p.width / 2, 0.01, p.depth / 2);
+      pick.userData.plane = plane.key;
+      group.add(pick);
+      root.add(group);
+      placed.set(plane.key, {
+        plane, packing: p, origin: new THREE.Vector3(), size: new THREE.Vector2(p.width, p.depth), pick, sheet, group, faces, name, stack: stack.name, level,
+        rect: (x, y) => p.rects[y]?.[x] ?? null,
+        cell: (local) => cellOf(p, local.x, local.z),
+      });
     });
-    faces.count = cells.length;
-    group.add(faces);
-    const letters = lettering(plane, w);
-    group.add(letters);
-    const name = title(plane.kind === "callable" ? `${plane.title}  ${plane.signature ?? ""}` : `${plane.module} · ${plane.title}`);
-    name.position.set(0, 0.002, -0.18);
-    group.add(name);
 
-    const sheet = new THREE.Group();
-    const paper = new THREE.Mesh(new THREE.PlaneGeometry(w.width + 0.2, w.depth + 0.2), new THREE.MeshBasicMaterial({ color: 0x070708, transparent: true, opacity: 0.7, depthTest: false, depthWrite: false }));
-    paper.rotation.x = -Math.PI / 2;
-    paper.position.set(w.width / 2, 0, w.depth / 2);
-    const top = letters.clone();
-    top.material = (letters.material as THREE.MeshBasicMaterial).clone();
-    (top.material as THREE.MeshBasicMaterial).depthTest = false;
-    paper.renderOrder = 1;
-    top.renderOrder = 2;
-    sheet.add(paper, top);
-    sheet.position.copy(origin);
+  const captions = new THREE.Group(); // module names at the foot of the section's stacks
+  root.add(captions);
+  const grid = new THREE.GridHelper(80, 160, 0x141416, 0x141416);
+  grid.position.y = -0.02;
+  root.add(grid);
 
-    const pick = new THREE.Mesh(new THREE.PlaneGeometry(w.width, w.depth), new THREE.MeshBasicMaterial({ visible: false }));
-    pick.rotation.x = -Math.PI / 2;
-    pick.position.set(w.width / 2, 0.01, w.depth / 2);
-    pick.userData.plane = plane.key;
-    group.add(pick);
-    root.add(group);
-    placed.set(plane.key, { plane, origin, size: new THREE.Vector2(w.width, w.depth), pick, group, sheet, at: w.at, cell: w.cell });
-  });
+  // Every layer's corner for a spread and an exposed plane: the layers above the exposed
+  // one lift away from it, so it can be read in place with the rest still around it.
+  const arrange = (spread: number, exposed: string | null): Map<string, THREE.Vector3> => {
+    const gap = 0.11 + 0.95 * spread;
+    const out = new Map<string, THREE.Vector3>();
+    const lifted = exposed ? placed.get(exposed) : undefined;
+    const deepest = Math.max(...[...placed.values()].map((p) => p.size.y));
+    // The section: stacks side by side in order, wrapping onto a second row when the
+    // row grows much wider than the rows are deep, so the whole stays compact.
+    const shelf = new Map<string, { x: number; z: number }>();
+    {
+      const sizes = order.map((st) => ({ name: st.name, w: Math.max(...st.planes.map((p) => placed.get(p.key)!.size.x)), d: Math.max(...st.planes.map((p) => placed.get(p.key)!.size.y)) }));
+      const area = sizes.reduce((a, s) => a + (s.w + 0.3) * (s.d + 0.3), 0);
+      const limit = Math.max(Math.max(...sizes.map((s) => s.w)), Math.sqrt(area * 1.6));
+      let sx = 0, sz = 0, rowD = 0;
+      for (const s of sizes) {
+        if (sx > 0 && sx + s.w > limit) {
+          sx = 0;
+          sz += rowD + 0.3;
+          rowD = 0;
+        }
+        shelf.set(s.name, { x: sx, z: sz });
+        sx += s.w + 0.3;
+        rowD = Math.max(rowD, s.d);
+      }
+    }
+    const feet: { name: string; x: number; z: number }[] = [];
+    for (const stack of order) {
+      const own = stack.planes.map((p) => placed.get(p.key)!);
+      const W = Math.max(...own.map((p) => p.size.x)), D = Math.max(...own.map((p) => p.size.y));
+      let y = 0.06;
+      own.forEach((p, level) => {
+        const prev = own[level - 1];
+        if (prev && prev.plane.module !== p.plane.module) y += gap * 0.9; // a module begins
+        const lift = lifted && lifted.stack === p.stack && level > lifted.level ? 1.4 + 0.5 * lifted.size.y : 0;
+        let ox: number, oz: number;
+        if (composition === "stanza") {
+          ox = -p.size.x / 2;
+          oz = -p.size.y / 2;
+        } else if (composition === "articulated") {
+          // Differently sized layers, each shifted a little, mostly one way: floors hold
+          // the back-left corner, callables the front-right, and each layer steps a
+          // little further out, so every one shows an edge.
+          const step = 0.16 * level;
+          if (p.plane.kind === "floor") {
+            ox = -W / 2 + step;
+            oz = -D / 2;
+          } else {
+            ox = W / 2 - p.size.x + step;
+            oz = D / 2 - p.size.y + step * 0.5;
+          }
+        } else {
+          ox = shelf.get(stack.name)!.x;
+          oz = shelf.get(stack.name)!.z;
+        }
+        out.set(p.plane.key, new THREE.Vector3(ox, y + lift, oz));
+        // Captions would pile up in a tight stack: only the top of each stack, the exposed
+        // plane and the one above it, or every plane once the stack is spread, is named.
+        p.name.visible = spread > 0.3 || level === own.length - 1 || !!lifted && (p === lifted || (lifted.stack === p.stack && level === lifted.level + 1));
+        y += gap;
+      });
+      if (composition === "section") feet.push({ name: stack.name, ...shelf.get(stack.name)!, z: shelf.get(stack.name)!.z + D });
+    }
+    captions.clear();
+    if (composition === "section") {
+      const box = new THREE.Box3();
+      for (const [key, v] of out) box.expandByPoint(v).expandByPoint(v.clone().add(new THREE.Vector3(placed.get(key)!.size.x, 0, placed.get(key)!.size.y)));
+      const shift = box.getCenter(new THREE.Vector3()).setY(0).negate();
+      for (const v of out.values()) v.add(shift);
+      for (const f of feet) {
+        const [module, kind] = f.name.split(":");
+        const c = caption(kind === "floors" ? (module as string) : `${module} ※`, 0.18, 0.55);
+        c.position.set(f.x + shift.x, 0, f.z + shift.z + 0.06);
+        c.geometry.translate(0, 0, 0);
+        captions.add(c);
+      }
+    }
+    return out;
+  };
 
   const cellAt = (s: StepView) => {
-    const p = placed.get(s.plane);
-    return p ? p.origin.clone().add(p.at(s.x, s.y)).add(new THREE.Vector3(CELL_W / 2, 0, CELL_D / 2)) : new THREE.Vector3();
+    const p = placed.get(s.plane), r = p?.rect(s.x, s.y);
+    return p && r ? p.origin.clone().add(new THREE.Vector3(r.x + r.w / 2, 0, r.z + r.d / 2)) : new THREE.Vector3();
   };
-  const grid = new THREE.GridHelper(60, 120, 0x161618, 0x161618);
-  root.add(grid);
-  return { root, placed, cellAt };
+  return { root, placed, arrange, cellAt };
 }

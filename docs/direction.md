@@ -33,13 +33,37 @@ nothing here overrides `v2-space-and-time.md` unless it says so.
 | Call cells canonically drop their optional full stop | `format/canonical.ts` | needed for the round trip |
 | Spoken arithmetic in copula values (더하기 빼기 곱하기 나누기, now reserved words) | `language/sentence-parser.ts`, `semantics/elaborate.ts` | `tests/v2/spoken-arithmetic.test.ts`, all three engines |
 | Symbol × known integer is linear | `temporal/terms.ts`, `runtime/core.ts` | the M7 test now pins the real boundary: × symbol and ÷ stay UNRESOLVED |
-| Workbench: modules as buildings, slabs cut by blanks, temporal arcs, plane entry and in-place editing | `web/workbench/` | `tests/v2/workbench-model.test.ts`; screenshots at 1440×900 and 1280×760 |
+| Workbench: the program as a compact layered object; stanza-aware packing; traces through ports; a timetable of the run; plane entry and in-place editing | `web/workbench/` | `tests/v2/workbench-model.test.ts`, `tests/v2/workbench-pack.test.ts`; screenshots, and enter/edit driven through DOM events |
 
-**How the workbench maps semantics to form.** Modules are buildings, planes are slabs
-cut where cells are blank, callables are fenced trays, loop anchors carry a disc per
-iteration. The current step is a vermilion cursor; each temporal relation is an arc from
-the stating cell back to the cell it determined (dashed while unsettled or contradicted).
-A skeletal-serpent rendering of the run was explored and dropped (December 2026).
+**How the workbench maps the program to form** (branch `workbench-composition`).
+- *Sentence → tile*, as tall as its wrapped text; a sentence that never ran is set
+  fainter. A blank cell (`·`) is a hollow tile; VOID, no cell, is nothing.
+- *Stanza → block.* Stanza breaks come from the parser (`InlinePlaneAst.breaks`, now
+  exposed as `PlaneView.stanzas`, imported modules included). A linear verse plane's
+  stanzas are set whole, in reading order, in balanced columns: the ordered linear
+  partition (`pack.ts`), choosing the column count whose footprint is nearest 3:2. A plane
+  without breaks stays one column; a spatial plane keeps its authored grid.
+- *Plane → layer; module → stack.* The appendix (※) is the substrate and floors stand on
+  it in their own order, so the top of the stack is the program's own volume; imports lie
+  deepest. Display coordinates are a mapping (`rects[y][x]`, `cellOf`) used by picking,
+  the cursor, the cell editor and the traces alike.
+- *Three compositions*, behind `?lab=1`: **A** one tight stack, centred; **B** articulated:
+  floors hold one corner, callables the other, each layer stepping a little further out
+  so its edge shows (after SANAA's New Museum); **C** section: one stack per module and
+  kind, shelved in order into a compact block. A spacing slider moves continuously from
+  compact to exploded (KLayout's separate z scale). Entering a plane lifts the layers above
+  it and dims the rest (KiCad's high-contrast mode); `[` `]` move between planes.
+- *Time.* Each relation is a trace from its cell to a port on the stack's front face, up
+  or down a riser, and into the other cell (a via, after TSV cross-sections), so no layer
+  hides it. Identical routes merge with a count (thirteen: ×13). Solid when settled,
+  dashed when left open, cut across the riser for a paradox, ringed when self-caused.
+- *Timetable* (`시간표`, after Ibry's and Marey's train charts): time left to right,
+  sentences as stations in reading order; each activation a train that waits level while
+  its callee runs; calls as ties; relations in vermilion; held outputs as a wait.
+
+A skeletal-serpent rendering of the run was explored and shelved (December 2026); its code
+is kept in `web/workbench/creature.ts` and `art/blender/` (the latter targets the old
+slab layout).
 
 ## 3. What the reference models say about Y3
 
@@ -110,9 +134,11 @@ Recommendations first; none of these is implemented beyond what §2 lists.
 
 ## 5. Known gaps
 
-- **The skull is procedural and reads as a viper's** (hanging quadrate, hinged jaw, fang),
-  but its bars are uniform tubes. A CC BY photogrammetry skull (e.g. LJMU Zoology's
-  *Crotalus* on Sketchfab) would replace it; the vertebrae can stay procedural.
+- **Workbench.** In a tight stack, lower planes are reached by `[` `]`, the timetable or
+  an exposed edge, not by clicking through the top layer. Stacks are shelved by a greedy
+  order-preserving pass; ELK's `rectpacking` (order-preserving, aspect-targeted) is the
+  candidate replacement, not yet installed. Distant-zoom bundling of different routes,
+  per-sentence tile widths, and the choice between the three compositions are open.
 - **No original RO or OCPRI material was found in the repository.** Identity work so far
   covers ancestry naming, frame ids and visit counts. The owner's material should inform
   the next step rather than invented definitions.

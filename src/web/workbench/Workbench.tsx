@@ -4,6 +4,8 @@ import editorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import { describeProgramOutcome, PROGRAM_LABELS } from "../../v2";
 import { buildModel, type SourceFiles, type StepView, type WorkbenchModel } from "./model";
 import { WorkbenchScene, type Pick, type View } from "./scene";
+import { COMPOSITIONS, type Composition } from "./architecture";
+import { Timetable } from "./Timetable";
 import ogamdo from "../../../examples/v2/verse/ogamdo.y3?raw";
 import ouroboros from "../../../examples/v2/verse/ouroboros.y3?raw";
 import simultaneous from "../../../examples/v2/verse/simultaneous.y3?raw";
@@ -13,6 +15,7 @@ import settlement from "../../../examples/v2/time/settlement.y3?raw";
 import marketMain from "../../../examples/v2/time/market/main.y3?raw";
 import marketSellers from "../../../examples/v2/time/market/sellers.y3?raw";
 import marketBuyers from "../../../examples/v2/time/market/buyers.y3?raw";
+import year from "../../../examples/v2/time/market/year.y3?raw";
 import "./workbench.css";
 
 (self as unknown as { MonacoEnvironment: monaco.Environment }).MonacoEnvironment = { getWorker: () => new editorWorker() };
@@ -23,6 +26,7 @@ const EXAMPLES: Record<string, Example> = {
   thirteen: { title: "십삼인의아해", source: thirteen },
   settlement: { title: "결산", source: settlement },
   market: { title: "시장", source: marketMain, path: "market/main.y3", files: { "market/sellers.y3": marketSellers, "market/buyers.y3": marketBuyers } },
+  year: { title: "한해", source: year, path: "market/year.y3", files: { "market/sellers.y3": marketSellers, "market/buyers.y3": marketBuyers } },
   ouroboros: { title: "우로보로스", source: ouroboros },
   simultaneous: { title: "연립", source: simultaneous },
   paradox: { title: "역설", source: paradox },
@@ -98,7 +102,10 @@ export function Workbench() {
   const [step, setStep] = useState(() => Number(params.get("step") ?? 0) || model.steps.length);
   const [playing, setPlaying] = useState(false);
   const [view, setView] = useState<View>((params.get("view") as View) ?? "axonometric");
-  const [exploded, setExploded] = useState(params.get("explode") !== "0");
+  const [spread, setSpread] = useState(Number(params.get("spread") ?? 0.12));
+  const [composition, setComposition] = useState<Composition>((params.get("comp") as Composition) ?? "stanza");
+  const [timetable, setTimetable] = useState(params.get("table") === "1");
+  const lab = params.get("lab") === "1";
   const editorHost = useRef<HTMLDivElement>(null);
   const sceneHost = useRef<HTMLDivElement>(null);
   const editor = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
@@ -147,8 +154,20 @@ export function Workbench() {
       setFocused(plane);
       setEditing(null);
     };
+    // Keyboard: Esc leaves a plane; [ and ] enter the previous or next plane; outside the
+    // editor, ← and → step through the run.
     const keys = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !(e.target instanceof HTMLInputElement)) s.focus(null);
+      const typing = e.target instanceof HTMLInputElement || (e.target as HTMLElement | null)?.closest?.(".monaco-editor");
+      if (typing) return;
+      if (e.key === "Escape") s.focus(null);
+      if (e.key === "[" || e.key === "]") {
+        const keysOf = [...s.debug.placed.keys()];
+        const i = s.focused ? keysOf.indexOf(s.focused) : e.key === "]" ? -1 : keysOf.length;
+        const next = keysOf[(i + (e.key === "]" ? 1 : -1) + keysOf.length) % keysOf.length];
+        if (next) s.focus(next);
+      }
+      if (e.key === "ArrowRight") setStep((v) => v + 1);
+      if (e.key === "ArrowLeft") setStep((v) => Math.max(1, v - 1));
     };
     window.addEventListener("keydown", keys);
     (window as unknown as { y3scene: WorkbenchScene }).y3scene = s;
@@ -206,7 +225,11 @@ export function Workbench() {
     editor.current?.setValue(next);
     setSource(next);
   };
-  useEffect(() => scene.current?.setExploded(exploded), [exploded]);
+  useEffect(() => scene.current?.setSpread(spread), [spread]);
+  useEffect(() => scene.current?.setComposition(composition), [composition]);
+  useEffect(() => {
+    if (step > model.steps.length) setStep(model.steps.length);
+  }, [step, model.steps.length]);
   useEffect(() => scene.current?.setView(view), [view]);
 
   useEffect(() => {
@@ -297,7 +320,7 @@ export function Workbench() {
         )}
       </section>
 
-      <section className="wb-stage">
+      <section className={`wb-stage ${timetable ? "with-table" : ""}`}>
         <div className="wb-canvas" ref={sceneHost} />
         <div className="wb-crumbs">
           <button className={drawer ? "on" : ""} onClick={() => setDrawer((d) => !d)}>
@@ -336,15 +359,31 @@ export function Workbench() {
             </button>
           ))}
           <span className="sep" />
-          <button className={exploded ? "on" : ""} onClick={() => setExploded((e) => !e)}>
-            분해
+          <label className="wb-spread" title="compact … exploded">
+            <span>층간</span>
+            <input type="range" min={0} max={1} step={0.01} value={spread} onChange={(e) => setSpread(Number(e.target.value))} />
+          </label>
+          <span className="sep" />
+          <button className={timetable ? "on" : ""} onClick={() => setTimetable((t) => !t)}>
+            시간표
           </button>
+          {lab && (
+            <>
+              <span className="sep" />
+              {COMPOSITIONS.map((c) => (
+                <button key={c} className={c === composition ? "on" : ""} onClick={() => setComposition(c)}>
+                  {{ stanza: "A 연", articulated: "B 엇", section: "C 단면" }[c]}
+                </button>
+              ))}
+            </>
+          )}
         </div>
+        {timetable && <Timetable model={model} step={step} onStep={setStep} />}
         <div className="wb-legend">
-          <span>
-            <i className="thread" />
-            시간 · 실
-          </span>
+          <span><i className="t-solid" />정해짐</span>
+          <span><i className="t-open" />열림</span>
+          <span><i className="t-broken" />모순</span>
+          <span><i className="t-ring" />자기원인</span>
         </div>
       </section>
 
