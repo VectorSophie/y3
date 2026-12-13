@@ -1,196 +1,96 @@
-/* The workbench: a drafting table at night. Ink on black, hairlines, one colour for time. */
+/* The workbench in VS Code's Abyss: deep blue surfaces, subdued borders, vermilion for time. */
 .wb {
-  --ground: #09090a;
-  --panel: #0c0c0d;
-  --ink: #f2f0ea;
-  --ink-2: rgba(242, 240, 234, 0.72);
-  --muted: #8a8780;
-  --faint: #3c3b38;
-  --hair: rgba(242, 240, 234, 0.1);
+  --bg: #000c18;
+  --side: #060621;
+  --bar: #10192c;
+  --tabs: #1c1c2a;
+  --border: #2b2b4a;
+  --fg: #6688cc;
+  --text: #a9bfee;
+  --dim: #384887;
+  --gold: #ddbb88;
   --time: #ff4b2b;
   --sans: "IBM Plex Sans KR", "IBM Plex Sans", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-columns: minmax(330px, 27vw) 1fr minmax(270px, 21vw);
-  grid-template-rows: 46px 1fr 104px;
-  grid-template-areas: "head head head" "source stage inspector" "time time time";
-  background: var(--ground);
-  color: var(--ink);
-  font-family: var(--sans);
-  font-size: 13px;
-  letter-spacing: 0.01em;
+  grid-template-columns: 200px minmax(380px, 34vw) 1fr;
+  grid-template-rows: 1fr 210px 22px;
+  grid-template-areas: "files editor space" "files panel panel" "status status status";
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px var(--sans);
 }
-.wb button {
-  font: inherit;
-  color: var(--ink-2);
-  background: none;
-  border: 1px solid transparent;
-  padding: 3px 10px;
-  border-radius: 2px;
-  cursor: pointer;
-}
-.wb button:hover { color: var(--ink); border-color: var(--hair); }
-.wb button.on { color: var(--ink); border-color: rgba(242, 240, 234, 0.45); }
-.wb button:focus-visible { outline: 1px solid var(--time); outline-offset: 1px; }
-.muted { color: var(--muted); }
+.wb button { font: inherit; color: var(--fg); background: none; border: 0; padding: 2px 8px; cursor: pointer; }
+.wb button:hover { color: var(--text); }
+.wb button.on { color: var(--text); }
+.wb button:focus-visible { outline: 1px solid #596f99; }
+.dirty { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--fg); margin-left: 6px; }
 
-.wb-head {
-  grid-area: head;
-  display: flex;
-  align-items: center;
-  gap: 28px;
-  padding: 0 18px;
-  border-bottom: 1px solid var(--hair);
-}
-.wb-mark { display: flex; align-items: baseline; gap: 14px; }
-.wb-y3 { font-family: var(--mono); font-weight: 500; font-size: 15px; letter-spacing: 0.18em; }
-.wb-sub { color: var(--muted); font-size: 12px; }
-.wb-examples { display: flex; gap: 4px; margin-left: auto; }
-.wb-status { font-family: var(--mono); font-size: 12px; color: var(--ink-2); min-width: 170px; text-align: right; }
-.wb-status .k { color: var(--muted); margin-right: 6px; font-family: var(--sans); }
-.wb-status .en { color: var(--muted); margin-left: 6px; }
-.wb-status.s-PARADOX, .wb-status.s-AMBIGUOUS, .wb-status.s-UNRESOLVED { color: var(--time); }
+.wb-files { grid-area: files; background: var(--side); border-right: 1px solid var(--border); overflow: auto; padding-bottom: 12px; }
+.wb-files-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 4px 6px 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dim); }
+.wb-files .dir { padding: 6px 12px 2px; color: var(--dim); font-size: 12px; }
+.wb-files .file { display: block; width: 100%; text-align: left; padding-top: 3px; padding-bottom: 3px; font-family: var(--mono); font-size: 12.5px; }
+.wb-files .file.on { background: #08286b; color: var(--text); }
 
-.wb-panel-title {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  padding: 12px 16px 8px;
-  font-weight: 600;
-  font-size: 12px;
-  letter-spacing: 0.06em;
-}
-.wb-panel-title .muted { font-family: var(--mono); font-weight: 400; font-size: 11px; }
-.wb-panel-title.small { padding-top: 18px; border-top: 1px solid var(--hair); margin-top: 6px; }
-
-.wb-source { grid-area: source; display: flex; flex-direction: column; border-right: 1px solid var(--hair); background: var(--panel); min-height: 0; }
+.wb-editor-area { grid-area: editor; display: flex; flex-direction: column; min-height: 0; min-width: 0; border-right: 1px solid var(--border); }
+.wb-tabs { height: 32px; flex: none; display: flex; background: var(--tabs); border-bottom: 1px solid var(--border); }
+.wb-tabs .tab { display: flex; align-items: center; padding: 0 14px; background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 12.5px; border-right: 1px solid var(--border); }
 .wb-editor { flex: 1; min-height: 0; }
-.wb-diagnostics { border-top: 1px solid var(--time); color: var(--time); font-family: var(--mono); font-size: 11.5px; padding: 8px 14px; max-height: 30%; overflow: auto; }
-.y3-current-line { background: rgba(242, 240, 234, 0.07); }
-.y3-current-gutter { background: var(--ink); width: 2px !important; margin-left: 3px; }
+.y3-current-line { background: rgba(221, 187, 136, 0.08); }
+.y3-current-gutter { background: var(--gold); width: 2px !important; margin-left: 3px; }
 
-.wb-stage { grid-area: stage; position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.wb-space { grid-area: space; position: relative; min-width: 0; min-height: 0; overflow: hidden; }
 .wb-canvas { position: absolute; inset: 0; }
 .wb-canvas canvas { display: block; }
-.wb-stage-tools {
-  position: absolute;
-  top: 12px;
-  left: 14px;
-  display: flex;
-  gap: 2px;
-  align-items: center;
-  background: rgba(9, 9, 10, 0.72);
-  border: 1px solid var(--hair);
-  padding: 3px;
-  backdrop-filter: blur(6px);
-}
-.wb-stage-tools .sep { width: 1px; height: 16px; background: var(--hair); margin: 0 4px; }
-.wb-legend {
-  position: absolute;
-  right: 14px;
-  bottom: 12px;
-  display: flex;
-  gap: 16px;
-  color: var(--muted);
-  font-size: 11.5px;
-}
-.wb-legend i { display: inline-block; width: 16px; height: 0; vertical-align: middle; margin-right: 6px; }
-.wb-legend .t-solid { border-top: 1px solid var(--time); }
-.wb-legend .t-open { border-top: 1px dashed var(--time); }
-.wb-legend .t-broken { width: 7px; border-top: 1px solid var(--time); box-shadow: 10px 0 0 -0px var(--time); margin-right: 16px; }
-.wb-legend .t-ring { width: 7px; height: 7px; border: 1px solid var(--time); border-radius: 50%; }
-.wb-spread { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; padding: 0 4px; }
-.wb-spread input { width: 90px; accent-color: var(--time); }
+.wb-space-tools { position: absolute; top: 8px; right: 10px; display: flex; gap: 2px; font-size: 12px; opacity: 0.75; }
+.wb-space-tools:hover { opacity: 1; }
+.wb-floors { position: absolute; right: 10px; top: 40px; display: flex; flex-direction: column; align-items: flex-end; font-size: 12px; }
+.wb-floors button { color: var(--dim); }
+.wb-floors button.on { color: var(--gold); }
+.wb-cell-editor { position: fixed; z-index: 10; box-sizing: border-box; height: 32px; padding: 4px 10px; font: 500 15px var(--sans); color: var(--text); background: #262641; border: 1px solid #596f99; outline: none; }
 
-/* The timetable: a separate diagram of the run, over the lower part of the stage. */
-.wb-stage.with-table .wb-canvas { bottom: 36%; }
-.wb-stage.with-table .wb-legend, .wb-stage.with-table .wb-crumbs { bottom: calc(36% + 12px); }
-.wb-timetable { position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: rgba(7, 7, 8, 0.94); border-top: 1px solid var(--hair); }
+.wb-panel { grid-area: panel; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--border); }
+.wb-panel-head { height: 30px; flex: none; display: flex; align-items: center; padding: 0 6px; font-size: 11.5px; letter-spacing: 0.04em; }
+.wb-panel-head > button.on { box-shadow: inset 0 -1px 0 var(--text); }
+.wb-transport { margin-left: auto; display: flex; align-items: center; gap: 2px; font-family: var(--mono); }
+.wb-transport input { width: 220px; accent-color: var(--fg); }
+.wb-transport .count { min-width: 74px; text-align: right; color: var(--dim); padding-right: 6px; }
+.wb-panel-body { flex: 1; min-height: 0; overflow: auto; }
+.wb-output { margin: 4px 14px; font: 13px/1.55 var(--mono); color: var(--text); white-space: pre-wrap; }
+.wb-output .outcome { margin-top: 10px; color: var(--dim); font-family: var(--sans); font-size: 12px; }
+.wb-output .outcome.s-PARADOX, .wb-output .outcome.s-AMBIGUOUS, .wb-output .outcome.s-UNRESOLVED { color: var(--time); }
+.wb-symbols { margin: 4px 14px; border-collapse: collapse; font-size: 12.5px; min-width: 420px; }
+.wb-symbols td { padding: 2px 18px 2px 0; }
+.wb-symbols .l, .wb-symbols .v { font-family: var(--mono); }
+.wb-symbols .l { color: var(--dim); }
+.wb-symbols .v { color: var(--text); }
+.wb-symbols .m { color: var(--time); }
+.wb-symbols tr.future .v { color: var(--dim); }
+.wb-problems { margin: 4px 0; padding: 0 14px; list-style: none; font: 12.5px/1.7 var(--mono); color: var(--time); }
+
+.wb-status { grid-area: status; display: flex; gap: 16px; align-items: center; padding: 0 10px; background: var(--bar); color: var(--fg); font-size: 12px; }
+.wb-status.s-PARADOX, .wb-status.s-AMBIGUOUS, .wb-status.s-UNRESOLVED { color: var(--time); }
+.wb-status .here { color: var(--dim); }
+.wb-status .right { margin-left: auto; }
+
+/* The timetable, in the panel. */
+.wb-timetable { width: 100%; height: 100%; }
 .wb-timetable svg { display: block; cursor: ew-resize; touch-action: none; }
-.wb-timetable .band { stroke: rgba(242, 240, 234, 0.22); }
-.wb-timetable .stanza { stroke: rgba(242, 240, 234, 0.07); }
-.wb-timetable .station { fill: var(--muted); font-size: 11px; text-anchor: end; }
-.wb-timetable .train { fill: none; stroke: rgba(242, 240, 234, 0.55); stroke-width: 1; }
-.wb-timetable .train.main { stroke: rgba(242, 240, 234, 0.9); stroke-width: 1.3; }
-.wb-timetable .call { stroke: rgba(242, 240, 234, 0.3); stroke-dasharray: 1 2; }
+.wb-timetable .band { stroke: rgba(102, 136, 204, 0.25); }
+.wb-timetable .stanza { stroke: rgba(102, 136, 204, 0.08); }
+.wb-timetable .station { fill: var(--dim); font-size: 11px; text-anchor: end; }
+.wb-timetable .train { fill: none; stroke: rgba(102, 136, 204, 0.55); stroke-width: 1; }
+.wb-timetable .train.main { stroke: var(--fg); stroke-width: 1.4; }
+.wb-timetable .call { stroke: rgba(102, 136, 204, 0.4); stroke-dasharray: 1 2; }
 .wb-timetable .held { stroke: var(--time); stroke-width: 1; opacity: 0.6; }
 .wb-timetable .known { fill: var(--time); }
-.wb-timetable .rel path { fill: none; stroke: var(--time); stroke-width: 1.3; }
+.wb-timetable .rel path { fill: none; stroke: var(--time); stroke-width: 1.4; }
 .wb-timetable .rel > circle { fill: var(--time); }
 .wb-timetable .rel .ring { fill: none; stroke: var(--time); }
 .wb-timetable .rel.open path { stroke-dasharray: 4 3; }
 .wb-timetable .rel.paradox path { stroke-dasharray: 44 12; }
 .wb-timetable .future { opacity: 0.18; }
-.wb-timetable .playhead { stroke: var(--ink); opacity: 0.5; }
-.wb-timetable .now { fill: var(--ink); }
-
-.wb-inspector { grid-area: inspector; border-left: 1px solid var(--hair); background: var(--panel); overflow: auto; min-height: 0; }
-.wb-block { padding: 0 16px 10px; }
-.wb-ancestry { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
-.wb-ancestry .frame { font-family: var(--mono); font-size: 11px; }
-.wb-sentence { font-size: 19px; line-height: 1.45; margin: 8px 0 4px; word-break: keep-all; }
-.wb-where { font-family: var(--mono); font-size: 11px; color: var(--muted); }
-.wb-effects { list-style: none; padding: 0; margin: 12px 0 0; font-family: var(--mono); font-size: 11.5px; line-height: 1.6; color: var(--ink-2); }
-.wb-effects li::before { content: "— "; color: var(--faint); }
-.wb-effects li.t { color: var(--time); }
-.wb-symbols { width: calc(100% - 32px); margin: 0 16px; border-collapse: collapse; font-size: 12px; }
-.wb-symbols td { padding: 3px 4px 3px 0; border-bottom: 1px solid rgba(242, 240, 234, 0.05); }
-.wb-symbols .l { font-family: var(--mono); color: var(--muted); width: 2.6em; }
-.wb-symbols .v { font-family: var(--mono); text-align: right; }
-.wb-symbols .m { color: var(--time); text-align: right; font-size: 11px; width: 4.5em; }
-.wb-symbols tr.future .v { color: var(--faint); }
-.wb-output { margin: 0 16px; font-family: var(--mono); font-size: 12.5px; line-height: 1.55; color: var(--ink); white-space: pre-wrap; }
-.wb-outcome { margin: 14px 16px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
-.wb-outcome.s-PARADOX, .wb-outcome.s-AMBIGUOUS, .wb-outcome.s-UNRESOLVED { color: var(--time); }
-
-.wb-time { grid-area: time; display: flex; align-items: stretch; border-top: 1px solid var(--hair); }
-.wb-transport { display: flex; align-items: center; gap: 2px; padding: 0 14px; border-right: 1px solid var(--hair); font-family: var(--mono); }
-.wb-transport .play { width: 34px; }
-.wb-timeline { flex: 1; height: 100%; cursor: ew-resize; touch-action: none; padding: 6px 0; }
-.wb-timeline .depth { fill: rgba(242, 240, 234, 0.07); stroke: rgba(242, 240, 234, 0.35); stroke-width: 0.8; vector-effect: non-scaling-stroke; }
-.wb-timeline .tick { stroke: rgba(242, 240, 234, 0.25); vector-effect: non-scaling-stroke; }
-.wb-timeline .tick.j { stroke: rgba(242, 240, 234, 0.6); }
-.wb-timeline .arc { fill: none; stroke: var(--time); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
-.wb-timeline .arc.open { stroke-dasharray: 4 3; }
-.wb-timeline .arc.paradox, .wb-timeline .arc.paradox.open { stroke-dasharray: 2 4; }
-.wb-timeline .arc.future { opacity: 0.22; }
-.wb-timeline .held { fill: var(--ground); stroke: var(--time); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.wb-timeline .playhead { stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
-
-@media (max-width: 1100px) {
-  .wb { grid-template-columns: 1fr; grid-template-rows: 46px 42vh 1fr auto 96px; grid-template-areas: "head" "stage" "source" "inspector" "time"; }
-  .wb-sub { display: none; }
-  .wb-source, .wb-inspector { border: none; border-top: 1px solid var(--hair); }
-}
-
-/* Inside the site: where you are, and a sentence opened for writing where it stands. */
-.wb.no-source { grid-template-columns: 0 1fr minmax(270px, 21vw); }
-.wb.no-source .wb-source { display: none; }
-.wb-crumbs {
-  position: absolute;
-  bottom: 12px;
-  left: 14px;
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  font-size: 12px;
-  color: var(--ink-2);
-}
-.wb-crumbs .sep { width: 1px; height: 16px; background: var(--hair); margin: 0 4px; }
-.wb-crumbs .arrow { color: var(--faint); }
-.wb-crumbs .here { color: var(--ink); }
-.wb-crumbs .hint { color: var(--muted); margin-left: 10px; font-size: 11px; }
-.wb-cell-editor {
-  position: fixed;
-  z-index: 10;
-  box-sizing: border-box;
-  padding: 4px 10px;
-  font: 600 15px var(--sans);
-  color: var(--ink);
-  background: rgba(9, 9, 10, 0.92);
-  border: 1px solid var(--time);
-  border-radius: 2px;
-  outline: none;
-}
+.wb-timetable .playhead { stroke: var(--gold); opacity: 0.6; }
+.wb-timetable .now { fill: var(--gold); }
