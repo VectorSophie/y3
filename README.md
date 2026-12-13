@@ -204,7 +204,8 @@ rename, hover, completion and semantic tokens (`docs/v2-lsp-services.md`). Bytec
 ⟧
 ```
 
-**Experimental (December 2026):**
+**Experimental (the revival, December 2026)** — see `docs/direction.md` for the research
+behind these and the decisions still open:
 
 - **Verse notation** is now the default way programs are written (above). `⟦ 이름` labels
   a floor, and in `※` a head line `이름 (수: i64) → i64` precedes `⟦`. Blank lines are
@@ -212,6 +213,9 @@ rename, hover, completion and semantic tokens (`docs/v2-lsp-services.md`). Bytec
 - **Spoken arithmetic** in copula values: `알파는 베타 더하기 1이었다.`,
   `베타는 알파 곱하기 2 빼기 4였다.` (곱하기/나누기 before 더하기/빼기). A symbol times a
   known integer is now linear, as §5.2 of the design always said.
+- **The workbench** (`npm run dev`): each module a building, each plane a slab, temporal
+  relations as arcs between cells; double-click a plane to enter it and click a
+  sentence to rewrite it where it stands. `?v1` opens the old IDE.
 
 ```
 ⟦ 연립

@@ -1,0 +1,22 @@
++++
+name = "시장"
+
+[imports]
+"파는쪽" = "sellers.y3"
+"사는쪽" = "buyers.y3"
++++
+
+# The market again, with each side of it its own module. Neither module knows the
+# price; this volume states only that what was offered was what was wanted.
+⟦ 시장
+    가격은 미정이다.
+    공급은 파는쪽 판매: 가격
+    수요는 사는쪽 구매: 가격
+    공급은 수요였다.
+
+    표준 출력: "가격 "
+    표준 줄출력: 가격
+    표준 출력: "거래량 "
+    표준 줄출력: 공급
+    끝이다.
+⟧
