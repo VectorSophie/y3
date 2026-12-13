@@ -22,6 +22,11 @@ export type PlaneView = {
   readonly width: number;
   readonly height: number;
   readonly cells: readonly (readonly CellView[])[]; // [y][x]
+  // As written: verse (one sentence a line) or bracketed cells, and the rows where a
+  // stanza begins (after a blank line in the source; always 0). Presentation only, from
+  // the parser: never inferred from counts.
+  readonly verse: boolean;
+  readonly stanzas: readonly number[];
   // Loop anchors (여기가 처음이다) that ran here, with how many iterations they began.
   readonly anchors: readonly { readonly x: number; readonly y: number; readonly iterations: number }[];
 };
@@ -93,12 +98,22 @@ export function buildModel(source: string, maxSteps = 4000, files: SourceFiles =
   const at = offsets(source);
   const cellsOf = (rows: InlinePlaneAst["rows"]): CellView[][] => rows.map((row) => row.cells.map((c: CellAst) => ({ text: c.text, at: { from: at(c.span.start), to: at(c.span.end) } })));
   const definitions = new Map((ast.appendix?.definitions ?? []).map((d) => [d.name, d]));
-  const mainModule = loaded.manifest.name ?? path.replace(/\.y3$/u, "");
+  const writing = (plane: InlinePlaneAst | undefined) => ({ verse: plane?.notation === "verse", stanzas: [0, ...(plane?.breaks ?? [])] });
+  // Imported modules' own definitions, for how their planes were written.
+  const imported = new Map<string, Map<string, InlinePlaneAst>>();
+  for (const text of Object.values(files)) {
+    const doc = loadDocument(text);
+    const name = doc.manifest?.name;
+    if (name && doc.ast) imported.set(name, new Map((doc.ast.appendix?.definitions ?? []).map((d) => [d.name, d.plane])));
+  }
+  const compiledMain = "main"; // the compiler's key for the program's own module (semantics/program.ts)
+  const mainModule = loaded.manifest.name ?? (path.split("/").pop() ?? path).replace(/\.y3$/u, "");
 
   const planes: PlaneView[] = loaded.space.layers.map((layer) => {
     const slot = ast.volume[layer.z]?.plane;
     const title = slot?.kind === "ref" ? slot.name : slot?.label ?? `${layer.z}층`;
-    const rows = slot?.kind === "ref" ? definitions.get(slot.name)?.plane.rows : slot?.rows;
+    const written = slot?.kind === "ref" ? definitions.get(slot.name)?.plane : slot;
+    const rows = written?.rows;
     return {
       key: `z${layer.z}`,
       kind: "floor",
@@ -109,6 +124,7 @@ export function buildModel(source: string, maxSteps = 4000, files: SourceFiles =
       width: layer.plane.width,
       height: layer.plane.height,
       cells: rows ? cellsOf(rows) : layer.plane.rows.map((row) => row.map((c) => ({ text: c.sentence, at: null }))),
+      ...writing(written),
       anchors: [],
     };
   });
@@ -123,9 +139,12 @@ export function buildModel(source: string, maxSteps = 4000, files: SourceFiles =
   const byName = new Map<string, string>();
   const modules = [mainModule];
   for (const procedure of compiled.program?.procedures.values() ?? []) {
-    const own = procedure.module === mainModule || !files || definitions.has(procedure.name) && procedure.module === mainModule;
-    if (!modules.includes(procedure.module)) modules.push(procedure.module);
-    const key = procedure.module === mainModule ? `f:${procedure.name}` : `f:${procedure.module}.${procedure.name}`;
+    // The compiler keys the program's own module "main"; the workbench names it after
+    // its manifest. Both are the main module.
+    const module = procedure.module === compiledMain ? mainModule : procedure.module;
+    const own = module === mainModule;
+    if (!modules.includes(module)) modules.push(module);
+    const key = own ? `f:${procedure.name}` : `f:${module}.${procedure.name}`;
     if (!byName.has(procedure.name)) byName.set(procedure.name, key);
     const layer = procedure.space.layers[0];
     if (!layer) continue;
@@ -134,13 +153,14 @@ export function buildModel(source: string, maxSteps = 4000, files: SourceFiles =
     planes.push({
       key,
       kind: "callable",
-      module: procedure.module,
+      module,
       title: procedure.name,
       signature: definition?.signature ? definition.signature.replace(/\s+/gu, " ") : signature,
       z: 0,
       width: layer.plane.width,
       height: layer.plane.height,
       cells: definition && definition.plane.kind === "inline" ? cellsOf(definition.plane.rows) : layer.plane.rows.map((row) => row.map((c) => ({ text: c.sentence, at: null }))),
+      ...writing(definition?.plane ?? imported.get(procedure.module)?.get(procedure.name)),
       anchors: [],
     });
   }

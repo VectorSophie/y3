@@ -23,7 +23,7 @@ describe("workbench model", () => {
     const steps = model("ogamdo").steps;
     expect(Math.max(...steps.map((s) => s.depth))).toBe(5);
     expect(steps.filter((s) => s.jump === "call")).toHaveLength(5);
-    const base = steps.find((s) => s.plane === "f:main.누적" && s.depth === 5);
+    const base = steps.find((s) => s.plane === "f:누적" && s.depth === 5);
     expect(base?.visit).toBe(4); // the fifth activation stands on the first cell's fifth visit
   });
 
