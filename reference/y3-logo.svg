@@ -1,7 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-29 6 460 460" role="img" aria-labelledby="title">
   <title id="title">Y3</title>
-  <!-- Cube construction lines -->
-  <path fill="#d4e1e8" d="M35 128 205 32V40L42 132Z M35 177H42V339L163 270V278L46 345 163 412V420L35 346Z"/>
+  <!-- Visible cube outline -->
+  <path fill="#d4e1e8" d="M35 128 205 32V40L42 132Z M35 177H42V339L163 412V420L35 346Z"/>
+  <!-- Hidden cube edges, drawn as construction dots -->
+  <path fill="none" stroke="#d4e1e8" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 12" d="M205 82V216 M46 338 160 272 M235 269 335 330 M367 260V283"/>
   <!-- Golden upper edge -->
   <path fill="#f3a805" d="M205 32 367 130 329 153 205 80Z"/>
   <!-- Y-shaped structural frame -->
