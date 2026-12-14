@@ -32,7 +32,7 @@ export type Mass = {
 const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
 
 // Where every structure stands on the lattice.
-function compose(model: WorkbenchModel): Map<string, THREE.Vector3> {
+export function compose(model: WorkbenchModel): Map<string, THREE.Vector3> {
   const at = new Map<string, THREE.Vector3>();
   const taken = new Set<string>(); // lattice cells (x east, y up, z south)
   const main = new Set<string>(); // the main volume's cells, whose roofs must stay readable
