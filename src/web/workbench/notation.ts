@@ -17,7 +17,7 @@ export const symbols = (s: string) => s.replace(/([αβεπ])(\d+)/gu, "$1_{$2}"
 const value = (v: unknown): string =>
   typeof v === "object" && v !== null && "value" in v ? value((v as { value: unknown }).value) : typeof v === "boolean" ? (v ? "\\top" : "\\bot") : typeof v === "string" ? `\\text{“${v}”}` : String(v);
 const integer = (e: Expr) => e.type.kind === "prim" && /^(i|u)\d+$|^bigint$/u.test(e.type.name);
-const IMPOSED = "\\overset{!}{=}";
+const IMPOSED = "\\mathrel{\\overset{!}{=}}";
 const PRINTLN = /println$/u;
 
 export function expr(e: Expr, nouns: (id: number) => string, depth = 9): string {
@@ -135,7 +135,7 @@ export function notate(s: Stmt, nouns: (id: number) => string, planeName: (id: s
     case "TemporalOrder": {
       const o = s.order;
       const op = { lt: "<", le: "\\le", gt: ">", ge: "\\ge" }[o.op];
-      return { glyph: `\\overset{!}{${op}}`, compact: `${short(o.left)} \\overset{!}{${op}} ${short(o.right)}`, expanded: `${e(o.left)} \\overset{!}{${op}} ${e(o.right)}` };
+      return { glyph: `\\overset{!}{${op}}`, compact: `${short(o.left)} \\mathrel{\\overset{!}{${op}}} ${short(o.right)}`, expanded: `${e(o.left)} \\mathrel{\\overset{!}{${op}}} ${e(o.right)}` };
     }
     case "CallPlane": {
       const f = fn(planeName(s.plane));

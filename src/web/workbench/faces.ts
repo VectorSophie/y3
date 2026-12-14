@@ -28,7 +28,7 @@ type Face = "roof" | "a" | "b";
 
 let pen: CanvasRenderingContext2D | null = null;
 const measurer = () => (pen ??= document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D);
-const koreanEm = (s: string) => {
+export const koreanEm = (s: string) => {
   const c = measurer();
   c.font = `500 100px ${UI}`;
   return c.measureText(s).width / 100;

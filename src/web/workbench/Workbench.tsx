@@ -5,6 +5,7 @@ import { PROGRAM_LABELS } from "../../v2";
 import { buildModel, type WorkbenchModel } from "./model";
 import { Space, type Pick, type View } from "./scene";
 import { Timetable } from "./Timetable";
+import { Inspector } from "./Inspector";
 import "./workbench.css";
 import { ensure, MONO } from "../fonts/fonts";
 
@@ -75,6 +76,9 @@ function registerY3(): void {
   });
 }
 
+type Mode = "literary" | "composition" | "spatial";
+const MODES: readonly Mode[] = ["literary", "composition", "spatial"];
+const MODE_NAMES: Record<Mode, string> = { literary: "글", composition: "짜임", spatial: "공간" };
 type Editing = { pick: Pick; rect: DOMRect; text: string; at: { from: number; to: number } };
 type Handle = { getFile(): Promise<File>; createWritable(): Promise<{ write(t: string): Promise<void>; close(): Promise<void> }> };
 type Picker = { showOpenFilePicker?: (o?: object) => Promise<Handle[]>; showSaveFilePicker?: (o?: object) => Promise<Handle> };
@@ -92,7 +96,12 @@ export function Workbench() {
   const [playing, setPlaying] = useState(false);
   const [view, setView] = useState<View>((params.get("view") as View) ?? "axonometric");
   const [slice, setSlice] = useState<number | null>(params.get("slice") === null ? null : Number(params.get("slice")));
-  const [source, setSource] = useState(params.get("source") !== "0");
+  // How the window is shared: the text first (literary), text and structure (composition),
+  // or the structure, with the mathematics of what is selected (spatial).
+  const [mode, setMode] = useState<Mode>((params.get("mode") as Mode) ?? (params.get("source") === "0" ? "spatial" : "composition"));
+  const source = mode !== "spatial";
+  const [picked, setPicked] = useState<Pick | null>(null);
+  const [inspect, setInspect] = useState(params.get("inspect") === "1"); // a cell chosen in the space
   const [table, setTable] = useState(params.get("table") === "1");
   const [symbols, setSymbols] = useState(params.get("symbols") === "1");
   const [palette, setPalette] = useState<string | null>(null);
@@ -196,9 +205,13 @@ export function Workbench() {
   useEffect(() => {
     const s = space.current;
     if (!s) return;
-    s.inset = source ? (document.querySelector(".y3-source")?.getBoundingClientRect().right ?? 0) + 12 : 0;
-    s.frame();
-  }, [source]);
+    // After the card has moved.
+    const timer = setTimeout(() => {
+      s.inset = source ? (document.querySelector(".y3-source")?.getBoundingClientRect().right ?? 0) + 12 : 0;
+      s.frame();
+    }, 380);
+    return () => clearTimeout(timer);
+  }, [mode]);
   useEffect(() => space.current?.setStep(step), [step]);
   useEffect(() => space.current?.setView(view), [view]);
   useEffect(() => {
@@ -221,8 +234,9 @@ export function Workbench() {
     for (const p of model.planes)
       for (const [y, row] of p.cells.entries())
         for (const [x, c] of row.entries())
-          if (c.at && offset >= c.at.from && offset <= c.at.to) return space.current?.select({ plane: p.key, x, y });
+          if (c.at && offset >= c.at.from && offset <= c.at.to) return space.current?.select({ plane: p.key, x, y }), setPicked({ plane: p.key, x, y });
     space.current?.select(null);
+    setPicked(null);
   }, [caret, model]);
 
   useEffect(() => {
@@ -236,6 +250,8 @@ export function Workbench() {
         editor.current?.revealRangeInCenterIfOutsideViewport(r);
       }
       s.select(pick);
+      setPicked(pick);
+      setInspect(true);
       const runs = model.steps.filter((t) => t.plane === pick.plane && t.x === pick.x && t.y === pick.y);
       const hit = [...runs].reverse().find((t) => t.step <= step) ?? runs[0];
       if (hit) setStep(hit.step);
@@ -267,6 +283,7 @@ export function Workbench() {
     setSlice(null);
     setEditing(null);
     space.current?.select(null);
+    setPicked(null);
     setTimeout(() => space.current?.frame(), 300);
   };
 
@@ -311,7 +328,9 @@ export function Workbench() {
     { label: "열기…", hint: "Ctrl+O", run: () => void openLocal() },
     { label: "저장", hint: "Ctrl+S", run: () => void save() },
     { label: "실행", hint: "F5", run },
-    { label: "원문", hint: "Ctrl+\\", run: () => setSource((v) => !v) },
+    { label: "글", hint: "Ctrl+1", run: () => setMode("literary") },
+    { label: "짜임", hint: "Ctrl+2", run: () => setMode("composition") },
+    { label: "공간", hint: "Ctrl+3", run: () => setMode("spatial") },
     { label: "시간표", hint: "T", run: () => setTable((v) => !v) },
     { label: "기호", run: () => setSymbols((v) => !v) },
     { label: "축측", hint: "1", run: () => setView("axonometric") },
@@ -327,11 +346,12 @@ export function Workbench() {
       if (mod && k === "s") return e.preventDefault(), void save();
       if (mod && k === "o") return e.preventDefault(), void openLocal();
       if (mod && (k === "p" || k === "k")) return e.preventDefault(), setPalette(""), setCursor(0);
-      if (mod && k === "\\") return e.preventDefault(), setSource((v) => !v);
+      if (mod && k === "\\") return e.preventDefault(), setMode((m) => (m === "spatial" ? "composition" : "spatial"));
+      if (mod && ["1", "2", "3"].includes(e.key)) return e.preventDefault(), setMode(MODES[Number(e.key) - 1]!);
       if (e.key === "F5" || (mod && e.key === "Enter")) return e.preventDefault(), run();
       const typing = e.target instanceof HTMLInputElement || (e.target as HTMLElement | null)?.closest?.(".monaco-editor");
       if (typing) return;
-      if (e.key === "Escape") setPalette(null);
+      if (e.key === "Escape") setPalette(null), setInspect(false);
       if (e.key === "ArrowRight") setStep((v) => Math.min(total, v + 1));
       if (e.key === "ArrowLeft") setStep((v) => Math.max(1, v - 1));
       if (e.key === " ") setPlaying((p) => !p);
@@ -382,6 +402,13 @@ export function Workbench() {
           {docs[path] !== saved[path] && <i className="dirty" />}
         </button>
         <span className="y3-spacer" />
+        <nav className="y3-modes">
+          {MODES.map((m, i) => (
+            <button key={m} className={mode === m ? "on" : ""} onClick={() => setMode(m)} title={`Ctrl+${i + 1}`}>
+              {MODE_NAMES[m]}
+            </button>
+          ))}
+        </nav>
         <button onClick={run} title="실행 (F5)">
           ▶
         </button>
@@ -390,7 +417,7 @@ export function Workbench() {
         </button>
       </header>
 
-      <aside className="y3-source" hidden={!source}>
+      <aside className={`y3-source ${mode}`}>
         <div className="y3-source-head">{path.split("/").pop()}</div>
         <div className="y3-editor" ref={editorHost} />
         {(output.length > 0 || model.diagnostics.length > 0 || status) && (
@@ -415,6 +442,8 @@ export function Workbench() {
           ))}
         </nav>
       )}
+
+      {picked && (mode === "spatial" || inspect) && <Inspector model={model} pick={picked} step={step} onStep={setStep} />}
 
       {symbols && model.result && (
         <div className="y3-card y3-symbols">
@@ -455,7 +484,7 @@ export function Workbench() {
               value={palette}
               onChange={(e) => (setPalette(e.target.value), setCursor(0))}
               onKeyDown={(e) => {
-                if (e.key === "Escape") setPalette(null);
+                if (e.key === "Escape") setPalette(null), setInspect(false);
                 if (e.key === "ArrowDown") setCursor((c) => Math.min(found.length - 1, c + 1));
                 if (e.key === "ArrowUp") setCursor((c) => Math.max(0, c - 1));
                 if (e.key === "Enter" && found[cursor]) {

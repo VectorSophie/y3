@@ -1,0 +1,31 @@
++++
+name = "저울"
++++
+
+# A lever on two towers. Neither pan's weight is known on the ground, where both are
+# spoken; the beam says what they weigh together, and the east tower that the lever
+# balances: three times the west weight (서추) is five times the east one (동추). Only the two together
+# settle the weights, after they were said.
+⟦ 일층
+    서추은 미정이다.  ·  ·  ·  ·
+    동추은 미정이다.  ·  ·  ·  ·
+    서추을 말한다.  ·  ·  ·  ·
+    동추을 말한다.  ·  ·  ·  ·
+    위를 본다.  ·  끝이다.  서힘은 동힘이었다.  서쪽을 본다.
+⟧
+
+    ⟦ 이층
+        ·  ·  ·  ·  ·
+        ·  ·  ·  ·  ·
+        ·  ·  ·  ·  ·
+        ·  ·  ·  ·  ·
+        서힘은 서추 곱하기 3이다.  ·  ·  ·  동힘은 동추 곱하기 5이다.
+    ⟧
+
+        ⟦ 삼층
+            ·  ·  ·  ·  ·
+            ·  ·  ·  ·  ·
+            ·  ·  ·  ·  ·
+            ·  ·  ·  ·  ·
+            동쪽을 본다.  합은 서추 더하기 동추이다.  합은 16이었다.  ·  아래를 본다.
+        ⟧
