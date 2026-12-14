@@ -97,8 +97,7 @@ Floem, the earlier painter-sorted GPUI viewer and the comparison tooling are on 
 (`desktop/vscode`) remain secondary ways to use Y3.
 
 A skeletal-serpent rendering of the run was explored and shelved (December 2026); its code
-is kept in `web/workbench/creature.ts` and `art/blender/` (the latter targets the old
-slab layout).
+(`creature.ts`) and Blender scenes are on the branch `archive/serpent`.
 
 ## 3. What the reference models say about Y3
 
