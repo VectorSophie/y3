@@ -42,7 +42,7 @@
     "run:dist": "node dist/cli.js run",
     "trace:dist": "node dist/cli.js trace",
     "desktop:bridge": "esbuild desktop/bridge/bridge.ts --bundle --platform=node --format=esm --outfile=desktop/bridge/bridge.mjs \"--external:@mathjax/*\" --external:three --loader:.css=empty --loader:.woff2=empty \"--define:import.meta.glob=globalThis.__y3glob\" \"--banner:js=globalThis.__y3glob=()=>({});\"",
-    "desktop": "npm run desktop:bridge && cargo build --release --manifest-path desktop/Cargo.toml",
+    "desktop": "npm run desktop:bridge && cd desktop && cargo build --release",
     "prepublishOnly": "npm run test && npm run typecheck && npm run build:package"
   },
   "keywords": [

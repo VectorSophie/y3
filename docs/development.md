@@ -24,7 +24,7 @@ bin/          the published y3 entry point
 | the native IDE | `npm run desktop` (the bridge, then `cargo build --release`) | Windows 10/11, rustup |
 
 The Rust toolchain is pinned in `desktop/rust-toolchain.toml`; rustup installs it on the
-first build. `cargo build --locked --release --manifest-path desktop/Cargo.toml`
+first build. Run cargo from `desktop/`, where the pin applies. `cargo build --locked --release`
 reproduces the dependency set in `desktop/Cargo.lock`; gpui-kit is pinned to a commit.
 `cargo run --release -p y3-scene --example still` (from `desktop/`) renders stills without
 a window.
@@ -37,7 +37,7 @@ a window.
 | one file or name | `npx vitest run tests/v2/temporal.test.ts` · `npx vitest run -t "PARADOX"` |
 | types | `npm run typecheck` |
 | the programs that declare tests in their manifest | `npm run y3:dev -- test examples/v2` |
-| the Rust crates | `cargo test --manifest-path desktop/Cargo.toml` |
+| the Rust crates | `cargo test` (from `desktop/`) |
 
 `tests/v2/differential.test.ts` and `tests/v2/generated.test.ts` run generated programs
 through all three engines; `tests/conformance/` holds the programs of the design with
