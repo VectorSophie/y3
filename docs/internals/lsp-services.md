@@ -1,6 +1,6 @@
-# Y3 v2: semantic services (M10)
+# Semantic services
 
-`EditorServices` (`src/editor/services.ts`) answers the questions an editor or a future LSP
+`EditorServices` (`src/editor/services.ts`) answers the questions an editor or an LSP
 server asks. It reads the `ProgramModel` and its current build. Names are resolved by the
 compiler's own results, and text is never searched:
 - HIR noun ids per body;
@@ -8,7 +8,7 @@ compiler's own results, and text is never searched:
 - the declared types;
 - the standard library registry.
 
-There is no LSP transport in M10. Each service is a plain function of the model.
+There is no LSP transport yet. Each service is a plain function of the model.
 
 ## Symbols
 

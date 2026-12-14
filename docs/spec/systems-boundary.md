@@ -1,8 +1,8 @@
-# Y3 v2: the systems boundary (M9)
+# The systems boundary
 
-M9 gives Y3 a controlled way out: foreign code, a WebAssembly backend, capabilities
+Y3 has a controlled way out: foreign code, a WebAssembly backend, capabilities
 and replay. Each one is a boundary, and this document says what holds on each side.
-It is the design gate; `docs/spec/ffi.md`, `docs/internals/wasm.md` and `docs/spec/replay.md`
+It sets the rules; `docs/spec/ffi.md`, `docs/internals/wasm.md` and `docs/spec/replay.md`
 describe the parts.
 
 ```
@@ -21,13 +21,13 @@ typed MIR / Y3BC        ↔  WebAssembly              (a backend; semantics stay
 - data, arrays, slices and collections made of those;
 - resource handles the runtime issued.
 
-Safe values obey the M7 value model: value semantics, no aliasing, no null, nothing
-outside its type. The type checker and the bytecode type verifier (M8) prove this
+Safe values obey the value model of the [runtime model](runtime-model.md): value semantics, no aliasing, no null, nothing
+outside its type. The type checker and the bytecode type verifier prove this
 statically; checked arithmetic and bounds checks prove it dynamically.
 
 **2. What is an external resource?** Something that lives outside the program and that Y3
-reaches only through an opaque handle the runtime issued: an open `File` (M7) or a
-`Foreign` pointer returned by foreign code (M9). Sockets and processes come later.
+reaches only through an opaque handle the runtime issued: an open `File` or a
+`Foreign` pointer returned by foreign code. Sockets and processes come later.
 A handle:
 - has an **identity**: the runtime's handle number, which names the *resource*, not the
   call that returned it. A foreign resource is `(library, address, generation)`: the
@@ -84,7 +84,7 @@ unsafe thing Y3 can do is trust a declaration.
 - every foreign call not declared `순수` (pure).
 
 All of them pass through the runtime core's one effect path. They commit in program
-order, never cross held output (the M7 barrier), and are never undone.
+order, never cross held output (the output barrier), and are never undone.
 
 **8. What runtime state is portable to WASM?** Control state: the compiled blocks of every
 step, the registers, the dispatch to the next block. The WASM backend compiles Y3BC's
@@ -118,7 +118,7 @@ program sees that at the call that needed it (§ capabilities in `docs/spec/ffi.
 - It cannot forge a handle.
 - It cannot make a Y3 value outside its type: results are checked.
 - It cannot reorder effects: the call is an effect.
-- It cannot touch the host. M9 foreign libraries are WebAssembly modules instantiated
+- It cannot touch the host. Foreign libraries are WebAssembly modules instantiated
   with **no imports**, so their only reachable state is their own linear memory.
 
 ## Decisions
@@ -135,7 +135,7 @@ construction. Native libraries are deferred, behind the same `ForeignHost` inter
 alternatives were:
 - **Direct MIR → WASM with its own runtime:** that would re-implement the temporal
   solver, the store, frames, effects and numerics in WASM. It is a second semantics, and
-  M8's rule is one.
+  the compiler pipeline's rule is one.
 - **The VM itself compiled to WASM:** that needs the TypeScript runtime ported to a
   WASM-compiled language, the same duplication by another route.
 
@@ -148,7 +148,7 @@ IDE's need. A native host, later, would implement the same imports.
 path, so they are the same for the HIR interpreter, the VM and the WASM backend.
 
 **Y3BC becomes version 2.** Foreign calls add an instruction, and the artifact gains a
-foreign-declaration table with pinned library hashes. Version 1 was merged in M8, so its
+foreign-declaration table with pinned library hashes. Version 1 was already in use, so its
 meaning is not changed in place: a v1 artifact is refused with "rebuild from source".
 
 ## Where each part lives
@@ -171,7 +171,7 @@ meaning is not changed in place: a v1 artifact is refused with "rebuild from sou
 | malformed ABI declarations | `checkDecl` at build and at load; types that do not cross (`i128`, `bigint`, `Text` results) are refused | "types that do not cross, and contradictory attributes", "cannot bypass the declaration rules" |
 | buffer bounds | buffers live in the library's memory, never Y3's; `y3_alloc` results are bounds-checked before copying; out-of-bounds foreign loads trap and FAULT | "an allocator that returns an address outside memory", "a trap in foreign code" |
 | pointer forgery | `Foreign` is opaque: no constant, constructor or conversion; the type verifier refuses a non-`Foreign` register for a `Foreign` parameter; handle ids are checked against the run's table and library | "a Foreign value cannot be made from an integer", "cannot forge a pointer" |
-| use after close / free, double free | files: `Err(Closed)` (M7); foreign: handles checked before every call | "use after free and double free are FAULTs" |
+| use after close / free, double free | files: `Err(Closed)`; foreign: handles checked before every call | "use after free and double free are FAULTs" |
 | foreign results outside their type | range-checked; null pointers refused | "a result outside its declared type is an ABI violation" |
 | WASM capability escape | a compiled program imports only module `y3`; the `.wasm` must equal the compilation of its verified bytecode | `wasm.test.ts`: "code that is not the compilation of its bytecode is refused" |
 | replay tampering | header, JSON, integrity hash (corruption detection, not authentication), program hash; every replayed result decoded defensively and checked against the effect's type; divergence stops the run | `replay.test.ts`: "refuses truncated, tampered…", "a forged log … cannot hand the program a value outside its type" |
@@ -255,15 +255,15 @@ verifier and the runtime all accept: a declared function (`loadForeign`), with a
 the declared types (`verify-types.ts`), into a library with the pinned hash whose real
 exports match (`ForeignRuntime.instance`). Tests: "FFI: hostile bytecode".
 
-**15. What part of M9 is intentionally deferred?** Native shared libraries, callbacks,
+**15. What is intentionally deferred?** Native shared libraries, callbacks,
 structs by value, nullable pointers as `Option<Foreign>`, a WASM build of the runtime,
-WASI, native WASM arithmetic, networking and processes (the brief made them optional;
-FFI, WASM and replay came first), signed replay logs, and foreign declarations in imported
+WASI, native WASM arithmetic, networking and processes (FFI,
+WASM and replay came first), signed replay logs, and foreign declarations in imported
 modules.
 
 ## Planted bugs
 
-Each was planted in a copy of the code, the M9 suites run, and the file restored.
+Each was planted in a copy of the code, the FFI, WASM and replay suites run, and the file restored.
 
 | # | Bug | Caught by |
 |---|---|---|
@@ -285,7 +285,7 @@ Each was planted in a copy of the code, the M9 suites run, and the file restored
 | 16 | `Y3BC 1` accepted as version 2 | "refuses another bytecode version" |
 | 17 | foreign libraries allowed one import | "a library with imports…" |
 
-## Real bugs found during M9
+## Real bugs found while building it
 
 - **Replayed results were not type-checked.** A forged log with a recomputed integrity hash
   could return Text from `시계 지금`. Every replayed payload is now decoded defensively and
@@ -305,7 +305,7 @@ Each was planted in a copy of the code, the M9 suites run, and the file restored
 - `순수` calls are not recorded: the declaration is already an unsafe determinism
   contract, so replay may run them again against the pinned library.
 - Nullable pointers wait for `Option<Foreign>`; `Foreign` never holds null.
-- The VM's speed relative to the HIR interpreter is profiled separately, after M10.
+- The VM's speed relative to the HIR interpreter is profiled separately.
 - Replay logs stay unsigned: they give deterministic replay and corruption detection,
   not authentication.
 - Foreign declarations stay in the root module. A future design should let a dependency

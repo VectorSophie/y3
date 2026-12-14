@@ -1,7 +1,7 @@
-# Y3 v2: the WebAssembly backend (M9)
+# The WebAssembly backend
 
 `y3 build --target wasm` compiles a program to a `.wasm` artifact; `y3 run program.wasm`
-and `y3 run program.y3 --engine wasm` run it. The design gate
+and `y3 run program.y3 --engine wasm` run it. The systems boundary
 (`docs/spec/systems-boundary.md`) chose this backend's shape: compile what is control flow,
 import what is semantics.
 
@@ -102,7 +102,7 @@ Node 24, this machine, mean of 3–10 runs:
 
 The WASM backend costs about 1.3× the VM per step: every operation crosses the JS/WASM
 boundary at least twice. That is the price of keeping semantics in one place, and there is
-no catastrophic overhead. (The VM being slower than the HIR interpreter predates M9; it is
+no catastrophic overhead. (The VM being slower than the HIR interpreter predates the backend; it is
 noted as a design question, not chased here.) Compiling all 40 fixtures to WASM takes
 8.4 ms.
 

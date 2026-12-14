@@ -2,13 +2,12 @@
 
 > In space, Y3 moves. In time, Y3 states.
 
-Status: **accepted design**. It is the basis for the v2 implementation, which starts with
-milestone M0 (§13). It supersedes the language model in `../history/v2-samchagak.md`; §12 lists
-what carries over.
+Status: **accepted design**, implemented. The layers are specified in the other documents
+of `docs/spec/` and `docs/internals/` (index: `docs/README.md`). It supersedes the language
+model in `../history/v2-samchagak.md`; §12 lists what carries over.
 
-Every program in this document has been traced by hand against the rules stated
-here. Each will become a conformance test as soon as the milestone that can run it
-lands. Until then they are kept as parse and round-trip fixtures.
+Every program in this document was traced by hand against the rules stated here, and
+each is a conformance test (`tests/conformance/`) with its expected outcome.
 
 ---
 
@@ -131,13 +130,13 @@ imports and no path semantics, and `:basement:` is a name inside the space, neve
 
 ```
 src/
-  language/   AST, document parser, (M2) sentence grammar, diagnostics
-  space/      plane, volume (semantic model), (M1) orientation
-  runtime/    (M1+) machine, movement, trace, outcomes
-  temporal/   (M3+) symbols, versions, constraints, solver
+  language/   AST, document parser, sentence grammar, diagnostics
+  space/      plane, volume (semantic model), orientation
+  runtime/    machine, movement, trace, outcomes
+  temporal/   symbols, versions, constraints, solver
   format/     formatter, projections, plane refactors
   container/  document I/O, pack / unpack
-  v1/         the v1 interpreter, frozen until v2 can replace it
+  v1/         the v1 interpreter
 ```
 
 ```
@@ -148,9 +147,8 @@ source ──parse──▶ AST ──resolve──▶ semantic model (Space) �
 The parser produces data, never closures or behaviour. The runtime consumes the
 semantic model only.
 
-CLI: `y3 check | fmt [--projection flat|perspective|strong] [--write] | unpack | pack`,
-and later `run | trace`. v1's `validate | run | trace` keep working on v1 files until
-v2 runs programs (M2).
+The `y3` command is described in `../toolchain.md`. v1's `validate | run | trace` keep
+working on v1 files.
 
 ---
 
@@ -838,31 +836,11 @@ This is search, which is why it stays outside core.
   over. The glyph register, value stack, wings, and `光` rewind are dropped. The mirror
   and the children are future ideas.
 
-## 13. Implementation plan
+## 13. Settled questions
 
-**Branches.** Design lives on `claude/brave-einstein-sv6mxm` and is merged to `main`
-first. Each milestone then gets a fresh branch from the updated `main`, starting with
-`v2/m0-space`.
+The questions left open when this design was accepted, as the implementation answers them:
 
-| Milestone | Scope | Exit criteria |
-|---|---|---|
-| **M0 document** | single-file document model; `[ ]` cells; `⟦ ⟧` planes; inline planes; `:name:` refs; `※` section; rectangular validation; canonical formatting; projections; `pack`/`unpack`. **No sentence grammar, no runtime.** | `parse(format(parse(s))) = parse(s)` for every projection; `format` is idempotent; inline ≡ named (structural and semantic); `pack(unpack(s)) = format(s)` |
-| **M1 space** | 24-orientation group, movement, translation, VOID, step loop (driven by test stubs, not sentences) | orientation group laws; VOID cases |
-| **M2 present tense** | sentence morphology and frames, orthography lint, `bigint` values, present-tense acts, anchor cycles, `HALT`/`FAULT`/`STEP_LIMIT` | Example 1 runs |
-| **M3 past/future** | versions, unknowns, solver, `였다` / `일 것이다` / anchors, `UNRESOLVED` | Example 2 and its variants run |
-| **M4 temporal loops** | channels, `처음은 끝이었다`, provenance, `PARADOX` / `AMBIGUOUS` reporting | **the bootstrap trio and Example 4 run as conformance tests** |
-| **M5 IDE** | projections, debugger, time-scrubber | — |
-
-The bootstrap trio and the other examples are checked in at M0 under
-`tests/conformance/` with their expected outcomes. M0 parses and round-trips them, and
-their execution tests are marked `todo` until M2–M4 enable them.
-
-## 14. Open questions
-
-1. **Output lines.** Should `말한다` always end a line (current proposal), or should a
-   second verb print inline?
-2. **Default facing 남.** This follows from D2: with no wrap, a column of sentences
-   facing 동 would hit the void after one cell. Does 남 match your intuition, or should
-   the manifest's `start.facing` be mandatory?
-3. **Lint severity.** Should non-canonical orthography be a warning (proposed) or an
-   info-level hint?
+1. **Output lines.** `말한다` ends a line.
+2. **Default facing 남.** Kept: with no wrap, a column of sentences facing 동 would hit
+   the void after one cell. The manifest's `start.facing` overrides it.
+3. **Lint severity.** Non-canonical orthography is a warning, and `fmt` rewrites it.

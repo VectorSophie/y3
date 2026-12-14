@@ -1,4 +1,4 @@
-# Y3 v2: bytecode and the VM (M8; version 2 in M9, 3 in M10)
+# Bytecode and the VM
 
 Bytecode is MIR in a portable, versioned, verified form. One MIR operation is one
 instruction. `compiler/bytecode.ts` defines the format; `runtime/vm.ts` runs it.
@@ -174,7 +174,7 @@ temporal logic and no built-in dispatch. It calls `semantics/numeric` through th
 `callBuiltin`. The only things it does differently from the interpreter are following
 CFG edges and holding values in registers.
 
-Since M9 the VM is split along that line (`runtime/vm.ts`): `executeOp` and
+The VM is split along that line (`runtime/vm.ts`): `executeOp` and
 `executeTest` run one operation or test, `runSteps` is the run loop (steps, trace,
 faults, edges, back edges, calls, returns), and a backend supplies only the blocks of
 one step. The VM keeps registers in an array; the WebAssembly backend keeps them in
@@ -185,12 +185,12 @@ one step. The VM keeps registers in an array; the WebAssembly backend keeps them
 The bytecode version changes whenever an opcode, an operand's meaning or the layout
 changes. There is no cross-version loading: an artifact is rebuilt from source.
 
-**Version 2 (M9)** adds the `foreign` instruction (opcode 35, appended so opcodes 0–34
-keep their numbers) and the `libraries` and `foreign` tables. Version 1 was merged with
-M8, so its meaning is not changed in place: a `Y3BC 1` artifact is refused ("bytecode
+**Version 2** adds the `foreign` instruction (opcode 35, appended so opcodes 0–34
+keep their numbers) and the `libraries` and `foreign` tables. Version 1 was already
+in use, so its meaning is not changed in place: a `Y3BC 1` artifact is refused ("bytecode
 version 1 is not supported: this toolchain reads version 2; rebuild from source").
 
-**Version 3 (M10)** adds `ids` to debug-map nodes (document, module, plane, cell and
+**Version 3** adds `ids` to debug-map nodes (document, module, plane, cell and
 statement ids, all opaque strings: the loader checks their shape and never interprets
 them) and the module's `revision`. Instructions and their meaning are unchanged. Versions
 1 and 2 are refused with "rebuild from source". A build without an editor model has no
@@ -204,5 +204,5 @@ A WebAssembly artifact (`docs/internals/wasm.md`) carries its Y3BC text in a cus
 is verified through it.
 
 Version 1 gained its type tables (`typedefs`, typed `bodies`, `types`, `callTypes`) and
-the typed `const`/`construct`/`array` operands before M8 was merged. No version-1
-artifact was ever released before that, so the number did not change.
+the typed `const`/`construct`/`array` operands before it was first used. No version-1
+artifact existed before that, so the number did not change.

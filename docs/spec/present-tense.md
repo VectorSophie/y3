@@ -1,9 +1,9 @@
-# Y3 v2 — the present-tense core (M2)
+# The present tense
 
-M2 makes the rule *present tense executes* real. (M3 has since added `미정이다`, `였다` and `일 것이다`, M4 channels, fixed points and time anchors, and M5 static types, `Bool` and colon calls; see `temporal-core.md`, `temporal-cycles.md` and `typed-core.md`.) This is the complete sentence set it
-accepts. Everything else is either recognised and refused (past and future tense,
-unknowns, channels) or reported as an unknown sentence. The full design is in
-`space-and-time.md`.
+The sentences that execute, and how they run. Past and future tense, unknowns and
+channels constrain instead of executing ([temporal core](temporal-core.md),
+[temporal cycles](temporal-cycles.md)); types and colon calls are in the
+[typed core](typed-core.md). The full design is in [space and time](space-and-time.md).
 
 ## Values
 
@@ -31,7 +31,7 @@ is a compile error. Reading one that this run hasn't assigned *yet* is a runtime
 | `[N이 E이면 ⟨sentence⟩.]` | do the sentence if N equals E |
 | `[N이 E이 아니면 ⟨sentence⟩.]` | do the sentence if N differs from E |
 
-- **Equality.** A condition compares two values of the same type. Since M5, comparing
+- **Equality.** A condition compares two values of the same type. Comparing
   the integer `3` with the text `"3"` is a type error at `y3 check`.
 - **Consequences.** A consequence is any sentence above except a condition or an anchor.
 - **Leaving a loop.** When a conditional back-edge's condition fails, execution falls
@@ -69,4 +69,4 @@ Exit codes: `HALT` 0, `FAULT` 1, `VOID` 2, `STEP_LIMIT` 3.
 ```
 
 The spatial machine never sees Korean or values. The interpreter gives it one spatial
-instruction per cell, through the same decoder hook the M1 tests use.
+instruction per cell, through the same decoder hook the spatial tests use.

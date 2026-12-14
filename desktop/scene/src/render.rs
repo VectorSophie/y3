@@ -1,6 +1,6 @@
 //! The architecture drawn with wgpu: multisampled, depth-tested, into its own targets,
 //! then copied by a draw (no CPU readback) into a rectangle of whatever texture the host
-//! presents: a composition swap chain under GPUI, the frame itself under Floem.
+//! presents (in the IDE, a composition swap chain under the GPUI window).
 use crate::camera::Camera;
 use crate::mesh::{Mesh, Vertex};
 use wgpu::util::DeviceExt;

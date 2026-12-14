@@ -1,8 +1,8 @@
-// Experiment 1. gpui-kit's editor beside Y3's architecture, drawn by wgpu (DX12) into a
+// The Y3 IDE: gpui-kit's editor beside Y3's architecture, drawn by wgpu (DX12) into a
 // DirectComposition visual that gpui-fast places between GPUI's base content and its
 // overlays: depth-tested, multisampled, composited by the system, never read back.
 // The language, runtime, notation, routes and edits are the TypeScript ones (../bridge);
-// geometry and drawing are y3-scene's, shared with the Floem experiment.
+// geometry and drawing are y3-scene's.
 //
 //   drag empty space: orbit · right drag: pan · wheel: zoom        (camera)
 //   T theme · E explode · I isolate a floor · S section · [ ] playhead · F fit   (display)

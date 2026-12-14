@@ -1,4 +1,4 @@
-# Y3 v2: the standard library (M7)
+# The standard library
 
 The standard library is built in. It uses the same calls, names and types as user code:
 `[결과는 수학 최댓값: a, b]` goes through name resolution, signature instantiation and

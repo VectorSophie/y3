@@ -1,8 +1,7 @@
-# Y3 v2: the compiler pipeline (M8)
+# The compiler pipeline
 
-M8 puts a compiler boundary between Y3's language semantics and its execution backends.
-This document is the design gate: each layer below has to justify its existence before
-it is built.
+A compiler boundary stands between Y3's language semantics and its execution backends.
+Each layer below had to justify its existence before it was built.
 
 ```
 .y3 source
@@ -20,7 +19,7 @@ while a program runs, next to the CFG, never inside it (§3).
 
 ## 1. HIR: what the program means
 
-HIR (M5, `ir/hir.ts`) is the language. It is a statement per cell, and every statement
+HIR (`ir/hir.ts`, [typed core](../spec/typed-core.md)) is the language. It is a statement per cell, and every statement
 and expression is typed and carries provenance. HIR contains:
 
 - nouns, as ids with types, and pattern-bound locals;
@@ -157,7 +156,7 @@ apart, bytecode is the one to simplify. MIR is where the compiler reasons.
 
 **SSA.** MIR registers are assigned once (each expression result gets a fresh
 register, and pattern bindings are assigned once per arm). Nouns are not registers:
-they stay in the runtime as semantic versions (M5), because the temporal store,
+they stay in the runtime as semantic versions, because the temporal store,
 `처음` snapshots and def-use records are about nouns. A join after a branch never needs
 to merge register values, since no register outlives the step that defines it, so there
 are no φ-nodes. Loops are back-edges between steps, and the values they carry are
@@ -187,7 +186,7 @@ The two engines differ only in how they find control flow and order work:
 Differential testing (`engine=hir` against `engine=vm`) therefore checks exactly what
 differs: control-flow compilation and evaluation order.
 
-M9 adds a third engine, the WebAssembly backend (`docs/internals/wasm.md`). It compiles the
+A third engine is the WebAssembly backend (`docs/internals/wasm.md`). It compiles the
 verified bytecode's blocks to WebAssembly and shares the VM's run loop (`runSteps`) and
 operations (`executeOp`), so it differs from the VM only in where registers live and
 who walks the blocks of a step. Foreign calls, capabilities and replay
@@ -205,7 +204,7 @@ Optimizations run on MIR registers inside a step, and never on cells or edges:
 - **dead temporaries:** constants and moves whose register is never read.
 
 Never optimized:
-- `bigint` arithmetic, the one type that can be symbolic. M4 makes cause depend on the
+- `bigint` arithmetic, the one type that can be symbolic. Temporal cycles make cause depend on the
   normalized term, so `α+0` is in fact `α`. Declining to optimize here keeps temporal
   classification trivially unchanged instead of depending on that argument.
 - loads, assignments, temporal operations, built-in calls, branches and their test
@@ -224,7 +223,7 @@ bytecode instruction → MIR op → CFG node → HIR statement (cell) → source
 A `FAULT` raised in the VM reports the same coordinate and frame as the interpreter, and
 the debug map names the sentence and plane.
 
-## 8. Audit (M8)
+## 8. Audit
 
 1. **Why MIR exists.** It is where the two real compilation steps land: space unfolded
    into CFG blocks, and expressions linearized with explicit concreteness (`now`) points.
@@ -266,13 +265,13 @@ the debug map names the sentence and plane.
 12. **Are bytecode artifacts reproducible?** Yes. They are byte-identical for the same
     source and lock, as tested and checked by the CLI. A planted timestamp is caught.
 
-Decisions (M8 review):
+Decisions from the audit:
 - **MIR and bytecode stay separate.** MIR is the compiler's in-memory representation;
   Y3BC is a stable, versioned, independently verified serialization boundary. They share
   one instruction vocabulary, not two semantic models.
 - **The 200k CFG cap stays.** It is a compiler resource limit, not language semantics.
   Its error names the cause: too many (pose, open-loop) states.
-- **The HIR interpreter stays,** at least through M9 and M10, as the differential oracle.
+- **The HIR interpreter stays** as the differential oracle.
 - **Particle allomorphs stay lint-only** in `fmt`.
 - **Git and the network are needed only at `y3 lock` time;** locked builds run from the
   cache.
@@ -281,4 +280,4 @@ Known limits:
 - **CFG size.** The CFG is capped at 200,000 nodes, because poses × anchor stacks could
   blow up in a pathological program. Real programs are small: every fixture and test
   program is under a few hundred nodes.
-- **Collections** still copy on update (M7).
+- **Collections** still copy on update ([runtime model](../spec/runtime-model.md)).

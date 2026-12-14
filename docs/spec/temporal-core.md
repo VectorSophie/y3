@@ -1,6 +1,6 @@
-# Y3 v2 — the temporal core (M3)
+# The temporal core
 
-M3 adds the second half of the tense rule. Present tense executes (M2); past and
+The second half of the tense rule. Present tense executes ([present tense](present-tense.md)); past and
 future tense constrain. It covers exactly three forms, with linear equalities only.
 
 | Sentence | Tense | Kind | Meaning |
@@ -52,7 +52,7 @@ An open symbol that never reaches the output is harmless.
 
 ## The solver model
 
-Every temporal constraint in Y3 (past statements, promises, and from M4 also channels,
+Every temporal constraint in Y3 (past statements, promises, and also channels,
 fixed points and time anchors) becomes one linear equation over symbols. Together they
 form one system
 
@@ -97,15 +97,15 @@ This boundary is part of the design, not a gap to fill later.
   `UNRESOLVED`, even `α = α`.
 - **Nothing beyond linear equalities.** There are no inequalities, no nonlinear terms
   (an unknown times an unknown), and no disjunction or search.
-- **No second model.** New temporal features (M4's cycles included) must be expressible
+- **No second model.** New temporal features (cycles included) must be expressible
   as more equations in the same `A x = b`.
 
 Text symbols are handled outside the matrix by unification. They take part only in
 equations with text or with themselves.
 
-## Later milestones
+## Cycles
 
-Temporal cycles (M4) are described in `temporal-cycles.md`. They add channels
+Temporal cycles are described in `temporal-cycles.md`. They add channels
 (`다음에서 온다`, `전으로 보낸다`), the fixed point `처음은 끝이었다`, and the time anchors
 `처음의` and `끝의`, all as equations in the same system.
 

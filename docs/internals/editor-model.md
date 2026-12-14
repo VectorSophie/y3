@@ -1,6 +1,6 @@
-# Y3 v2: the editor model (M10)
+# The editor model
 
-M10 adds the substrate a future editor (the 3D IDE, an LSP server, structural tools)
+The editor model is the substrate an editor (the 3D IDE, an LSP server, structural tools)
 stands on: a `ProgramModel` with stable identities, structural edits, undo/redo, and
 queries that tie source, cells, typed HIR, MIR and runtime traces together. It is not a
 UI. Nothing in it parses Korean, checks types, solves time or builds a CFG: it asks the
@@ -95,7 +95,7 @@ never handed out twice.
 
 **12. What does an incremental edit invalidate?** Logically, the edited cells' statement
 NodeIds and anything derived from the revision: spans of the document, diagnostics, HIR,
-MIR, bytecode and traces of the old revision. Physically, M10 re-formats, re-parses and
+MIR, bytecode and traces of the old revision. Physically, the model re-formats, re-parses and
 re-compiles the whole document on demand, per revision; it does not pretend otherwise.
 Identities of everything not edited are preserved, which is what an editor needs; an
 incremental compiler can later use the same invalidation boundaries.
@@ -186,7 +186,7 @@ current snapshot and its lazily built compilation; `sidecar` serializes identity
 forgets the document. The model owns its documents; the compiler and runtime never hold
 a reference to it.
 
-## Not in M10
+## Not in the model
 No UI, renderer, LSP transport, async workers, collaboration or incremental parser.
 
 ## The API
@@ -354,7 +354,7 @@ and a persistent sidecar policy for git workflows (merges).
 
 ## Decisions after review
 1. **Token spans inside sentences** should come from the parser, not from editor word
-   scanning. Word scanning is acceptable for M10; parser token spans are the next step
+   scanning. Word scanning is acceptable for now; parser token spans are the next step
    before a serious LSP or IDE.
 2. **Expression-level MIR provenance** is deferred: statement-level provenance is enough
    for the first 3D IDE, and Y3BC is not bumped for it unless debugger UX needs it.

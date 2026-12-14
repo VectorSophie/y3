@@ -1,4 +1,4 @@
-# Y3 v2: source mapping (M10)
+# Source mapping
 
 How an authored cell is found again at every stage: in the text, in typed HIR, in MIR and
 bytecode, and in a run. Every link is a table built from structured data, keyed by the

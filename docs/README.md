@@ -1,27 +1,66 @@
 # Y3 documentation
 
-**The language (v2), as built.** `spec/space-and-time.md` is the accepted design; each
-milestone document below specifies one layer of it and is kept current.
+## Use it
+
+- [Getting started](getting-started.md): install, a first program, space, time and outcomes.
+- [The toolchain](toolchain.md): the `y3` command, packages, tests, bytecode, WebAssembly, replay.
+- [The IDE](ide.md): the native IDE, the web workbench and the VS Code view; controls and limits.
+
+## The language
+
+[Space and time](spec/space-and-time.md) is the design; each document below specifies
+one layer of it, as built.
 
 | Document | Covers |
 |---|---|
-| [v2-space-and-time](spec/space-and-time.md) | The design: documents and planes, the spatial machine, tense as constraint |
-| [v2-present-tense](spec/present-tense.md) | M2: the sentences that execute |
-| [v2-temporal-core](spec/temporal-core.md) | M3: 미정, 였다, 일 것이다, and the solver |
-| [v2-temporal-cycles](spec/temporal-cycles.md) | M4: channels, fixed points, time anchors |
-| [v2-typed-core](spec/typed-core.md) | M5: the typed IR and colon calls |
-| [v2-language-core](spec/language-core.md) | M6: callable planes, records, sums, arrays, modules |
-| [v2-runtime-model](spec/runtime-model.md), [v2-standard-library](spec/standard-library.md) | M7: values, numeric types, the standard library |
-| [v2-compiler-pipeline](internals/compiler-pipeline.md), [v2-bytecode](internals/bytecode.md), [v2-toolchain](toolchain.md) | M8: CFG, MIR, bytecode, the `y3` command |
-| [v2-systems-boundary](spec/systems-boundary.md), [v2-ffi](spec/ffi.md), [v2-wasm](internals/wasm.md), [v2-replay](spec/replay.md) | M9: foreign code, WebAssembly, capabilities, replay |
-| [v2-editor-model](internals/editor-model.md), [v2-source-mapping](internals/source-mapping.md), [v2-lsp-services](internals/lsp-services.md) | M10: stable ids, structural edits, source maps, semantic services |
+| [Space and time](spec/space-and-time.md) | documents and planes, the spatial machine, tense as constraint, outcomes |
+| [The present tense](spec/present-tense.md) | the sentences that execute |
+| [The temporal core](spec/temporal-core.md) | 미정, 였다, 일 것이다, and the solver |
+| [Temporal cycles](spec/temporal-cycles.md) | channels, fixed points, time anchors |
+| [The typed core](spec/typed-core.md) | the typed IR, inference, colon calls |
+| [The language core](spec/language-core.md) | callable planes, records, sums, arrays, modules |
+| [The runtime model](spec/runtime-model.md) | values, numeric types, effects and the output barrier |
+| [The standard library](spec/standard-library.md) | every built-in namespace and call |
+| [The systems boundary](spec/systems-boundary.md) | what holds on each side of foreign code, WebAssembly and the host |
+| [Foreign functions](spec/ffi.md) | 외부 declarations and the wasm32 C ABI |
+| [Effects and replay](spec/replay.md) | the effect gate, capabilities, recording and replaying runs |
 
-**Direction.** [design.md](design.md) holds the December 2026 revival: what was
-tried, the notation and IDE decisions, and the questions still open for the owner.
-The native IDE is described in [`../desktop/README.md`](../desktop/README.md).
+## Understand it
 
-**History.** [`v1/`](v1/) is the first language (one line per cell, still run by
-`y3 run` on v1 files); its `language-spec-v2.md` is a v1 revision, not Y3 v2.
-[`history/`](history/) keeps the two proposals that led to v2: the design review and
-삼차각설계도. Archived code is on the branches `archive/desktop-experiments` (Floem and
-the earlier desktop viewers) and `archive/serpent`.
+- [Architecture](architecture.md): the pieces, how they connect, and the principles.
+- [Design](design.md): the decisions and what each rests on, experimental additions,
+  open proposals.
+
+## Internals
+
+| Document | Covers |
+|---|---|
+| [The compiler pipeline](internals/compiler-pipeline.md) | CFG, MIR, optimisations, the three engines |
+| [Bytecode and the VM](internals/bytecode.md) | the Y3BC format, its verifier and versions |
+| [The WebAssembly backend](internals/wasm.md) | compiling Y3BC to WebAssembly |
+| [The editor model](internals/editor-model.md) | stable identities, structural edits, undo |
+| [Source mapping](internals/source-mapping.md) | from a cell to HIR, MIR, bytecode and a run |
+| [Semantic services](internals/lsp-services.md) | definition, references, rename, hover |
+| [From program to building](internals/notation.md) | massing, bands, faces and typesetting |
+
+## Work on it
+
+- [Development](development.md): building, testing, icons, releases.
+- [Contributing](../CONTRIBUTING.md) · [Security](../SECURITY.md) · [Changelog](../CHANGELOG.md)
+
+## Research
+
+- [Reference models](research/reference-models.md): Esterel, Lustre, the Tardis monad,
+  Oz, constraint logic programming, closed timelike curves, 아희.
+- [IDE composition](../reference/ide-design.md) and [technical references](../reference/ide-quality.md):
+  the briefs behind the building, with the images in [`reference/`](../reference/).
+
+## History
+
+- [`history/v1/`](history/v1/): the first language, one line per cell. `y3 run` still
+  runs v1 programs (`examples/v1/`). Its `language-spec-v2.md` is a v1 revision, not
+  today's language.
+- [The design review](history/design-review-v2.md) and
+  [삼차각설계도](history/v2-samchagak.md): the two proposals that led to today's language.
+- Archived code is on branches: `archive/desktop-experiments` (the Floem host and the
+  earlier desktop viewers) and `archive/serpent` (a shelved rendering of the run).

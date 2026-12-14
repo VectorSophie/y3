@@ -1,9 +1,9 @@
-# Y3 v2 — temporal cycles (M4)
+# Temporal cycles
 
-M3 let a later statement determine an earlier unknown. M4 lets time loop: a value can
+The temporal core lets a later statement determine an earlier unknown. Cycles let time loop: a value can
 travel from later to earlier, an iteration's end can be equated with its beginning, and
 a value can take part in its own cause. Every cycle is still just more equations in the
-M3 system `A x = b` over the integers (`temporal-core.md`). M4 adds a graph of
+system `A x = b` over the integers (`temporal-core.md`). Cycles add a graph of
 temporal identities and a rule for when each edge closes, not a second solver.
 
 ## The sentences
@@ -141,9 +141,9 @@ nothing outside the cycle caused it. A fixed point reads the same way:
 - An open self-loop shows in the symbol summary as `β1 (문장, born t1) closed on itself
   via channel S1, open`.
 
-## Not in M4
+## Not included
 
-These are not part of M4:
+These are not part of temporal cycles:
 - future-dependent branch selection (`일 것이라면`)
 - nonlinear solving
 - inequalities

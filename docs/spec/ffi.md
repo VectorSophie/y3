@@ -1,4 +1,4 @@
-# Y3 v2: foreign functions (M9)
+# Foreign functions
 
 Y3 calls C code through the wasm32 C ABI. A foreign library is a WebAssembly module,
 compiled from C (or anything that targets wasm32), and instantiated with **no imports**:
@@ -138,7 +138,7 @@ A `Foreign` (like a `File`) is an external resource:
 ## Effects
 
 A foreign call that is not `순수` is an effect, through the runtime core's one effect path
-(`core.ts`, `external`): it never overtakes held output (the M7 barrier), needs the `ffi`
+(`core.ts`, `external`): it never overtakes held output (the output barrier), needs the `ffi`
 capability, commits an event (`kind: "foreign"`, `source: "foreign.<library>.<name>"`, the
 handle in `resource`) and is replayed from the log. A `순수` call still needs the `ffi`
 capability, but is not a barrier and leaves no event; under replay it runs for real, so a

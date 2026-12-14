@@ -1,6 +1,6 @@
-# Y3 v2: the runtime and value model (M7)
+# The runtime and value model
 
-M7 makes Y3's values conventional and explicit, and leaves space and time alone:
+Y3's values are conventional and explicit, and leaves space and time alone:
 **weird control flow, boring values.** This document defines the language semantics.
 The TypeScript implementation is described only where it is part of the contract.
 
@@ -15,7 +15,7 @@ The TypeScript implementation is described only where it is part of the contract
 | `bigint` | every integer: arbitrary precision |
 | `f32` `f64` | IEEE 754 binary32 and binary64 |
 
-M6's `Int` is gone. Its literals are now `i64` (§1.2), and its temporal uses are now
+The earlier `Int` is gone. Its literals are now `i64` (§1.2), and its temporal uses are now
 `bigint` (§1.8).
 
 ### 1.2 Literals
@@ -131,7 +131,7 @@ Consequences:
   symbol it is `UNRESOLVED`.
 - A past or future statement about a non-temporal noun (`[n은 3이었다.]` on an
   `i64`) is a check between two concrete values. It never reaches the solver.
-- Programs from M3–M6 keep their traces: their temporal nouns were already used only
+- Earlier programs keep their traces: their temporal nouns were already used only
   with literals and with each other, and those now infer `bigint`.
 
 ## 2. Text and runes
@@ -158,8 +158,8 @@ Consequences:
   counts UTF-16 units or bytes; that would make JavaScript's representation the
   language's semantics.
 - **Escapes** in a text literal are `\n`, `\t`, `\\` and `\"`; in a rune literal,
-  `\n`, `\t`, `\\` and `\'`. Any other backslash is refused (`Y3G003`). (Before M7 a
-  backslash kept the next character as written, so `"\n"` was `n`; nothing relied on
+  `\n`, `\t`, `\\` and `\'`. Any other backslash is refused (`Y3G003`). (Before the
+  runtime model a backslash kept the next character as written, so `"\n"` was `n`; nothing relied on
   that.)
 - Text equality is scalar-by-scalar. There is no normalisation: `"é"` and
   `"é"` are different texts. Ordering is not defined on `Text` (compare runes,
@@ -179,7 +179,7 @@ far as the program can tell. No operation on one name changes what another name 
 | `Text`, `List`, `Map`, `Set` | heap-backed | value: every update returns a new collection |
 | `File` | a handle on an outside resource | the one reference: copies name the same open file |
 
-**Slices.** M6 said a slice "views storage". Under value semantics that phrase could
+**Slices.** The language core said a slice "views storage". Under value semantics that phrase could
 suggest mutable aliasing, so here it is exactly: storage is never mutated, so a slice is
 a persistent view of the array version it was taken from. Writing the array afterwards
 makes a new version; the slice keeps the old one. Writing through a slice is refused.
@@ -259,7 +259,7 @@ interpreter never touches the outside world itself.
 - **The outside world is not retroactive.** No constraint, however late, changes a
   committed effect.
 
-## 7. Audit (M7)
+## 7. Audit
 
 1. **The numeric model** is §1: ten fixed-width integer types, `bigint`, `f32` and
    `f64`. Literals default to `i64`/`f64` or take their type from context. There is no

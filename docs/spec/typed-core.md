@@ -1,10 +1,10 @@
-# Y3 v2: the typed semantic core (M5)
+# The typed semantic core
 
-> **Since M7** `Int` is gone: integer literals are `i64` by default, temporal integers
+> **Since the [runtime model](runtime-model.md)** `Int` is gone: integer literals are `i64` by default, temporal integers
 > are `bigint`, and a temporal value is `bigint` or `Text`. See
-> `docs/spec/runtime-model.md`. This document describes M5 as it was built.
+> `docs/spec/runtime-model.md`. This document describes the typed core as it was built.
 
-M5 puts a typed semantic layer between Korean and execution. This layer is Y3's
+A typed semantic layer stands between Korean and execution. This layer is Y3's
 equivalent of a compiler's HIR. Every later subsystem targets it: callable planes,
 records, modules, a bytecode. The runtime no longer sees sentences.
 
@@ -25,7 +25,7 @@ turns into another kind by itself.
 
 | Type | Values | Notes |
 |---|---|---|
-| `Int` | `bigint` integers | arbitrary precision (the numeric tower is M7) |
+| `Int` | `bigint` integers | arbitrary precision (the numeric tower is in the runtime model) |
 | `Text` | strings | |
 | `Bool` | `참`, `거짓` | real booleans; nothing is truthy |
 | `Unit` | `()` | the result of a call made for its effect |
@@ -64,13 +64,13 @@ The two kinds of unknown are kept apart:
 | owned by | the type checker (`types/`) | the temporal store (`temporal/`) |
 | solved | before the run, by unification | during the run, by `A x = b` |
 | from `[값은 미정이다.]` | `T(값)` | a fresh α |
-| from `[값에 1을 더한다.]` | `T(값) = bigint` (M5: `Int`) | `값 := α + 1` |
+| from `[값에 1을 더한다.]` | `T(값) = bigint` (then `Int`) | `값 := α + 1` |
 | from `[값은 4였다.]` | `T(값) = bigint` (agrees) | `α + 1 = 4` |
 
 The two systems share no variables. They meet in exactly one rule:
 
 > **A temporal value has type bigint or Text.** These are the two sorts the temporal solver
-> knows: bigint goes into the integer matrix, Text into unification. (M5 said `Int`; M7
+> knows: bigint goes into the integer matrix, Text into unification. (This document said `Int`; the runtime model
 > made the unbounded integer explicit, `docs/spec/runtime-model.md` §1.8.)
 
 A `미정`, a channel or a `끝의` read of a Bool is refused at check (`Y3Y004`). The
@@ -175,8 +175,8 @@ An arm that can never match, because earlier arms cover everything it matches, i
 warning (`Y3Y008`), not an error. All arms must share one type. Coverage is judged only
 when every pattern is well typed; an ill-typed pattern reports its own error.
 
-M5 has no source syntax for these. They are built and tested at the IR level, and M6
-gives them surface syntax without changing the IR or the checker.
+The typed core has no source syntax for these. They are built and tested at the IR level, and the
+[language core](language-core.md) gives them surface syntax without changing the IR or the checker.
 
 ## Colon calls
 
@@ -221,11 +221,11 @@ gives them surface syntax without changing the IR or the checker.
 
 ## What changed for existing programs
 
-- **Now refused by `y3 check`.** These were errors that M2–M4 found at run time (or
+- **Now refused by `y3 check`.** These were errors that earlier versions found at run time (or
   answered with a false comparison):
   - a comparison of Int with Text;
   - arithmetic on Text;
   - a noun that holds Int in one place and Text in another;
   - a symbol that is both a number and text.
-- **Unchanged.** Every other M2–M4 program and every golden trace is byte-identical.
+- **Unchanged.** Every other earlier program and every golden trace is byte-identical.
 - **New reserved words.** `참` and `거짓` can no longer name a noun.

@@ -1,4 +1,4 @@
-# Y3 v2: the toolchain (M8, M9, M10)
+# The toolchain
 
 One `y3` command, Go-style.
 
@@ -20,15 +20,15 @@ The inspection commands are for debugging; nothing requires them.
 
 `y3 run` compiles source down to bytecode and runs it on the VM, so it runs exactly
 what `y3 build` would write. `--engine hir` runs the HIR interpreter, the reference
-implementation. `--engine wasm` (M9) compiles that bytecode to WebAssembly and runs it
+implementation. `--engine wasm` compiles that bytecode to WebAssembly and runs it
 through the same runtime core; a `.wasm` artifact always runs on it.
 
 Programs that declare foreign libraries (`[foreign]`, `docs/spec/ffi.md`) read them, from
 inside the program's directory only, when they are checked, built and run. `y3 test`
-runs each test with its own directory as the library root. M8 keeps it on purpose: the differential tests compare the two engines
+runs each test with its own directory as the library root. It stays on purpose: the differential tests compare the two engines
 on every fixture and on thousands of generated programs.
 
-## The editor model (M10)
+## The editor model
 
 Editors do not drive the CLI. They use the library: `editor` in the package
 (`src/editor`), a `ProgramModel` with stable ids, structural edits, undo/redo, source
@@ -36,7 +36,7 @@ maps, builds, runs and semantic services (`docs/internals/editor-model.md`,
 `docs/internals/source-mapping.md`, `docs/internals/lsp-services.md`). Its builds run the same
 pipeline as `y3 build`. The only difference is that the debug map carries each cell's ids
 and the build's revision (Y3BC 3). A plain `y3 build` has no ids and stays
-byte-for-byte reproducible. M10 adds no `y3 model` command: everything it would show is
+byte-for-byte reproducible. There is no `y3 model` command: everything it would show is
 available as data through the API, and a dump command would be a second, unversioned
 format.
 

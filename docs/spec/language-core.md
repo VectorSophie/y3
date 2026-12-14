@@ -1,9 +1,9 @@
-# Y3 v2: the general language core (M6)
+# The general language core
 
-M6 adds ordinary programming-language abstractions around the spatial and temporal
+The language core adds ordinary programming-language abstractions around the spatial and temporal
 core: callable planes, records, sums and matches, arrays and slices, and modules. The
-rule from M5 still holds: **weird control flow, boring values**. Nothing in M6 changes
-how space moves or how time constrains. Every M2–M5 golden trace is byte-identical.
+rule of the typed core holds: **weird control flow, boring values**. Nothing here changes
+how space moves or how time constrains, and every earlier golden trace is byte-identical.
 
 ```
 .y3 source
@@ -205,7 +205,7 @@ A `FAULT` is a broken program (an index out of range), not a recoverable error.
   version it was taken from. A slice of a slice views the same array.
 - **Slices are read-only.** Writing through one is refused at check (`Y3Y001`). Writing
   through a shared view would make aliasing visible, and the value model has none. That
-  is a question for M7's memory model.
+  is a question for the [runtime model](runtime-model.md).
 - Indexes and slice bounds are checked when the program runs. Out of range is a
   `FAULT`, never a wrapped value.
 - The element type and `N` are part of the type: `[i64; 3]` and `[i64; 4]` differ.
@@ -262,7 +262,7 @@ temporal symbol needs that symbol's value now, so the run stops `UNRESOLVED`, ex
 like a branch. Temporal values are `bigint` or `Text` (`Y3Y004`; see `docs/spec/runtime-model.md` §1.8). Symbolic data is not
 planned: the solver stays `A x = b` over integers, and text unification.
 
-## Diagnostics added in M6
+## Diagnostics added by the language core
 
 | Code | Meaning |
 |---|---|
@@ -282,8 +282,8 @@ planned: the solver stays `A x = b` over integers, and text unification.
 
 ## Intentional changes to earlier behaviour
 
-- **A document may have no volume** if it has a ※ section: a library module. M0
-  refused `※` before any plane (`Y3S011`).
+- **A document may have no volume** if it has a ※ section: a library module. The
+  first document model refused `※` before any plane (`Y3S011`).
 - **New words.** `과/와` is a particle (lint: 과 after a consonant), and `돌려준다`,
   `돌아간다` and `에 따라` are sentence forms. `X의 Y` now reads a field (or `X의 n번`,
   an element) whenever X is not `처음` or `끝`.
@@ -291,7 +291,7 @@ planned: the solver stays `A x = b` over integers, and text unification.
   `ProgramTraceEntry` and `VersionSummary` carry the frame. `CompiledProgram` carries
   `procedures`.
 
-## Design audit (M6)
+## Design audit
 
 **Does call semantics collapse into jump semantics?** No.
 - A call is its own instruction, `call`, and pushes a frame.
@@ -333,7 +333,7 @@ planned: the solver stays `A x = b` over integers, and text unification.
 1. **Callees are one floor.** A callable volume (several floors) would need a way to
    name its floors. Placing named planes inside a callable is the obvious candidate.
 2. **Comparisons beyond `=`** (`보다 크면`) are not in the core yet. Loops that count
-   are written with `=`/`≠`. M7's numeric tower is the natural place for ordering.
+   are written with `=`/`≠`. The numeric tower of the [runtime model](runtime-model.md) is the natural place for ordering.
 3. **Field-by-name construction** (`점: 가로 1, 세로 2`) would read better than
    positional construction for wide records.
 4. **Pattern-conditional sentences** (`[결과가 Err(e)이면 동쪽을 본다.]`) would make

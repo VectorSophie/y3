@@ -1,4 +1,4 @@
-# Y3 v2: effects, events and replay (M9)
+# Effects, events and replay
 
 Every external effect passes through one function, `external` in `runtime/core.ts`,
 whichever engine runs the program (HIR interpreter, VM, WASM). Recording and replaying
@@ -10,7 +10,7 @@ any other.
 For each effect, in program order:
 
 1. **Barrier.** If earlier output is still held on an open temporal symbol, the effect does
-   not run: the run is UNRESOLVED (the M7 rule).
+   not run: the run is UNRESOLVED (the output barrier, [runtime model](runtime-model.md)).
 2. **Replay.** When replaying, the next recorded event must be this effect (same source,
    same arguments); its recorded result, decoded and checked against the effect's declared
    result type, is the result. Nothing touches the host.
@@ -106,4 +106,4 @@ never falls back to the real host.
 There is one ordering implementation, and backends cannot reach the host except through
 it. Tests: `tests/v2/replay.test.ts` (order across stdout, stdin, clock and files; replay
 on another engine), `tests/v2/ffi.test.ts` (barrier), `tests/v2/runtime-stdlib.test.ts`
-(the M7 barrier).
+(the output barrier).
