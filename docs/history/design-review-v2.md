@@ -228,7 +228,7 @@ Golden tests (an example program plus its expected output and trace) are the che
 
 ## 5. Identity brainstorm (bigger swings)
 
-> Superseded by `docs/v2-samchagak.md`, which develops these ideas into a full concept.
+> Superseded by `v2-samchagak.md`, which develops these ideas into a full concept.
 
 The name YI3ANG reads like **이상 (Yi Sang, 1910–1937)**: the avant-garde poet who trained as an architect and wrote geometric, numeric, unspaced poems. If that is the intent, his work offers a ready-made design vocabulary that fits a strict, spatial, literary language. Each idea below can be adopted on its own.
 

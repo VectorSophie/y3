@@ -11,6 +11,9 @@ TypeScript core (`src/`); the desktop only projects, paints and picks.
 | `vscode/` | The VS Code extension: the same bridge, drawn on a canvas. Secondary, like the web workbench. |
 | `fonts/`  | Pretendard and Sarasa Mono K (OFL), compiled into the binaries. |
 
+Windows only for now: the viewport is a DirectComposition visual under the GPUI window.
+The bridge and `scene/` are portable; another platform needs its own surface path.
+
 ## Build
 
 From the repository root, with Node and Rust (the toolchain is pinned in `rust-toolchain.toml`):
@@ -23,8 +26,16 @@ From the repository root, with Node and Rust (the toolchain is pinned in `rust-t
 to a commit. Stills without a window: `cargo run --release -p y3-scene --example still`.
 
 Keys in the viewport: `t` theme (Porcelain / Abyss), `e` explode, `i` isolate a floor,
-`s` section, `[` `]` playhead, `f` fit, `Delete` blank a cell, `Shift+Delete` void it.
+`s` section, `[` `]` playhead, `f` fit, `Delete` blank a cell, `Shift+Delete` void it,
+`F1` about.
 Drag a cell to move it; the source changes and undo restores both.
+
+## Icons
+
+`reference/y3-logo.svg` is the canonical logo. `cargo run -p y3-ide --example icons`
+renders it on an Abyss tile into `ide/assets/y3.ico` (16–256 px), `ide/assets/y3-128.png`
+and `public/y3-icon.svg`; `ide/build.rs` embeds the icon and version information
+(`ide/y3-ide.rc`), which GPUI also uses for the window and the taskbar.
 
 ## Licences
 
@@ -34,7 +45,7 @@ The fonts are under the SIL Open Font License (`fonts/OFL-*.txt`).
 
 ## History
 
-The Floem host, the earlier GPUI viewer and the framework comparison are on the branch
-`archive/desktop-experiments` (imported from the former y3-desktop repository), with
-the Floem renderer hook as `patches/floem-vger-prepass.patch` and steps to reproduce
+The Floem host, the earlier GPUI viewer, the interop probe and the framework comparison
+are on the branch `archive/desktop-experiments` (the former y3-desktop repository, whole),
+with the Floem renderer hook as `patches/floem-vger-prepass.patch` and steps to reproduce
 in `y3-floem/README.md`. `reference/native-lighthouse-porcelain.png` is the canonical look.

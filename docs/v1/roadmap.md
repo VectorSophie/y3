@@ -14,11 +14,11 @@ Delivered in v2:
 3. `@lane` - x becomes the authorable "choice" axis
 4. `@repeat` - numbered-repetition macro
 5. `@topology wrap` - toroidal bounds as an alternative to halt-at-bounds
-   (bounding-box semantics only - see `docs/language-spec-v2.md` for the
+   (bounding-box semantics only - see `language-spec-v2.md` for the
    uneven-lane limitation)
 
 The following remain roadmap hints (see
-`docs/superpowers/specs/2026-08-14-y3-dimensional-revision-design.md` for the
+`dimensional-revision.md` for the
 fuller design):
 
 1. Generic N-axis engine (deferred until a w-axis or further axis is

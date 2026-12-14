@@ -1,7 +1,7 @@
 {
   "name": "y3",
   "version": "0.1.0",
-  "description": "YI3ANG (Y3): strict 3D spatial DSL runtime and tooling",
+  "description": "Y3: a programming language of Korean sentences, executed in space and constrained in time",
   "type": "module",
   "exports": {
     ".": {
@@ -46,11 +46,12 @@
     "prepublishOnly": "npm run test && npm run typecheck && npm run build:package"
   },
   "keywords": [
-    "dsl",
-    "language",
-    "3d",
+    "programming-language",
+    "korean",
     "spatial",
-    "korean"
+    "temporal",
+    "constraints",
+    "esolang"
   ],
   "author": "",
   "license": "MIT",
