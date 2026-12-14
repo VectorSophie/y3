@@ -1,5 +1,7 @@
 import { compileProgram, describeEffect, loadDocument, runProgram, type ProgramResult } from "../../v2";
 import type { CellAst, InlinePlaneAst } from "../../language/ast";
+import type { Body } from "../../ir/program";
+import { instance, notate, type Notation } from "./notation";
 
 // What the workbench draws, computed from a real compile and run. Nothing here is
 // invented for display: planes come from the documents, the path from the trace, and
@@ -10,6 +12,8 @@ export type CellView = {
   // Where the cell is written in the main document, for editing it in place; null for a
   // cell of an imported module (read-only here).
   readonly at: { readonly from: number; readonly to: number } | null;
+  // What the cell does, as mathematics, from its HIR; null when blank or not compiled.
+  readonly math: Notation | null;
 };
 
 export type PlaneView = {
@@ -45,6 +49,8 @@ export type StepView = {
   // Set when this step made a value only a later step could determine: the step that
   // did, or null if none ever did. Until then its bone is unossified.
   readonly openUntil: number | null | undefined;
+  // What this execution did, as mathematics, from its effects.
+  readonly math: readonly string[];
 };
 
 // A temporal relation between two moments of the run.
@@ -96,7 +102,7 @@ export function buildModel(source: string, maxSteps = 4000, files: SourceFiles =
   if (!loaded.ast || !loaded.space || !loaded.manifest) return { ...EMPTY, diagnostics: loaded.diagnostics.map(show) };
   const ast = loaded.ast;
   const at = offsets(source);
-  const cellsOf = (rows: InlinePlaneAst["rows"]): CellView[][] => rows.map((row) => row.cells.map((c: CellAst) => ({ text: c.text, at: { from: at(c.span.start), to: at(c.span.end) } })));
+  const cellsOf = (rows: InlinePlaneAst["rows"]): CellView[][] => rows.map((row) => row.cells.map((c: CellAst) => ({ text: c.text, at: { from: at(c.span.start), to: at(c.span.end) }, math: null })));
   const definitions = new Map((ast.appendix?.definitions ?? []).map((d) => [d.name, d]));
   const writing = (plane: InlinePlaneAst | undefined) => ({ verse: plane?.notation === "verse", stanzas: [0, ...(plane?.breaks ?? [])] });
   // Imported modules' own definitions, for how their planes were written.
@@ -123,7 +129,7 @@ export function buildModel(source: string, maxSteps = 4000, files: SourceFiles =
       z: layer.z,
       width: layer.plane.width,
       height: layer.plane.height,
-      cells: rows ? cellsOf(rows) : layer.plane.rows.map((row) => row.map((c) => ({ text: c.sentence, at: null }))),
+      cells: rows ? cellsOf(rows) : layer.plane.rows.map((row) => row.map((c) => ({ text: c.sentence, at: null, math: null }))),
       ...writing(written),
       anchors: [],
     };
@@ -159,10 +165,27 @@ export function buildModel(source: string, maxSteps = 4000, files: SourceFiles =
       z: 0,
       width: layer.plane.width,
       height: layer.plane.height,
-      cells: definition && definition.plane.kind === "inline" ? cellsOf(definition.plane.rows) : layer.plane.rows.map((row) => row.map((c) => ({ text: c.sentence, at: null }))),
+      cells: definition && definition.plane.kind === "inline" ? cellsOf(definition.plane.rows) : layer.plane.rows.map((row) => row.map((c) => ({ text: c.sentence, at: null, math: null }))),
       ...writing(definition?.plane ?? imported.get(procedure.module)?.get(procedure.name)),
       anchors: [],
     });
+  }
+  // Each cell's mathematics, from the HIR the compiler produced for it.
+  const notateBody = (body: Body, key: (z: number) => string) => {
+    const names = new Map(body.nouns.map((n) => [n.id, n.name]));
+    for (const [at, stmt] of body.cells) {
+      const [x, y, z] = at.split(",").map(Number) as [number, number, number];
+      const cell = planes.find((p) => p.key === key(z))?.cells[y]?.[x];
+      if (cell) (cell as { math: Notation | null }).math = notate(stmt, (id) => names.get(id) ?? "?");
+    }
+  };
+  if (compiled.program) {
+    notateBody(compiled.program, (z) => `z${z}`);
+    for (const procedure of compiled.program.procedures.values()) {
+      const module = procedure.module === compiledMain ? mainModule : procedure.module;
+      const key = module === mainModule ? `f:${procedure.name}` : `f:${module}.${procedure.name}`;
+      notateBody(procedure, () => key);
+    }
   }
   if (!compiled.program || errors.length > 0) return { ...EMPTY, modules, planes, diagnostics: errors.map(show) };
   const result = runProgram(compiled.program, loaded.manifest, { maxSteps });
@@ -172,6 +195,8 @@ export function buildModel(source: string, maxSteps = 4000, files: SourceFiles =
   const anchors = new Map<string, number>(); // "plane:x,y" → iterations begun
   const steps: (StepView & { openUntil: number | null | undefined })[] = [];
   let pendingJump: StepView["jump"] = null;
+  const values = new Map<string | null, Map<string, string>>();
+  const describeValue = (v: unknown): string => (typeof v === "object" && v !== null && "value" in v ? describeValue((v as { value: unknown }).value) : String(v));
   for (const entry of result.trace) {
     const frame = entry.frame;
     const plane = frame === null ? `z${entry.at.z}` : (byName.get(frame.replace(/#\d+$/u, "").split(".").pop() ?? "") ?? `f:${frame}`);
@@ -184,7 +209,16 @@ export function buildModel(source: string, maxSteps = 4000, files: SourceFiles =
       const d = Math.abs(previous.x - entry.at.x) + Math.abs(previous.y - entry.at.y);
       if (d > 1) jump = "back";
     } else if (jump === null && previous && previous.plane !== plane) jump = "floor";
-    steps.push({ step: entry.step, plane, x: entry.at.x, y: entry.at.y, frame, depth: depthOf.get(frame) ?? 0, visit, sentence: entry.cell, effects: entry.effects.map(describeEffect), jump, openUntil: undefined });
+    // Values by frame, for what each execution changed.
+    const local = values.get(frame) ?? new Map<string, string>();
+    values.set(frame, local);
+    const math = instance(entry.effects, (n) => local.get(n));
+    for (const f of entry.effects) {
+      if (f.kind === "set") local.set(f.name, describeValue(f.value));
+      if (f.kind === "declare" || f.kind === "open") local.set(f.name, f.symbol.replace(/([αβεπ])(\d+)/gu, "$1_{$2}"));
+      if (f.kind === "call") values.set(f.frame, new Map(f.args.map((a) => a.split(" := ") as [string, string])));
+    }
+    steps.push({ step: entry.step, plane, x: entry.at.x, y: entry.at.y, frame, depth: depthOf.get(frame) ?? 0, visit, sentence: entry.cell, effects: entry.effects.map(describeEffect), jump, openUntil: undefined, math });
     pendingJump = null;
     for (const effect of entry.effects) {
       if (effect.kind === "call") {

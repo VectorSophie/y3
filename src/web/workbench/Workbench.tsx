@@ -6,6 +6,7 @@ import { buildModel, type WorkbenchModel } from "./model";
 import { Space, type Pick, type View } from "./scene";
 import { Timetable } from "./Timetable";
 import "./workbench.css";
+import { ensure, MONO } from "../fonts/fonts";
 
 (self as unknown as { MonacoEnvironment: monaco.Environment }).MonacoEnvironment = { getWorker: () => new editorWorker() };
 
@@ -123,9 +124,9 @@ export function Workbench() {
     const ed = monaco.editor.create(editorHost.current, {
       model: textModel(path, docs[path] ?? ""),
       theme: "y3-abyss",
-      fontFamily: '"IBM Plex Mono", "IBM Plex Sans KR", "Cambria Math", "Segoe UI Symbol", monospace',
-      fontSize: 14,
-      lineHeight: 23,
+      fontFamily: MONO,
+      fontSize: 14.5,
+      lineHeight: 24,
       lineNumbers: "off",
       glyphMargin: false,
       folding: false,
@@ -144,6 +145,8 @@ export function Workbench() {
       scrollbar: { verticalScrollbarSize: 6, horizontalScrollbarSize: 6, useShadows: false },
     });
     editor.current = ed;
+    // Monaco measures its glyphs once: again when the source face has arrived.
+    void ensure("가A·⟦", ["400"]).then(() => monaco.editor.remeasureFonts());
     (window as unknown as { y3editor: typeof ed }).y3editor = ed; // for the test harness
     lineMark.current = ed.createDecorationsCollection();
     const subs = [

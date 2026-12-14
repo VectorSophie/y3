@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { PlaneView, WorkbenchModel } from "./model";
-import { breakLines } from "./pack";
+import { Faces } from "./faces";
 
 // The program as built mass, on one lattice of cubes. Every cell is a cube at its own
 // coordinates inside its structure — column x east, row y south, floor z up — so the
@@ -22,78 +22,12 @@ export type Mass = {
   readonly plane: PlaneView;
   readonly origin: THREE.Vector3; // lattice position of cell (0,0) at floor 0
   readonly solid: THREE.Group; // cubes and roofs: hidden when sliced away
-  readonly roofs: THREE.Mesh[];
+  readonly faces: Faces;
   readonly edges: THREE.LineSegments;
   readonly pick: THREE.InstancedMesh;
   readonly cells: readonly { x: number; y: number }[]; // pick instance → cell
   box(x: number, y: number): THREE.Box3 | null;
 };
-
-let ctx: CanvasRenderingContext2D | null = null;
-const pen = () => (ctx ??= document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D);
-const font = (px: number) => `500 ${px}px 'IBM Plex Sans KR', sans-serif`;
-
-// Roofs, two ways: the sentences, for reading close up, and for the overview a few
-// strokes as long as the sentence's lines, which keep its shape without its letters.
-function roofs(plane: PlaneView, ran: Set<string>): { text: THREE.CanvasTexture; marks: THREE.CanvasTexture } {
-  const px = Math.min(180, 8000 / plane.width, 8000 / plane.height);
-  const make = () => {
-    const c = document.createElement("canvas");
-    c.width = Math.ceil(plane.width * px);
-    c.height = Math.ceil(plane.height * px);
-    return c;
-  };
-  const text = make(), marks = make();
-  const t = text.getContext("2d") as CanvasRenderingContext2D, m = marks.getContext("2d") as CanvasRenderingContext2D;
-  const g = pen();
-  const size = 0.135;
-  const measure = (s: string) => {
-    g.font = font(size * px);
-    return g.measureText(s).width / px;
-  };
-  const anchors = new Map(plane.anchors.map((a) => [`${a.x},${a.y}`, a.iterations]));
-  plane.cells.forEach((row, y) =>
-    row.forEach((cell, x) => {
-      if (cell.text === null) return;
-      const on = ran.has(`${x},${y}`);
-      let lines = breakLines(cell.text, 0.8, measure);
-      if (lines.length > 4) lines = [...lines.slice(0, 3), `${lines.slice(3).join(" ").slice(0, 4)}…`];
-      const lh = 0.18, top = y + (1 - lines.length * lh) / 2;
-      t.font = font(size * px);
-      t.fillStyle = on ? "#c3d3f5" : "#6d82b8";
-      lines.forEach((l, i) => t.fillText(l, (x + 0.1) * px, (top + (i + 0.78) * lh) * px));
-      // Marks: at most three strokes, set diagonally across the roof like the drawings.
-      m.strokeStyle = on ? "rgba(170,195,240,0.75)" : "rgba(120,145,200,0.4)";
-      m.lineWidth = 0.035 * px;
-      m.lineCap = "round";
-      lines.slice(0, 3).forEach((l, i) => {
-        const len = Math.min(0.62, 0.16 + measure(l) * 0.62);
-        const y0 = y + 0.34 + i * 0.16;
-        m.beginPath();
-        m.moveTo((x + 0.18) * px, y0 * px);
-        m.lineTo((x + 0.18 + len) * px, (y0 - len * 0.32) * px);
-        m.stroke();
-      });
-      const loops = anchors.get(`${x},${y}`);
-      if (loops) {
-        for (const [c, s] of [[t, 0.11], [m, 0.16]] as const) {
-          c.font = `600 ${s * px}px 'IBM Plex Mono', monospace`;
-          c.fillStyle = "#ddbb88";
-          c.textAlign = "right";
-          c.fillText(`×${loops}`, (x + 0.92) * px, (y + 0.2) * px);
-          c.textAlign = "left";
-        }
-      }
-    }),
-  );
-  const tex = (c: HTMLCanvasElement) => {
-    const tx = new THREE.CanvasTexture(c);
-    tx.colorSpace = THREE.SRGBColorSpace;
-    tx.anisotropy = 8;
-    return tx;
-  };
-  return { text: tex(text), marks: tex(marks) };
-}
 
 const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
 
@@ -207,13 +141,8 @@ export function buildMassing(model: WorkbenchModel) {
     }
     for (const c of filled) occupied.add(key(origin.x + c.x, origin.y + floor, origin.z + c.y));
 
-    const { text, marks } = roofs(plane, seen);
-    const roof = new THREE.Mesh(new THREE.PlaneGeometry(plane.width, plane.height), new THREE.MeshBasicMaterial({ map: marks, transparent: true, depthWrite: false }));
-    roof.rotation.x = -Math.PI / 2;
-    roof.position.set(plane.width / 2, floor + 1 - GAP / 2 + 0.003, plane.height / 2);
-    roof.renderOrder = 1;
-    roof.userData = { text, marks };
-    solid.add(roof);
+    const faces = new Faces(plane, floor, local, model.steps, seen);
+    solid.add(faces.object);
     group.add(solid);
 
     const lines: number[] = [];
@@ -239,7 +168,7 @@ export function buildMassing(model: WorkbenchModel) {
     root.add(group);
 
     masses.set(plane.key, {
-      plane, origin, solid, roofs: [roof], edges, pick, cells,
+      plane, origin, solid, faces, edges, pick, cells,
       box: (x, y) => (plane.cells[y]?.[x] === undefined ? null : local(x, y).translate(origin)),
     });
   }

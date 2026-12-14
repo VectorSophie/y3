@@ -18,9 +18,9 @@ import type { StepView, ThreadView, WorkbenchModel } from "./model";
 export type View = "axonometric" | "plan" | "section";
 export type Pick = { plane: string; x: number; y: number };
 
-const TIME: BandStyle = { width: 0.34, thick: 0.13, top: 0xe8674d, side: 0x8f3627, head: true };
-const MOVE: BandStyle = { width: 0.1, thick: 0.045, top: 0x4c6aa6, side: 0x263a66, head: true };
-const STEP: BandStyle = { width: 0.08, thick: 0.02, top: 0x5f7fbc, side: 0x263a66, head: true };
+const TIME: BandStyle = { width: 0.42, thick: 0.085, top: 0xe8674d, side: 0x8f3627, head: true };
+const MOVE: BandStyle = { width: 0.11, thick: 0.03, top: 0x4c6aa6, side: 0x263a66, head: true };
+const STEP: BandStyle = { width: 0.08, thick: 0.015, top: 0x5f7fbc, side: 0x263a66, head: true };
 const SIDES = [new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1)];
 
 type Port = { p: THREE.Vector3; out: THREE.Vector3 };
@@ -42,7 +42,6 @@ export class Space {
   private slice: number | null = null;
   private view: View = "axonometric";
   private selected: Pick | null = null;
-  private close = false;
   inset = 0; // px on the left covered by the source card
   private tween: { from: THREE.Vector3; to: THREE.Vector3; fromTarget: THREE.Vector3; target: THREE.Vector3; fromZoom: number; zoom: number; start: number } | null = null;
   private raf = 0;
@@ -104,7 +103,7 @@ export class Space {
     if (this.massing) this.scene.remove(this.massing.root);
     this.massing = buildMassing(model);
     this.scene.add(this.massing.root);
-    this.lod(true);
+    this.lod();
     this.name();
     this.setSlice(this.slice);
     this.setStep(Math.min(this.step, model.steps.length));
@@ -125,6 +124,7 @@ export class Space {
 
   setStep(step: number): void {
     this.step = step;
+    for (const m of this.massing?.masses.values() ?? []) m.faces.setStep(step);
     this.draw();
     const s = this.model?.steps[step - 1];
     this.outline(this.marks.cursor, s ? this.cellBox(s) : null);
@@ -186,18 +186,12 @@ export class Space {
     }
   }
 
-  // Sentences when there is room to read them; their strokes otherwise.
-  private lod(force = false) {
+  // Faces say more as cubes grow on screen (faces.ts).
+  private lod() {
     const ppu = (this.host.clientHeight * this.camera.zoom) / (this.camera.top - this.camera.bottom);
-    const close = this.close ? ppu > 120 : ppu > 140;
-    if (close === this.close && !force) return;
-    this.close = close;
-    for (const m of this.massing?.masses.values() ?? [])
-      for (const r of m.roofs) {
-        (r.material as THREE.MeshBasicMaterial).map = close ? r.userData.text : r.userData.marks;
-        (r.material as THREE.MeshBasicMaterial).needsUpdate = true;
-      }
+    for (const m of this.massing?.masses.values() ?? []) m.faces.setScale(ppu);
   }
+
 
   // ---- Routes.
 
@@ -212,6 +206,33 @@ export class Space {
       through.renderOrder = 3;
       this.routes.add(through);
     }
+  }
+
+  // A jump within one level, laid flat along the gutters between the roofs (where the
+  // roofs' margins meet), from the side of the first cell to the edge of the second; null
+  // where something stands on the way.
+  private gutter(A: THREE.Vector3, B: THREE.Vector3, filled: ReadonlySet<string>): THREE.Vector3[] | null {
+    if (A.y !== B.y) return null;
+    const y = A.y + 1 - GAP / 2 + MOVE.thick + 0.004;
+    const sx = Math.sign(B.x - A.x), sz = Math.sign(B.z - A.z);
+    // Along the column's east gutter (or the row's south one) when the cells share it.
+    const gx = sx === 0 ? A.x + 1 : A.x + (sx > 0 ? 1 : 0);
+    const gz = sz === 0 ? A.z + 1 : B.z + (sz > 0 ? 0 : 1);
+    const pts = sx === 0
+      ? [new THREE.Vector3(gx, y, A.z + 0.5), new THREE.Vector3(gx, y, B.z + 0.5)]
+      : sz === 0
+        ? [new THREE.Vector3(A.x + 0.5, y, gz), new THREE.Vector3(B.x + 0.5, y, gz)]
+        : [new THREE.Vector3(gx, y, A.z + 0.5), new THREE.Vector3(gx, y, gz), new THREE.Vector3(B.x + 0.5, y, gz)];
+    // Nothing may stand on the roofs either side of the way.
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1]!, b = pts[i]!;
+      for (let t = 0; t <= 1.0001; t += 0.25) {
+        const p = a.clone().lerp(b, t);
+        for (const [dx, dz] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]] as const)
+          if (filled.has(`${Math.floor(p.x + dx * 0.98)},${A.y + 1},${Math.floor(p.z + dz * 0.98)}`)) return null;
+      }
+    }
+    return pts;
   }
 
   private draw() {
@@ -274,19 +295,26 @@ export class Space {
       if (b.jump === null && Math.abs(d.x) + Math.abs(d.z) === 1 && d.y === 0) {
         if (!openAbove(A) || !openAbove(B)) continue;
         const mid = A.clone().add(B).multiplyScalar(0.5).add(new THREE.Vector3(0.5, 1 - GAP / 2 + STEP.thick + 0.012, 0.5));
-        this.add([mid.clone().addScaledVector(d, -0.16), mid.clone().addScaledVector(d, 0.12)], STEP, false);
+        this.add([mid.clone().addScaledVector(d, -0.1), mid.clone().addScaledVector(d, 0.1)], STEP, false);
         continue;
       }
       if (b.jump === "floor" && d.x === 0 && d.z === 0) {
-        // A stair: up or down a free face of both cells.
+        // A stair: laid on a free wall of both cells, in the wall's margin, clear of what
+        // the wall says.
         const side = SIDES.find((s) => free(A.clone().add(s)) && free(B.clone().add(s))) ?? SIDES[0]!;
-        const pa = new THREE.Vector3(A.x + 0.5 + side.x * 0.47, A.y + 0.5, A.z + 0.5 + side.z * 0.47);
-        const pb = new THREE.Vector3(B.x + 0.5 + side.x * 0.47, B.y + 0.5, B.z + 0.5 + side.z * 0.47);
-        this.add([pa, pa.clone().addScaledVector(side, 0.3), pb.clone().addScaledVector(side, 0.3), pb], MOVE);
+        const along = new THREE.Vector3(-side.z, 0, side.x); // the wall's horizontal, toward its right edge
+        const at = (c: THREE.Vector3, y: number) => new THREE.Vector3(c.x + 0.5, y, c.z + 0.5).addScaledVector(side, 0.5 - GAP / 2 + MOVE.thick + 0.004).addScaledVector(along, 0.5 - GAP / 2 - 0.07);
+        const up = B.y > A.y ? 1 : -1;
+        this.add([at(A, A.y + 0.5 - up * 0.3), at(B, B.y + 0.5 + up * 0.2)], { ...MOVE, face: side });
+        continue;
+      }
+      const gutter = this.gutter(A, B, filled);
+      if (gutter) {
+        this.add(gutter, MOVE, false);
         continue;
       }
       const toward = d.clone().setY(0).normalize();
-      const path = over(port(A, toward, MOVE), port(B, toward.clone().negate(), MOVE), (h) => h + 0.3 + (lane++ % 4) * 0.22, 0.32);
+      const path = over(port(A, toward, MOVE), port(B, toward.clone().negate(), MOVE), (h) => h + 0.22 + (lane++ % 4) * 0.16, 0.32);
       this.add(chamfer(path, 0.25), MOVE);
     }
 
@@ -310,7 +338,12 @@ export class Space {
       if (!lanes.has(id)) lanes.set(id, lanes.size);
       const toward = B.clone().sub(A).setY(0);
       if (toward.lengthSq() > 0) toward.normalize();
-      const pa = port(A, toward, TIME), pb = port(B, toward.clone().negate(), TIME);
+      // Time meets a cell on its back (north, else west): the faces the view does not read.
+      const back = (c: THREE.Vector3): Port => {
+        const side = [SIDES[3]!, SIDES[0]!, SIDES[2]!, SIDES[1]!].find((d) => free(c.clone().add(d)));
+        return side ? { p: new THREE.Vector3(c.x + 0.5 + side.x * (0.5 - GAP / 2), c.y + 0.62, c.z + 0.5 + side.z * (0.5 - GAP / 2)), out: side.clone() } : port(c, toward, TIME);
+      };
+      const pa = back(A), pb = back(B);
       const path = chamfer(over(pa, pb, () => top + 0.7 + lanes.get(id)! * 0.42, 0.45), 0.4);
       if (t.kind === "paradox") {
         // Fractured: cut across its longest run, the far half knocked out of line.
@@ -342,48 +375,58 @@ export class Space {
     this.frame(instant);
   }
 
+  // Frame what stands (and the bands over it) in the part of the window nothing covers:
+  // right of the source card, between the header and the timeline.
   frame(instant = false) {
-    const box = new THREE.Box3();
+    const points: THREE.Vector3[] = [];
     for (const m of this.massing?.masses.values() ?? []) {
       if (!m.solid.visible) continue;
-      m.plane.cells.forEach((row, y) => row.forEach((_, x) => box.union(m.box(x, y)!)));
+      m.plane.cells.forEach((row, y) => row.forEach((c, x) => {
+        if (c.text === null) return;
+        const b = m.box(x, y)!;
+        for (const px of [b.min.x, b.max.x]) for (const py of [b.min.y, b.max.y]) for (const pz of [b.min.z, b.max.z]) points.push(new THREE.Vector3(px, py, pz));
+      }));
     }
-    if (box.isEmpty()) box.set(new THREE.Vector3(-5, 0, -5), new THREE.Vector3(5, 5, 5));
-    box.max.y += 1.2; // room for the bands above
-    this.fly(box, instant);
+    for (const o of this.routes.children) {
+      const a = (o as THREE.Mesh).geometry?.getAttribute("position");
+      if (a) for (let i = 0; i < a.count; i += 3) points.push(new THREE.Vector3(a.getX(i), a.getY(i), a.getZ(i)));
+    }
+    if (!points.length) points.push(new THREE.Vector3(-5, 0, -5), new THREE.Vector3(5, 5, 5));
+    this.fly(points, instant);
   }
 
-  private fly(box: THREE.Box3, instant: boolean) {
-    const target = box.getCenter(new THREE.Vector3());
+  private fly(points: readonly THREE.Vector3[], instant: boolean) {
+    const box = new THREE.Box3().setFromPoints([...points]);
+    const centre = box.getCenter(new THREE.Vector3());
     const dir = (this.view === "plan" ? new THREE.Vector3(0, 1, 0.001) : this.view === "section" ? new THREE.Vector3(1, 0.001, 0) : new THREE.Vector3(1, 0.9, 1.3)).normalize();
-    const to = target.clone().addScaledVector(dir, 150);
-    const probe = new THREE.Object3D();
-    probe.position.copy(to);
-    probe.lookAt(target);
+    const probe = this.camera.clone();
+    probe.position.copy(centre).addScaledVector(dir, 150);
+    probe.lookAt(centre);
     probe.updateMatrixWorld();
-    const inv = probe.matrixWorld.clone().invert();
-    const c = target.clone().applyMatrix4(inv);
-    let w = 0, h = 0;
-    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
-      const p = new THREE.Vector3(x, y, z).applyMatrix4(inv);
-      w = Math.max(w, Math.abs(p.x - c.x));
-      h = Math.max(h, Math.abs(p.y - c.y));
-    }
-    // Fit into the part of the canvas the source card leaves free, and centre there.
-    const width = this.host.clientWidth || 1, free = Math.max(0.4, (width - this.inset) / width);
-    const zoom = Math.min(((this.camera.right - this.camera.left) / 2) * free / Math.max(0.5, w * 1.12), (this.camera.top - this.camera.bottom) / 2 / Math.max(0.5, h * 1.12));
-    const shift = ((this.inset / 2 / width) * (this.camera.right - this.camera.left)) / zoom;
-    // The probe faces the target with +z (an Object3D's lookAt), so its x axis is the camera's left.
-    const right = new THREE.Vector3(-1, 0, 0).applyQuaternion(probe.quaternion);
-    target.addScaledVector(right, -shift);
-    to.addScaledVector(right, -shift);
+    const local = points.map((p) => p.clone().applyMatrix4(probe.matrixWorldInverse));
+    const [x0, x1, y0, y1] = [Math.min(...local.map((p) => p.x)), Math.max(...local.map((p) => p.x)), Math.min(...local.map((p) => p.y)), Math.max(...local.map((p) => p.y))];
+    const W = this.host.clientWidth || 1, H = this.host.clientHeight || 1;
+    const L = this.inset + 24, R = W - 56, T = 52 + 28, B = H - 62 - 28;
+    const spanX = this.camera.right - this.camera.left, spanY = this.camera.top - this.camera.bottom;
+    const zoom = Math.min(((R - L) * spanX) / (W * Math.max(0.5, x1 - x0)), ((B - T) * spanY) / (H * Math.max(0.5, y1 - y0)));
+    // The extents' middle goes to the free area's middle.
+    const mid = new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, 0);
+    const dx = (((L + R) / 2 - W / 2) * spanX) / (W * zoom), dy = (((T + B) / 2 - H / 2) * spanY) / (H * zoom);
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(probe.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(probe.quaternion);
+    const midWorld = mid.clone().setZ(local[0]!.z).applyMatrix4(probe.matrixWorld);
+    // Project the middle onto the plane through the centre facing the camera.
+    const onPlane = midWorld.clone().addScaledVector(dir, -midWorld.clone().sub(centre).dot(dir));
+    const target = onPlane.addScaledVector(right, -dx).addScaledVector(up, dy);
+    const to = target.clone().addScaledVector(dir, 150);
     this.tween = { from: this.camera.position.clone(), to, fromTarget: this.controls.target.clone(), target, fromZoom: this.camera.zoom, zoom, start: instant ? -1e9 : performance.now() };
   }
 
   // Fly to a cell, close enough to read it.
   focus(pick: Pick) {
     const b = this.massing?.masses.get(pick.plane)?.box(pick.x, pick.y);
-    if (b) this.fly(b.clone().expandByScalar(1.6), false);
+    if (!b) return;
+    const e = b.clone().expandByScalar(1.2);
+    this.fly([e.min, e.max, new THREE.Vector3(e.min.x, e.max.y, e.min.z), new THREE.Vector3(e.max.x, e.min.y, e.max.z), new THREE.Vector3(e.min.x, e.min.y, e.max.z), new THREE.Vector3(e.max.x, e.max.y, e.min.z), new THREE.Vector3(e.min.x, e.max.y, e.max.z), new THREE.Vector3(e.max.x, e.min.y, e.min.z)], false);
   }
 
   // A cell's roof on screen, for an editor laid over it.

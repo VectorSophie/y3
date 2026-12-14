@@ -12,6 +12,9 @@ export type BandStyle = {
   readonly top: number; // colours
   readonly side: number;
   readonly head?: boolean;
+  // The face a vertical run shows, outward (a band laid on a wall); otherwise it inherits
+  // the width of the run before it.
+  readonly face?: THREE.Vector3;
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -38,10 +41,11 @@ export function band(path: THREE.Vector3[], s: BandStyle): THREE.BufferGeometry 
   // the face normal, kept turning the same way as the route folds.
   const dirs = pts.slice(1).map((p, i) => p.clone().sub(pts[i]!).normalize());
   const widths: THREE.Vector3[] = dirs.map((d) => (Math.hypot(d.x, d.z) > 1e-3 ? new THREE.Vector3(d.z, 0, -d.x).normalize() : new THREE.Vector3()));
+  for (let i = 0; i < widths.length; i++) if (widths[i]!.lengthSq() === 0 && s.face) widths[i] = s.face.clone().cross(dirs[i]!).normalize();
   for (let i = 0; i < widths.length; i++) if (widths[i]!.lengthSq() === 0) widths[i] = (widths[i - 1]?.lengthSq() ? widths[i - 1]! : widths.find((w) => w.lengthSq() > 0) ?? new THREE.Vector3(1, 0, 0)).clone();
   const normals = dirs.map((d, i) => d.clone().cross(widths[i]!).normalize());
   for (let i = 1; i < normals.length; i++) if (normals[i]!.dot(normals[i - 1]!) < -0.01) normals[i]!.negate(), widths[i]!.negate();
-  if (normals[0]!.dot(UP) < -0.01) for (let i = 0; i < normals.length; i++) normals[i]!.negate(), widths[i]!.negate();
+  if (!s.face && normals[0]!.dot(UP) < -0.01) for (let i = 0; i < normals.length; i++) normals[i]!.negate(), widths[i]!.negate();
 
   // Cross-sections at every joint, mitred where two runs meet.
   const frame = (i: number) => {

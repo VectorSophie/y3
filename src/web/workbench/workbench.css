@@ -9,8 +9,8 @@
   --dim: #384887;
   --gold: #ddbb88;
   --time: #ff5a3c;
-  --sans: "IBM Plex Sans KR", "IBM Plex Sans", system-ui, sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --sans: "Pretendard Variable", sans-serif;
+  --mono: "Sarasa Mono K", monospace;
   position: fixed;
   inset: 0;
   background: var(--bg);
