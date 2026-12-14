@@ -1,6 +1,7 @@
 //! Regenerates the icons from the canonical logo (`reference/y3-logo.svg`):
-//! `cargo run -p y3-ide --example icons` (from desktop/). The logo's paths are used as they
-//! are, on a dark tile so its gold and pale blue read on light taskbars and Porcelain.
+//! `cargo run -p y3-ide --example icons` (from desktop/). The logo's shapes are used as they
+//! are, centred by their drawn extent, on a dark tile so its gold and pale blue read on
+//! light taskbars and Porcelain.
 //! Writes ide/assets/y3.ico, ide/assets/y3-128.png and ../public/y3-icon.svg.
 use std::fmt::Write as _;
 
@@ -8,13 +9,14 @@ const TILE: &str = "#000c18"; // Abyss background
 
 /// The logo on a rounded tile; `fill` is the share of the tile the mark's height takes.
 fn tiled(logo: &str, fill: f32, radius: f32) -> String {
-    let paths = &logo[logo.find("<path").expect("paths")..logo.rfind("/>").expect("end") + 2];
-    // The drawn extent of the mark inside its 460-unit view box.
-    let (x0, y0, x1, y1) = (35.0, 32.0, 367.0, 440.0);
-    let s = fill * 460.0 / (y1 - y0);
-    let (tx, ty) = (230.0 - s * (x0 + x1) / 2.0, 230.0 - s * (y0 + y1) / 2.0);
+    let body = &logo[logo.find("<path").expect("paths")..logo.rfind("/>").expect("end") + 2];
+    // The drawn extent of the mark, strokes included, in the logo's own units.
+    let tree = resvg::usvg::Tree::from_str(logo, &Default::default()).expect("logo");
+    let b = tree.root().abs_stroke_bounding_box();
+    let s = fill * 460.0 / b.height();
+    let (tx, ty) = (230.0 - s * (b.left() + b.right()) / 2.0, 230.0 - s * (b.top() + b.bottom()) / 2.0);
     let mut out = String::new();
-    write!(out, r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 460"><title>Y3</title><rect width="460" height="460" rx="{radius}" fill="{TILE}"/><g transform="translate({tx:.2} {ty:.2}) scale({s:.4})">{paths}</g></svg>"#).unwrap();
+    write!(out, r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 460"><title>Y3</title><rect width="460" height="460" rx="{radius}" fill="{TILE}"/><g transform="translate({tx:.2} {ty:.2}) scale({s:.4})">{body}</g></svg>"#).unwrap();
     out
 }
 

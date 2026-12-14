@@ -1,11 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-29 6 460 460" role="img" aria-labelledby="title">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 627 627" role="img" aria-labelledby="title">
   <title id="title">Y3</title>
-  <!-- Cube construction lines -->
-  <path fill="#d4e1e8" d="M35 128 205 32V40L42 132Z M35 177H42V339L163 270V278L46 345 163 412V420L35 346Z"/>
-  <!-- Golden upper edge -->
-  <path fill="#f3a805" d="M205 32 367 130 329 153 205 80Z"/>
-  <!-- Y-shaped structural frame -->
-  <path fill="#d4e1e8" d="M35 128 205 224 367 130V184L229 264V426L205 440 163 416V257L35 182Z"/>
-  <!-- Angular numeral on the right face -->
-  <path fill="#f3a805" d="M367 190V259L352 271 367 283V349L233 430V406L342 340V317L282 280 342 244V205Z"/>
+  <!-- Perimeter bands offset 21.5 units inward, matching the left vertical band. -->
+  <path fill="#d4e1e8" d="M313.5 40 85.5 180V466L306.5 596 338.5 577 338.5 551.995777 306.448964 571.02608 107 453.70316V192.027917L313.5 65.229671Z"/>
+  <!-- Original Y. -->
+  <path fill="#d4e1e8" d="M85.5 180 114.5 191 313.5 304 535 179 535.5 238 339.5 348 338.5 577 306.5 596 280 580.5V341L85.5 228Z"/>
+  <!-- Original dotted interior divisions. -->
+  <path fill="none" stroke="#d4e1e8" stroke-width="15" stroke-linecap="round" stroke-dasharray="0 27" d="M313.5 87V290 M120 445 270 354 M350 362 487 438"/>
+  <!-- Gold is foreground; all straight perimeter segments have the same perpendicular thickness. -->
+  <path fill="#f3a805" d="M313.5 40 535 179 513.703325 191.018299 313.5 65.382804Z"/>
+  <path fill="#f3a805" d="M535 238 536 331.5 490 360 536 387 535.5 463 338.5 578 338.5 553.104787 514.08106 450.60823 514.418859 399.262779 448.374509 360.497617 514.371585 319.608125 513.628527 250.132277Z"/>
 </svg>
