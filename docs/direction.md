@@ -33,21 +33,30 @@ nothing here overrides `v2-space-and-time.md` unless it says so.
 | Call cells canonically drop their optional full stop | `format/canonical.ts` | needed for the round trip |
 | Spoken arithmetic in copula values (더하기 빼기 곱하기 나누기, now reserved words) | `language/sentence-parser.ts`, `semantics/elaborate.ts` | `tests/v2/spoken-arithmetic.test.ts`, all three engines |
 | Symbol × known integer is linear | `temporal/terms.ts`, `runtime/core.ts` | the M7 test now pins the real boundary: × symbol and ÷ stay UNRESOLVED |
-| Workbench: cells as modules at their coordinates; angular execution and temporal routes; floor slicing; a timetable; in-place editing in an editor shell | `web/workbench/` | `tests/v2/workbench-model.test.ts`, `tests/v2/workbench-pack.test.ts`; screenshots, and enter/edit driven through DOM events |
+| Workbench: cells as cubes at their coordinates; band arrows; floor slicing; a timetable; in-place editing on one canvas | `web/workbench/` | `tests/v2/workbench-model.test.ts`, `tests/v2/workbench-pack.test.ts`; screenshots, and enter/edit driven through DOM events |
 
 **How the workbench maps the program to form** (branch `workbench-composition`; the
-stanza-tile stack and its three compositions are in commit `aa83dfe`).
-- *Cell → module*, at its own column (east), row (south) and floor (up), in Habitat 67's
-  proportions (`massing.ts`): the code's shape is the building's. A blank cell (`·`) is an
-  open frame; VOID, no cell, is absent. Callables stand west of their first caller's row.
-- *Movement* on the west side: walks along the roofs, jumps back on lanes, stairs between
-  floors, calls and returns across corridors. *Time* on a vermilion bus on the east side,
-  from the stating cell back to the settled one: solid when settled, dashed when open, cut
-  for a paradox, ringed when self-caused. Lines keep their width on screen, turn at 90° and
-  45°, end in an arrowhead; hidden parts show faintly through the mass.
-- *Floors* can be sliced (the ones above become outlines). Click selects (the text follows
-  both ways); double-click writes the sentence in place, as an ordinary undoable edit.
-- *Timetable* (after Ibry and Marey) is a panel tab beside output and symbols.
+stanza-tile stack is in `aa83dfe`, the 2:1 carriage massing and editor shell in `a203e49`;
+the target images are `reference/*.png`).
+- *Cell → cube*, at its own column (east), row (south) and floor (up) (`massing.ts`): the
+  code's shape is the building's. Lit tops, dark sides, light edges; at a distance the
+  roofs carry stroke marks, close up the sentence. A blank cell (`·`) is a dot on its
+  floor; VOID, no cell, is absent. Execution coordinates are never moved.
+- *Callables* are set into the composition, not lined up: each is placed, deterministically,
+  in the free position nearest its first caller that does not float or cover a lit roof.
+- *Arrows are bands* (`bands.ts`): extruded strips with a top, dark side faces, sharp
+  folds and a prism head, built as one BufferGeometry. Time is a wide vermilion band that
+  rises above the building from the stating cell to the settled one (dashed when open,
+  fractured for a paradox, ringed when self-caused); execution is a narrower subdued
+  blue band (chevrons on roofs, stair folds between floors, over-routes for jumps).
+- *One canvas* (`canvas-workspace.png`): the structure fills the window; the source is a
+  card on the left, the same document as text; the run is a tick rule along the foot with
+  the vermilion playhead and the threads. Files and commands are in a palette (Ctrl+P);
+  the timetable and symbols are cards (T, palette). Floors can be sliced from the right.
+- *Programs written for space*: `examples/v2/space/` (twin towers with a bridge, Collatz
+  with its odd branch upstairs, a helix of squares).
+- Checked with real input (DevTools Protocol): orbit, zoom, pan, click-select (text
+  follows), double-click edit and rerun, undo, slice, palette.
 
 A skeletal-serpent rendering of the run was explored and shelved (December 2026); its code
 is kept in `web/workbench/creature.ts` and `art/blender/` (the latter targets the old

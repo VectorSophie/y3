@@ -1,0 +1,56 @@
++++
+name = "쌍탑"
++++
+
+# Two towers and a bridge. Fibonacci climbs the west tower, one floor per sum, crosses
+# the bridge to say each term, and comes down the east tower to count. The last term is
+# known before the climbing starts: each crossing says how far it still is.
+⟦ 일층
+    마지막이 다음에서 온다.  ·  ·  ·  ·
+    전항은 0이다.  ·  ·  ·  ·
+    후항은 1이다.  ·  ·  ·  ·
+    횟수는 0이다.  ·  ·  ·  ·
+    여기가 처음이다.  ·  ·  ·  ·
+    위를 본다.  ·  ·  ·  ·
+    끝이다.  마지막을 전으로 보낸다.  마지막은 후항이다.  횟수가 8이 아니면 끝은 처음이다.  서쪽을 본다.
+⟧
+
+    ⟦ 이층
+        ·  ·  ·  ·  ·
+        ·  ·  ·  ·  ·
+        ·  ·  ·  ·  ·
+        ·  ·  ·  ·  ·
+        ·  ·  ·  ·  ·
+        새항은 전항 더하기 후항이다.  ·  ·  ·  ·
+        ·  ·  ·  ·  ·
+    ⟧
+
+        ⟦ 삼층
+            ·  ·  ·  ·  ·
+            ·  ·  ·  ·  ·
+            ·  ·  ·  ·  ·
+            ·  ·  ·  ·  ·
+            ·  ·  ·  ·  ·
+            전항은 후항이다.  ·  ·  ·  ·
+            ·  ·  ·  ·  ·
+        ⟧
+
+            ⟦ 사층
+                ·  ·  ·  ·  ·
+                ·  ·  ·  ·  ·
+                ·  ·  ·  ·  ·
+                ·  ·  ·  ·  ·
+                ·  ·  ·  ·  ·
+                후항은 새항이다.  ·  ·  ·  ·
+                ·  ·  ·  ·  횟수에 1을 더한다.
+            ⟧
+
+                ⟦ 다리
+                    ·  ·  ·  ·  ·
+                    ·  ·  ·  ·  ·
+                    ·  ·  ·  ·  ·
+                    ·  ·  ·  ·  ·
+                    ·  ·  ·  ·  ·
+                    동쪽을 본다.  남은것은 마지막 빼기 후항이다.  남은것을 말한다.  남쪽을 본다.  ·
+                    ·  ·  ·  동쪽을 본다.  아래를 본다.
+                ⟧

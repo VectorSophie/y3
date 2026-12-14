@@ -1,0 +1,31 @@
++++
+name = "우박"
++++
+
+# Collatz from 27. Halving turns west on the ground; tripling climbs to the east wing
+# upstairs and comes back down. The number decides which wing each step walks through.
+⟦ 일층
+    수는 27이다.  ·  ·  ·  ·
+    걸음은 0이다.  ·  ·  ·  ·
+    동쪽을 본다.  ·  남쪽을 본다.  ·  ·
+    ·  ·  여기가 처음이다.  ·  ·
+    ·  ·  나머지는 수학 나머지: 수, 2.  ·  ·
+    ·  ·  나머지가 1이면 위층으로 간다.  ·  ·
+    남쪽을 본다.  수를 2로 나눈다.  서쪽을 본다.  ·  ·
+    동쪽을 본다.  ·  남쪽을 본다.  ·  ·
+    ·  ·  걸음에 1을 더한다.  ·  ·
+    ·  ·  수가 1이 아니면 끝은 처음이다.  ·  ·
+    ·  ·  걸음을 말한다.  ·  ·
+    ·  ·  끝이다.  ·  ·
+⟧
+
+    ⟦ 이층
+        ·  ·  ·  ·  ·
+        ·  ·  ·  ·  ·
+        ·  ·  ·  ·  ·
+        ·  ·  ·  ·  ·
+        ·  ·  ·  ·  ·
+        ·  ·  동쪽을 본다.  수에 3을 곱한다.  남쪽을 본다.
+        ·  ·  ·  ·  수에 1을 더한다.
+        ·  ·  아래층으로 간다.  ·  서쪽을 본다.
+    ⟧

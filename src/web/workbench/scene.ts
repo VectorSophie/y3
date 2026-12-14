@@ -1,25 +1,30 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { Line2 } from "three/examples/jsm/lines/Line2.js";
-import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
-import { ABYSS, buildMassing, caption, type Mass, type Massing } from "./massing";
+import { band, chamfer, clean, dashes, type BandStyle } from "./bands";
+import { ABYSS, GAP, buildMassing, type Mass, type Massing } from "./massing";
 import type { StepView, ThreadView, WorkbenchModel } from "./model";
 
-// The program's space. Movement is drawn as circulation: walking from cell to cell is a
-// line along the modules' roofs; a jump back, a stair to another floor, a call or a
-// return is an angular route on the structures' west side. Temporal relations run on a
-// vermilion bus on the east side, from the step that stated them back to the cell whose
-// value they settled. Routes keep 90° and 45° turns, a constant width on screen and an
-// arrowhead; what a structure hides still shows, faintly, through it.
+// The program's space. Jumps of execution — back to a loop's start, to another floor, into
+// a call — are blue bands that leave a cell, rise just clear of the roofs and come down on
+// the other cell. Temporal relations are vermilion bands that rise above the whole
+// structure and come down on the cell whose value they settled: solid when settled,
+// broken into pieces when left open, fractured for a paradox, with a ring where a cycle
+// closed on itself. A plain step to the next cell is a small chevron on the roofs.
+// Close up the roofs carry their sentences; from afar, strokes and the structures' names.
 
 export type View = "axonometric" | "plan" | "section";
 export type Pick = { plane: string; x: number; y: number };
 
-type Head = { tip: THREE.Vector3; dir: THREE.Vector3; mesh: THREE.Mesh; size: number };
-type Style = { color: number; width: number; opacity?: number; dashed?: boolean; head?: boolean };
+const TIME: BandStyle = { width: 0.34, thick: 0.13, top: 0xe8674d, side: 0x8f3627, head: true };
+const MOVE: BandStyle = { width: 0.1, thick: 0.045, top: 0x4c6aa6, side: 0x263a66, head: true };
+const STEP: BandStyle = { width: 0.08, thick: 0.02, top: 0x5f7fbc, side: 0x263a66, head: true };
+const SIDES = [new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1)];
+
+type Port = { p: THREE.Vector3; out: THREE.Vector3 };
+type Label = { el: HTMLElement; at: THREE.Vector3 };
 
 export class Space {
   readonly renderer: THREE.WebGLRenderer;
@@ -28,14 +33,17 @@ export class Space {
   private readonly controls: OrbitControls;
   private massing: Massing | null = null;
   private readonly routes = new THREE.Group();
-  private heads: Head[] = [];
-  private lineMaterials: LineMaterial[] = [];
+  private readonly layer: HTMLDivElement; // names, over the canvas
+  private labels: Label[] = [];
   private readonly marks: Record<"cursor" | "selection" | "hover", LineSegments2>;
+  private readonly markMaterials: LineMaterial[] = [];
   private model: WorkbenchModel | null = null;
   private step = 0;
   private slice: number | null = null;
   private view: View = "axonometric";
   private selected: Pick | null = null;
+  private close = false;
+  inset = 0; // px on the left covered by the source card
   private tween: { from: THREE.Vector3; to: THREE.Vector3; fromTarget: THREE.Vector3; target: THREE.Vector3; fromZoom: number; zoom: number; start: number } | null = null;
   private raf = 0;
   onSelect: ((pick: Pick) => void) | null = null;
@@ -45,6 +53,8 @@ export class Space {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     host.appendChild(this.renderer.domElement);
+    this.layer = Object.assign(document.createElement("div"), { className: "y3-labels" });
+    host.appendChild(this.layer);
     this.scene.background = new THREE.Color(ABYSS.bg);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
@@ -52,13 +62,15 @@ export class Space {
     this.controls.screenSpacePanning = true;
     this.scene.add(this.routes);
     const mark = (color: number, width: number) => {
-      const m = new LineSegments2(new LineSegmentsGeometry(), this.material(color, width, 1, false, false));
+      const material = new LineMaterial({ color, linewidth: width, worldUnits: false, transparent: true, depthTest: false });
+      this.markMaterials.push(material);
+      const m = new LineSegments2(new LineSegmentsGeometry(), material);
       m.renderOrder = 8;
       m.visible = false;
       this.scene.add(m);
       return m;
     };
-    this.marks = { hover: mark(0x5577bb, 1.2), selection: mark(ABYSS.fg, 2), cursor: mark(ABYSS.gold, 2.6) };
+    this.marks = { hover: mark(0x8fb0e8, 1.2), selection: mark(0xa9c2f0, 2), cursor: mark(ABYSS.gold, 2.8) };
     this.bindPointer();
     this.resize();
     new ResizeObserver(() => this.resize()).observe(host);
@@ -74,6 +86,7 @@ export class Space {
     this.controls.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
+    this.layer.remove();
   }
 
   private resize() {
@@ -82,14 +95,7 @@ export class Space {
     const aspect = w / h;
     Object.assign(this.camera, { left: -aspect * 10, right: aspect * 10, top: 10, bottom: -10 });
     this.camera.updateProjectionMatrix();
-    for (const m of this.lineMaterials) m.resolution.set(w, h);
-  }
-
-  private material(color: number, width: number, opacity: number, dashed: boolean, depthTest: boolean): LineMaterial {
-    const m = new LineMaterial({ color, linewidth: width, worldUnits: false, dashed, dashSize: 0.16, gapSize: 0.11, transparent: true, opacity, depthTest, depthWrite: false });
-    m.resolution.set(this.host.clientWidth || 1, this.host.clientHeight || 1);
-    this.lineMaterials.push(m);
-    return m;
+    for (const m of this.markMaterials) m.resolution.set(w, h);
   }
 
   setModel(model: WorkbenchModel): void {
@@ -98,14 +104,12 @@ export class Space {
     if (this.massing) this.scene.remove(this.massing.root);
     this.massing = buildMassing(model);
     this.scene.add(this.massing.root);
+    this.lod(true);
+    this.name();
     this.setSlice(this.slice);
     this.setStep(Math.min(this.step, model.steps.length));
     this.select(this.selected);
     if (first) this.frame(true);
-  }
-
-  get floors(): { z: number; title: string }[] {
-    return (this.model?.planes ?? []).filter((p) => p.kind === "floor").map((p) => ({ z: p.z, title: p.title }));
   }
 
   // Floors above `z` stand as outlines only, so a lower floor can be read and edited.
@@ -114,191 +118,221 @@ export class Space {
     for (const m of this.massing?.masses.values() ?? []) {
       const cut = z !== null && m.plane.kind === "floor" && m.plane.z > z;
       m.solid.visible = !cut;
-      (m.edges.material as THREE.LineBasicMaterial).opacity = cut ? 0.14 : 0.9;
+      (m.edges.material as THREE.LineBasicMaterial).opacity = cut ? 0.12 : 0.55;
     }
-  }
-
-  private visible(m: Mass) {
-    return m.solid.visible;
+    this.draw();
   }
 
   setStep(step: number): void {
     this.step = step;
     this.draw();
     const s = this.model?.steps[step - 1];
-    this.outline(this.marks.cursor, s ? this.massing?.masses.get(s.plane)?.box(s.x, s.y) ?? null : null);
+    this.outline(this.marks.cursor, s ? this.cellBox(s) : null);
   }
 
   select(pick: Pick | null): void {
     this.selected = pick;
-    this.outline(this.marks.selection, pick ? this.massing?.masses.get(pick.plane)?.box(pick.x, pick.y) ?? null : null);
+    this.outline(this.marks.selection, pick ? this.cellBox(pick) : null);
+  }
+
+  // A cell's outline box: a blank cell is marked flat on its floor, where its dot is.
+  private cellBox(c: { plane: string; x: number; y: number }): THREE.Box3 | null {
+    const m = this.massing?.masses.get(c.plane), b = m?.box(c.x, c.y);
+    if (!m || !b) return null;
+    if (m.plane.cells[c.y]?.[c.x]?.text === null) b.max.y = b.min.y + 0.01;
+    return b;
   }
 
   private outline(mark: LineSegments2, box: THREE.Box3 | null) {
     mark.visible = !!box;
     if (!box) return;
-    const b = box.clone().expandByScalar(0.025);
+    const b = box.clone().expandByScalar(0.02);
     (mark.geometry as LineSegmentsGeometry).fromEdgesGeometry(new THREE.EdgesGeometry(new THREE.BoxGeometry(...b.getSize(new THREE.Vector3()).toArray())));
     mark.position.copy(b.getCenter(new THREE.Vector3()));
   }
 
+  // ---- Names: each structure's, and each floor's at the west edge of its level.
+
+  private name() {
+    this.layer.replaceChildren();
+    this.labels = [];
+    const add = (text: string, at: THREE.Vector3, kind: string) => {
+      const el = Object.assign(document.createElement("div"), { className: `y3-label ${kind}`, textContent: text });
+      this.layer.appendChild(el);
+      this.labels.push({ el, at });
+    };
+    for (const m of this.massing?.masses.values() ?? []) {
+      const b = m.box(0, 0);
+      if (!b) continue;
+      if (m.plane.kind === "callable") add(m.plane.title, new THREE.Vector3(b.min.x, b.max.y, b.min.z), "callable");
+      else {
+        // A floor is named at the west face of its westernmost, then northernmost, sentence.
+        let first: THREE.Box3 | null = null;
+        m.plane.cells.forEach((row, y) => row.forEach((c, x) => {
+          const cb = m.box(x, y)!;
+          if (c.text !== null && (!first || cb.min.x < first.min.x || (cb.min.x === first.min.x && cb.min.z < first.min.z))) first = cb;
+        }));
+        const f = (first ?? b) as THREE.Box3;
+        add(m.plane.title, new THREE.Vector3(f.min.x - 0.1, (f.min.y + f.max.y) / 2, (f.min.z + f.max.z) / 2), "floor");
+      }
+    }
+  }
+
+  private placeLabels() {
+    const w = this.host.clientWidth, h = this.host.clientHeight;
+    for (const l of this.labels) {
+      const v = l.at.clone().project(this.camera);
+      l.el.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px)`;
+    }
+  }
+
+  // Sentences when there is room to read them; their strokes otherwise.
+  private lod(force = false) {
+    const ppu = (this.host.clientHeight * this.camera.zoom) / (this.camera.top - this.camera.bottom);
+    const close = this.close ? ppu > 120 : ppu > 140;
+    if (close === this.close && !force) return;
+    this.close = close;
+    for (const m of this.massing?.masses.values() ?? [])
+      for (const r of m.roofs) {
+        (r.material as THREE.MeshBasicMaterial).map = close ? r.userData.text : r.userData.marks;
+        (r.material as THREE.MeshBasicMaterial).needsUpdate = true;
+      }
+  }
+
   // ---- Routes.
 
-  private polyline(points: THREE.Vector3[], s: Style) {
-    const pts = chamfer(clean(points));
-    if (pts.length < 2) return;
-    if (s.head) {
-      // Stop the line under the arrowhead, so its end does not show past the tip.
-      const tip = pts[pts.length - 1]!, prev = pts[pts.length - 2]!;
-      const dir = tip.clone().sub(prev).normalize();
-      const back = Math.min(tip.distanceTo(prev) * 0.9, 8 * this.worldPerPixel());
-      pts[pts.length - 1] = tip.clone().addScaledVector(dir, -back);
-      this.head(tip, dir, s.color, s.opacity ?? 1, s.width);
-    }
-    const g = new LineGeometry();
-    g.setPositions(pts.flatMap((p) => [p.x, p.y, p.z]));
-    for (const ghost of [true, false]) {
-      const line = new Line2(g, this.material(s.color, ghost ? Math.max(1, s.width * 0.7) : s.width, (s.opacity ?? 1) * (ghost ? 0.25 : 1), !!s.dashed, !ghost));
-      line.computeLineDistances();
-      line.renderOrder = ghost ? 3 : 4;
-      this.routes.add(line);
-    }
-  }
-
-  private head(tip: THREE.Vector3, dir: THREE.Vector3, color: number, opacity: number, width: number) {
-    const geo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(9), 3));
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, side: THREE.DoubleSide }));
-    mesh.renderOrder = 6;
-    mesh.frustumCulled = false;
-    this.heads.push({ tip, dir, mesh, size: 7 + width * 2 });
-    this.routes.add(mesh);
-  }
-
-  private worldPerPixel() {
-    return (this.camera.top - this.camera.bottom) / this.camera.zoom / Math.max(1, this.host.clientHeight);
-  }
-
-  // Arrowheads keep their size on screen and turn to face the camera.
-  private orientHeads() {
-    const wpp = this.worldPerPixel();
-    const view = this.camera.getWorldDirection(new THREE.Vector3());
-    for (const h of this.heads) {
-      let side = h.dir.clone().cross(view);
-      if (side.lengthSq() < 1e-6) side = h.dir.clone().cross(this.camera.up);
-      side.normalize();
-      const L = h.size * wpp, half = h.size * 0.42 * wpp;
-      const base = h.tip.clone().addScaledVector(h.dir, -L);
-      const a = base.clone().addScaledVector(side, half), b = base.clone().addScaledVector(side, -half);
-      const pos = h.mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
-      pos.set([h.tip.x, h.tip.y, h.tip.z, a.x, a.y, a.z, b.x, b.y, b.z]);
-      pos.needsUpdate = true;
-      h.mesh.geometry.computeBoundingSphere();
+  private add(path: THREE.Vector3[], style: BandStyle, ghost = true) {
+    const g = band(path, style);
+    const solid = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true }));
+    solid.renderOrder = 2;
+    this.routes.add(solid);
+    if (ghost) {
+      // What the mass hides still shows, faintly, through it.
+      const through = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: style.top, transparent: true, opacity: style === TIME ? 0.14 : 0.06, depthTest: false, depthWrite: false }));
+      through.renderOrder = 3;
+      this.routes.add(through);
     }
   }
 
   private draw() {
-    for (const o of this.routes.children) {
-      const mesh = o as THREE.Mesh;
-      mesh.geometry?.dispose();
-    }
+    for (const o of this.routes.children) (o as THREE.Mesh).geometry?.dispose();
     this.routes.clear();
-    this.heads = [];
-    for (const m of this.lineMaterials.splice(3)) m.dispose(); // the first three are the marks'
-    const model = this.model, masses = this.massing?.masses;
-    if (!model || !masses) return;
-    const box = (s: StepView) => masses.get(s.plane)?.box(s.x, s.y) ?? null;
-    const west = (b: THREE.Box3) => new THREE.Vector3(b.min.x, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2);
-    const east = (b: THREE.Box3) => new THREE.Vector3(b.max.x, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2);
-    const via = (a: THREE.Vector3, b: THREE.Vector3, x: number) => [a, new THREE.Vector3(x, a.y, a.z), new THREE.Vector3(x, b.y, a.z), new THREE.Vector3(x, b.y, b.z), b];
+    for (const l of this.labels.filter((l) => l.el.classList.contains("count"))) l.el.remove();
+    this.labels = this.labels.filter((l) => !l.el.classList.contains("count"));
+    const model = this.model, massing = this.massing;
+    if (!model || !massing) return;
+    const masses = massing.masses;
+    const live = (plane: string) => masses.get(plane)?.solid.visible ?? false;
+    const filled = new Set([...massing.occupied]);
+    // Floors sliced away are not obstacles.
+    for (const m of masses.values()) if (!m.solid.visible) m.plane.cells.forEach((row, y) => row.forEach((_, x) => filled.delete(`${m.origin.x + x},${m.origin.y + m.plane.z},${m.origin.z + y}`)));
+    const lattice = (s: StepView) => {
+      const m = masses.get(s.plane)!;
+      return new THREE.Vector3(m.origin.x + s.x, m.origin.y + (m.plane.kind === "floor" ? m.plane.z : 0), m.origin.z + s.y);
+    };
+    const free = (v: THREE.Vector3) => !filled.has(`${v.x},${v.y},${v.z}`);
+    let top = 0;
+    for (const k of filled) top = Math.max(top, Number(k.split(",")[1]) + 1);
+    const openAbove = (c: THREE.Vector3) => {
+      for (let y = c.y + 1; y <= top; y++) if (!free(new THREE.Vector3(c.x, y, c.z))) return false;
+      return true;
+    };
+    // Where a band meets a cell: on its roof if nothing stands over it, else on a free side.
+    const port = (c: THREE.Vector3, toward: THREE.Vector3, s: BandStyle): Port => {
+      if (openAbove(c)) return { p: new THREE.Vector3(c.x + 0.5, c.y + 1 - GAP / 2 + s.thick + 0.01, c.z + 0.5), out: new THREE.Vector3(0, 1, 0) };
+      const sides = [...SIDES].sort((a, b) => b.dot(toward) - a.dot(toward));
+      const side = sides.find((d) => free(c.clone().add(d))) ?? sides[0]!;
+      return { p: new THREE.Vector3(c.x + 0.5 + side.x * 0.47, c.y + 0.5, c.z + 0.5 + side.z * 0.47), out: side.clone() };
+    };
+    // The highest roof under a route's way from one column to another.
+    const ceiling = (a: THREE.Vector3, b: THREE.Vector3) => {
+      let h = 0;
+      for (const k of filled) {
+        const [x, y, z] = k.split(",").map(Number) as [number, number, number];
+        const onA = Math.abs(z + 0.5 - a.z) < 0.6 && x + 0.5 >= Math.min(a.x, b.x) - 0.6 && x + 0.5 <= Math.max(a.x, b.x) + 0.6;
+        const onB = Math.abs(x + 0.5 - b.x) < 0.6 && z + 0.5 >= Math.min(a.z, b.z) - 0.6 && z + 0.5 <= Math.max(a.z, b.z) + 0.6;
+        if (onA || onB) h = Math.max(h, y + 1);
+      }
+      return h;
+    };
+    const over = (a: Port, b: Port, height: (h: number) => number, off: number): THREE.Vector3[] => {
+      const a1 = a.p.clone().addScaledVector(a.out, off), b1 = b.p.clone().addScaledVector(b.out, off);
+      const cruise = Math.max(height(ceiling(a1, b1)), a1.y, b1.y);
+      return [a.p, a1, new THREE.Vector3(a1.x, cruise, a1.z), new THREE.Vector3(b1.x, cruise, a1.z), new THREE.Vector3(b1.x, cruise, b1.z), b1, b.p];
+    };
 
     // Execution: each transition the run has made so far, once.
     const seen = new Set<string>();
-    const lanes = new Map<string, number>();
+    let lane = 0;
     for (let i = 1; i < Math.min(this.step, model.steps.length); i++) {
       const a = model.steps[i - 1]!, b = model.steps[i]!;
-      const key = `${a.plane}:${a.x},${a.y}>${b.plane}:${b.x},${b.y}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const A = box(a), B = box(b);
-      if (!A || !B) continue;
-      const adjacent = a.plane === b.plane && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1;
-      if (adjacent && b.jump === null) {
-        // A walk along the roofs, near the module's north-west edges, clear of the text.
-        const roof = A.max.y + 0.01;
-        const p = (c: THREE.Box3) => new THREE.Vector3(c.min.x + 0.09, roof, (c.min.z + c.max.z) / 2);
-        const q = (c: THREE.Box3) => new THREE.Vector3((c.min.x + c.max.x) / 2, roof, c.min.z + 0.08);
-        const [from, to] = a.x === b.x ? [p(A), p(B)] : [q(A), q(B)];
-        this.polyline([from, to], { color: 0x3a5a94, width: 1.6, head: true });
+      const k = `${a.plane}:${a.x},${a.y}>${b.plane}:${b.x},${b.y}`;
+      if (seen.has(k) || !live(a.plane) || !live(b.plane) || b.jump === "return") continue;
+      seen.add(k);
+      const A = lattice(a), B = lattice(b);
+      const d = B.clone().sub(A);
+      if (b.jump === null && Math.abs(d.x) + Math.abs(d.z) === 1 && d.y === 0) {
+        if (!openAbove(A) || !openAbove(B)) continue;
+        const mid = A.clone().add(B).multiplyScalar(0.5).add(new THREE.Vector3(0.5, 1 - GAP / 2 + STEP.thick + 0.012, 0.5));
+        this.add([mid.clone().addScaledVector(d, -0.16), mid.clone().addScaledVector(d, 0.12)], STEP, false);
         continue;
       }
-      const ma = masses.get(a.plane)!, mb = masses.get(b.plane)!;
-      if (a.plane === b.plane || (b.jump === "floor" && ma.plane.kind === "floor" && mb.plane.kind === "floor")) {
-        // A jump back, a recursive call, or a stair: on the west side, one lane each.
-        const k = b.jump === "floor" ? -1 : (lanes.get(a.plane) ?? 0);
-        if (k >= 0) lanes.set(a.plane, k + 1);
-        const x = Math.min(ma.min, mb.min) - (k < 0 ? 0.28 : 0.55 + k * 0.24);
-        this.polyline(via(west(A), west(B), x), { color: ABYSS.fg, width: 2.4, opacity: b.jump === "return" ? 0.5 : 0.9, head: true });
+      if (b.jump === "floor" && d.x === 0 && d.z === 0) {
+        // A stair: up or down a free face of both cells.
+        const side = SIDES.find((s) => free(A.clone().add(s)) && free(B.clone().add(s))) ?? SIDES[0]!;
+        const pa = new THREE.Vector3(A.x + 0.5 + side.x * 0.47, A.y + 0.5, A.z + 0.5 + side.z * 0.47);
+        const pb = new THREE.Vector3(B.x + 0.5 + side.x * 0.47, B.y + 0.5, B.z + 0.5 + side.z * 0.47);
+        this.add([pa, pa.clone().addScaledVector(side, 0.3), pb.clone().addScaledVector(side, 0.3), pb], MOVE);
         continue;
       }
-      // A call or return between structures: across the corridor that separates them.
-      const leftward = (B.min.x + B.max.x) / 2 < (A.min.x + A.max.x) / 2;
-      const pa = leftward ? west(A) : east(A), pb = leftward ? east(B) : west(B);
-      const x = (pa.x + pb.x) / 2 + (b.jump === "return" ? 0.2 : 0);
-      this.polyline(via(pa, pb, x), { color: ABYSS.fg, width: 2.4, opacity: b.jump === "return" ? 0.45 : 0.9, dashed: b.jump === "return", head: true });
+      const toward = d.clone().setY(0).normalize();
+      const path = over(port(A, toward, MOVE), port(B, toward.clone().negate(), MOVE), (h) => h + 0.3 + (lane++ % 4) * 0.22, 0.32);
+      this.add(chamfer(path, 0.25), MOVE);
     }
 
     // Time: each relation once its later step has happened; relations that join the same
-    // two cells the same way are one route with their count.
+    // two cells the same way are one band, with their count.
     const routes = new Map<string, { t: ThreadView; n: number }>();
     for (const t of model.threads) {
       const from = model.steps[t.from - 1], to = model.steps[t.to - 1];
       if (!from || !to || this.step < t.from) continue;
-      const key = `${from.plane}:${from.x},${from.y}>${to.plane}:${to.x},${to.y}:${t.kind}:${t.settled}`;
-      const r = routes.get(key);
+      const k = `${from.plane}:${from.x},${from.y}>${to.plane}:${to.x},${to.y}:${t.kind}:${t.settled}`;
+      const r = routes.get(k);
       if (r) r.n += 1;
-      else routes.set(key, { t, n: 1 });
+      else routes.set(k, { t, n: 1 });
     }
-    const bus = new Map<string, number>();
+    const lanes = new Map<string, number>();
     for (const { t, n } of routes.values()) {
       const from = model.steps[t.from - 1]!, to = model.steps[t.to - 1]!;
-      const A = box(from), B = box(to);
-      if (!A || !B) continue;
-      const lane = t.kind === "mutual" ? `g${t.group}` : `${from.plane}${from.x},${from.y}>${to.plane}${to.x},${to.y}`;
-      if (!bus.has(lane)) bus.set(lane, bus.size);
-      const x = Math.max(masses.get(from.plane)!.max, masses.get(to.plane)!.max) + 0.5 + bus.get(lane)! * 0.26;
-      const path = via(east(A), east(B), x);
-      const style: Style = { color: ABYSS.time, width: 3.4, dashed: !t.settled && t.kind !== "paradox", head: true };
+      if (!live(from.plane) || !live(to.plane)) continue;
+      const A = lattice(from), B = lattice(to);
+      const id = t.kind === "mutual" ? `g${t.group}` : `${A.toArray()}>${B.toArray()}`;
+      if (!lanes.has(id)) lanes.set(id, lanes.size);
+      const toward = B.clone().sub(A).setY(0);
+      if (toward.lengthSq() > 0) toward.normalize();
+      const pa = port(A, toward, TIME), pb = port(B, toward.clone().negate(), TIME);
+      const path = chamfer(over(pa, pb, () => top + 0.7 + lanes.get(id)! * 0.42, 0.45), 0.4);
       if (t.kind === "paradox") {
-        const [first, second] = broken(path);
-        this.polyline(first, { ...style, head: false });
-        this.polyline(second, style);
-      } else this.polyline(path, style);
-      for (const p of [east(A), east(B)]) this.pad(p);
-      if (t.kind === "self") this.ring(east(A).add(new THREE.Vector3(0.18, 0, 0)));
+        // Fractured: cut across its longest run, the far half knocked out of line.
+        const [near, far] = fracture(path);
+        this.add(near, { ...TIME, head: false });
+        this.add(far, TIME);
+      } else if (!t.settled) {
+        const pieces = dashes(path, 0.55, 0.3);
+        pieces.forEach((piece, i) => this.add(piece, { ...TIME, head: i === pieces.length - 1 }));
+      } else this.add(path, TIME);
+      if (t.kind === "self") {
+        // A cycle that caused itself: a ring of band around its cell, above the route.
+        const c = new THREE.Vector3(A.x + 0.5, path[2]!.y + 0.45, A.z + 0.5), r = 0.75;
+        const ring = [0, 1, 2, 3, 4, 5].map((k) => new THREE.Vector3(c.x + Math.cos((k / 6) * Math.PI * 2) * r, c.y, c.z + Math.sin((k / 6) * Math.PI * 2) * r));
+        this.add([...ring, ring[0]!.clone().lerp(ring[1]!, 0.55)], TIME);
+      }
       if (n > 1) {
-        const c = caption(`×${n}`, 0.22, "#ff4b2b");
-        c.rotation.set(0, Math.PI / 2, 0);
-        c.position.set(x + 0.04, (east(A).y + east(B).y) / 2 + 0.2, (A.min.z + A.max.z) / 2);
-        this.routes.add(c);
+        const el = Object.assign(document.createElement("div"), { className: "y3-label count", textContent: `×${n}` });
+        this.layer.appendChild(el);
+        this.labels.push({ el, at: path[3]!.clone().lerp(path[4] ?? path[3]!, 0.5) });
       }
     }
-    this.orientHeads();
-  }
-
-  // Where a temporal route meets a module: a pad on its east face.
-  private pad(p: THREE.Vector3) {
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), new THREE.MeshBasicMaterial({ color: ABYSS.time, side: THREE.DoubleSide }));
-    pad.rotation.y = Math.PI / 2;
-    pad.position.copy(p).add(new THREE.Vector3(0.005, 0, 0));
-    this.routes.add(pad);
-  }
-
-  // Self-caused: a ring where the cycle closed.
-  private ring(c: THREE.Vector3) {
-    const pts = Array.from({ length: 25 }, (_, k) => c.clone().add(new THREE.Vector3(0, Math.sin((k / 24) * Math.PI * 2) * 0.16, Math.cos((k / 24) * Math.PI * 2) * 0.16)));
-    const g = new LineGeometry();
-    g.setPositions(pts.flatMap((p) => [p.x, p.y, p.z]));
-    this.routes.add(new Line2(g, this.material(ABYSS.time, 2.4, 1, false, false)));
   }
 
   // ---- Camera.
@@ -311,17 +345,17 @@ export class Space {
   frame(instant = false) {
     const box = new THREE.Box3();
     for (const m of this.massing?.masses.values() ?? []) {
-      if (!this.visible(m)) continue;
+      if (!m.solid.visible) continue;
       m.plane.cells.forEach((row, y) => row.forEach((_, x) => box.union(m.box(x, y)!)));
     }
     if (box.isEmpty()) box.set(new THREE.Vector3(-5, 0, -5), new THREE.Vector3(5, 5, 5));
-    box.expandByVector(new THREE.Vector3(1.2, 0, 0.3));
+    box.max.y += 1.2; // room for the bands above
     this.fly(box, instant);
   }
 
   private fly(box: THREE.Box3, instant: boolean) {
     const target = box.getCenter(new THREE.Vector3());
-    const dir = (this.view === "plan" ? new THREE.Vector3(0, 1, 0.001) : this.view === "section" ? new THREE.Vector3(1, 0.001, 0) : new THREE.Vector3(1, 0.95, 1.25)).normalize();
+    const dir = (this.view === "plan" ? new THREE.Vector3(0, 1, 0.001) : this.view === "section" ? new THREE.Vector3(1, 0.001, 0) : new THREE.Vector3(1, 0.9, 1.3)).normalize();
     const to = target.clone().addScaledVector(dir, 150);
     const probe = new THREE.Object3D();
     probe.position.copy(to);
@@ -335,11 +369,24 @@ export class Space {
       w = Math.max(w, Math.abs(p.x - c.x));
       h = Math.max(h, Math.abs(p.y - c.y));
     }
-    const zoom = Math.min((this.camera.right - this.camera.left) / 2 / Math.max(0.5, w * 1.08), (this.camera.top - this.camera.bottom) / 2 / Math.max(0.5, h * 1.08));
+    // Fit into the part of the canvas the source card leaves free, and centre there.
+    const width = this.host.clientWidth || 1, free = Math.max(0.4, (width - this.inset) / width);
+    const zoom = Math.min(((this.camera.right - this.camera.left) / 2) * free / Math.max(0.5, w * 1.12), (this.camera.top - this.camera.bottom) / 2 / Math.max(0.5, h * 1.12));
+    const shift = ((this.inset / 2 / width) * (this.camera.right - this.camera.left)) / zoom;
+    // The probe faces the target with +z (an Object3D's lookAt), so its x axis is the camera's left.
+    const right = new THREE.Vector3(-1, 0, 0).applyQuaternion(probe.quaternion);
+    target.addScaledVector(right, -shift);
+    to.addScaledVector(right, -shift);
     this.tween = { from: this.camera.position.clone(), to, fromTarget: this.controls.target.clone(), target, fromZoom: this.camera.zoom, zoom, start: instant ? -1e9 : performance.now() };
   }
 
-  // A module's roof on screen, for an editor laid over it.
+  // Fly to a cell, close enough to read it.
+  focus(pick: Pick) {
+    const b = this.massing?.masses.get(pick.plane)?.box(pick.x, pick.y);
+    if (b) this.fly(b.clone().expandByScalar(1.6), false);
+  }
+
+  // A cell's roof on screen, for an editor laid over it.
   cellRect(plane: string, x: number, y: number): DOMRect | null {
     const b = this.massing?.masses.get(plane)?.box(x, y);
     if (!b) return null;
@@ -359,12 +406,14 @@ export class Space {
     const r = this.renderer.domElement.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
-    const live = [...masses.values()].filter((m) => this.visible(m));
-    const found = ray.intersectObjects(live.map((m) => m.pick))[0];
-    if (!found || found.instanceId === undefined) return null;
-    const key = found.object.userData.plane as string;
-    const cell = masses.get(key)!.cells[found.instanceId]!;
-    return { plane: key, ...cell };
+    const live = [...masses.values()].filter((m: Mass) => m.solid.visible);
+    const hits = ray.intersectObjects(live.map((m) => m.pick)).filter((h) => h.instanceId !== undefined);
+    const cellOf = (h: THREE.Intersection) => ({ plane: h.object.userData.plane as string, ...masses.get(h.object.userData.plane as string)!.cells[h.instanceId!]! });
+    const blank = (h: THREE.Intersection) => { const c = cellOf(h); return masses.get(c.plane)!.plane.cells[c.y]?.[c.x]?.text === null; };
+    // A blank cell's slab lying on a sentence's roof does not hide the sentence.
+    const first = hits[0], solid = hits.find((h) => !blank(h));
+    const found = first && solid && blank(first) && solid.distance - first.distance < 0.5 ? solid : first;
+    return found ? cellOf(found) : null;
   }
 
   private bindPointer() {
@@ -384,7 +433,7 @@ export class Space {
     el.addEventListener("pointermove", (e) => {
       if (e.buttons) return;
       const pick = this.hit(e);
-      this.outline(this.marks.hover, pick ? this.massing?.masses.get(pick.plane)?.box(pick.x, pick.y) ?? null : null);
+      this.outline(this.marks.hover, pick ? this.cellBox(pick) : null);
       el.style.cursor = pick ? "pointer" : "";
     });
   }
@@ -401,7 +450,8 @@ export class Space {
       if (t >= 1) this.tween = null;
     }
     this.controls.update();
-    this.orientHeads();
+    this.lod();
+    this.placeLabels();
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -410,36 +460,17 @@ export class Space {
   }
 }
 
-// Drop repeated points and points on a straight run.
-function clean(points: THREE.Vector3[]): THREE.Vector3[] {
-  const out: THREE.Vector3[] = [];
-  for (const p of points) if (!out.length || out[out.length - 1]!.distanceTo(p) > 1e-4) out.push(p);
-  for (let i = out.length - 2; i > 0; i--) {
-    const a = out[i]!.clone().sub(out[i - 1]!).normalize(), b = out[i + 1]!.clone().sub(out[i]!).normalize();
-    if (a.dot(b) > 0.9999) out.splice(i, 1);
-  }
-  return out;
-}
-
-// Cut every corner at 45°.
-function chamfer(pts: THREE.Vector3[], c = 0.14): THREE.Vector3[] {
-  if (pts.length < 3) return pts;
-  const out = [pts[0]!];
-  for (let i = 1; i < pts.length - 1; i++) {
-    const a = pts[i - 1]!, p = pts[i]!, b = pts[i + 1]!;
-    const k = Math.min(c, a.distanceTo(p) / 2, p.distanceTo(b) / 2);
-    out.push(p.clone().addScaledVector(a.clone().sub(p).normalize(), k), p.clone().addScaledVector(b.clone().sub(p).normalize(), k));
-  }
-  out.push(pts[pts.length - 1]!);
-  return out;
-}
-
-// A paradox: the route is cut across the middle of its longest run.
-function broken(path: THREE.Vector3[]): [THREE.Vector3[], THREE.Vector3[]] {
+// A paradox: the route cut across the middle of its longest run, the far part shifted
+// sideways, out of line with the near one.
+function fracture(path: THREE.Vector3[]): [THREE.Vector3[], THREE.Vector3[]] {
   const pts = clean(path);
   let at = 0;
   for (let i = 1; i < pts.length - 1; i++) if (pts[i]!.distanceTo(pts[i + 1]!) > pts[at]!.distanceTo(pts[at + 1]!)) at = i;
   const a = pts[at]!, b = pts[at + 1]!, dir = b.clone().sub(a).normalize();
-  const mid = a.clone().lerp(b, 0.5), half = Math.min(0.2, a.distanceTo(b) / 4);
-  return [[...pts.slice(0, at + 1), mid.clone().addScaledVector(dir, -half)], [mid.clone().addScaledVector(dir, half), ...pts.slice(at + 1)]];
+  const mid = a.clone().lerp(b, 0.5), half = Math.min(0.22, a.distanceTo(b) / 4);
+  const shift = Math.abs(dir.y) > 0.9 ? new THREE.Vector3(0.18, 0, 0) : new THREE.Vector3(0, 0.22, 0);
+  return [
+    [...pts.slice(0, at + 1), mid.clone().addScaledVector(dir, -half)],
+    [mid.clone().addScaledVector(dir, half).add(shift), ...pts.slice(at + 1).map((p, i, all) => (i < all.length - 1 ? p.clone().add(shift) : p))],
+  ];
 }
