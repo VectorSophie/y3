@@ -6,8 +6,8 @@ One `y3` command, Go-style.
 |---|---|---|
 | `y3 check <file>` | parse, resolve names and modules, type-check | HIR; nothing runs, no CFG |
 | `y3 fmt <file> [-w] [--check] [-p flat\|perspective\|strong]` | canonical text | — |
-| `y3 build <file> [-o out] [--target y3bc\|wasm]` | compile to a bytecode artifact (`docs/v2-bytecode.md`) or a WebAssembly one (`docs/v2-wasm.md`) | verified bytecode |
-| `y3 run <file \| artifact.y3b \| artifact.wasm> [--engine vm\|hir\|wasm] [--record r.y3r \| --replay r.y3r [--force]]` | run; the VM by default, the WASM backend for `.wasm`; record or replay effects (`docs/v2-replay.md`) | — |
+| `y3 build <file> [-o out] [--target y3bc\|wasm]` | compile to a bytecode artifact (`docs/internals/bytecode.md`) or a WebAssembly one (`docs/internals/wasm.md`) | verified bytecode |
+| `y3 run <file \| artifact.y3b \| artifact.wasm> [--engine vm\|hir\|wasm] [--record r.y3r \| --replay r.y3r [--force]]` | run; the VM by default, the WASM backend for `.wasm`; record or replay effects (`docs/spec/replay.md`) | — |
 | `y3 trace <file> [--engine vm\|hir\|wasm]` | run, printing every step | — |
 | `y3 test [paths…] [--engine vm\|hir]` | run every program with a `[test]` table and check it | — |
 | `y3 doc [<file>] [--json] [--std]` | a module's documentation, or the standard library's | — |
@@ -23,7 +23,7 @@ what `y3 build` would write. `--engine hir` runs the HIR interpreter, the refere
 implementation. `--engine wasm` (M9) compiles that bytecode to WebAssembly and runs it
 through the same runtime core; a `.wasm` artifact always runs on it.
 
-Programs that declare foreign libraries (`[foreign]`, `docs/v2-ffi.md`) read them, from
+Programs that declare foreign libraries (`[foreign]`, `docs/spec/ffi.md`) read them, from
 inside the program's directory only, when they are checked, built and run. `y3 test`
 runs each test with its own directory as the library root. M8 keeps it on purpose: the differential tests compare the two engines
 on every fixture and on thousands of generated programs.
@@ -32,8 +32,8 @@ on every fixture and on thousands of generated programs.
 
 Editors do not drive the CLI. They use the library: `editor` in the package
 (`src/editor`), a `ProgramModel` with stable ids, structural edits, undo/redo, source
-maps, builds, runs and semantic services (`docs/v2-editor-model.md`,
-`docs/v2-source-mapping.md`, `docs/v2-lsp-services.md`). Its builds run the same
+maps, builds, runs and semantic services (`docs/internals/editor-model.md`,
+`docs/internals/source-mapping.md`, `docs/internals/lsp-services.md`). Its builds run the same
 pipeline as `y3 build`. The only difference is that the debug map carries each cell's ids
 and the build's revision (Y3BC 3). A plain `y3 build` has no ids and stays
 byte-for-byte reproducible. M10 adds no `y3 model` command: everything it would show is

@@ -25,7 +25,7 @@ import {
 import { observable } from "./compile-helpers";
 import { BAD_ALLOC, BUFFERS, COUNTING, IMPORTS, MATH, SAME } from "./ffi-libraries";
 
-// M9 FFI (docs/v2-ffi.md): 외부 declarations, the C ABI over wasm32, pointers as opaque
+// M9 FFI (docs/spec/ffi.md): 외부 declarations, the C ABI over wasm32, pointers as opaque
 // handles, and every way the boundary can be misused.
 
 const LIBS: Record<string, Uint8Array> = { "math.wasm": MATH, "buf.wasm": BUFFERS, "imports.wasm": IMPORTS, "bad.wasm": BAD_ALLOC, "same.wasm": SAME, "counting.wasm": COUNTING };

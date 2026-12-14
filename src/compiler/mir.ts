@@ -11,7 +11,7 @@ import { formatType, type NumericName, type Type } from "../types/types";
 import type { BodyId, Cfg, CfgNode, Edge, Target } from "./cfg";
 
 // MIR: the spatial CFG with every step's work written out as explicit operations on
-// registers (docs/v2-compiler-pipeline.md §4). Each operation is one call into the
+// registers (docs/internals/compiler-pipeline.md §4). Each operation is one call into the
 // runtime core or one shared evaluation operation, in exactly the order the reference
 // interpreter evaluates HIR. No Korean appears here; sentences live in the debug map.
 //

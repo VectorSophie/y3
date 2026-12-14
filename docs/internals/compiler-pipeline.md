@@ -187,11 +187,11 @@ The two engines differ only in how they find control flow and order work:
 Differential testing (`engine=hir` against `engine=vm`) therefore checks exactly what
 differs: control-flow compilation and evaluation order.
 
-M9 adds a third engine, the WebAssembly backend (`docs/v2-wasm.md`). It compiles the
+M9 adds a third engine, the WebAssembly backend (`docs/internals/wasm.md`). It compiles the
 verified bytecode's blocks to WebAssembly and shares the VM's run loop (`runSteps`) and
 operations (`executeOp`), so it differs from the VM only in where registers live and
 who walks the blocks of a step. Foreign calls, capabilities and replay
-(`docs/v2-ffi.md`, `docs/v2-replay.md`) are also part of the core's one effect path.
+(`docs/spec/ffi.md`, `docs/spec/replay.md`) are also part of the core's one effect path.
 
 ## 6. Optimization boundary
 
@@ -258,7 +258,7 @@ the debug map names the sentence and plane.
    marks, the temporal graph and the trace with optimization on and off, and a planted
    bug that optimizes `bigint` is caught.
 10. **Can malformed bytecode break runtime invariants?** The verifier refuses it before
-    it runs (§ verifier in `docs/v2-bytecode.md`). What remains is guarded inside the VM
+    it runs (§ verifier in `docs/internals/bytecode.md`). What remains is guarded inside the VM
     as an internal error, never a fake program outcome.
 11. **Does source mapping survive every lowering stage?** Yes:
     instruction → block → CFG node → debug map (body, pose, sentence, plane, span). A

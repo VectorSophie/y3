@@ -17,7 +17,7 @@ export type Manifest = {
   // [imports] alias = "path.y3": modules this one uses, by the namespace it calls them.
   // Paths live here so that sentences never contain one.
   readonly imports: ReadonlyMap<string, string>;
-  // [foreign] alias = "libs/math.wasm": foreign libraries (docs/v2-ffi.md), by the
+  // [foreign] alias = "libs/math.wasm": foreign libraries (docs/spec/ffi.md), by the
   // namespace their 외부 declarations use. Relative paths inside the project only.
   readonly foreign: ReadonlyMap<string, string>;
   // [test]: what `y3 test` expects of this program. null when it is not a test.

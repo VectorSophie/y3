@@ -3,7 +3,7 @@
 M3 let a later statement determine an earlier unknown. M4 lets time loop: a value can
 travel from later to earlier, an iteration's end can be equated with its beginning, and
 a value can take part in its own cause. Every cycle is still just more equations in the
-M3 system `A x = b` over the integers (`v2-temporal-core.md`). M4 adds a graph of
+M3 system `A x = b` over the integers (`temporal-core.md`). M4 adds a graph of
 temporal identities and a rule for when each edge closes, not a second solver.
 
 ## The sentences

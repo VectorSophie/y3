@@ -28,9 +28,9 @@ Y3BC 4
 | `callTypes` | the instantiated argument and result types of built-in calls (checked arithmetic and conversions need them) |
 | `edges` | CFG edges: kind, the machine instruction a trace reports, next pose, target |
 | `entries` | where each body starts |
-| `nodes` | **the debug map**: per CFG node, its body, full pose, sentence, plane and source span; (v3) `ids`, the stable identities of its cell when an editor model built it (`docs/v2-source-mapping.md`) |
+| `nodes` | **the debug map**: per CFG node, its body, full pose, sentence, plane and source span; (v3) `ids`, the stable identities of its cell when an editor model built it (`docs/internals/source-mapping.md`) |
 | `blocks` | per block, its node, whether the node's step starts there, `code` (instructions) and `end` (terminator) |
-| `libraries` | (v2) foreign libraries: alias, project-relative path, **sha256** (`docs/v2-ffi.md`) |
+| `libraries` | (v2) foreign libraries: alias, project-relative path, **sha256** (`docs/spec/ffi.md`) |
 | `foreign` | (v2) 외부 declarations: id, library, name, symbol, FFI parameter and result types, `pure`, `frees` |
 | `revision` | (v3) the editor model's `ProgramRevision` the artifact was built from, or `null` |
 
@@ -200,7 +200,7 @@ ids and a null revision, so plain builds stay reproducible.
 36–38) for named moments and orderings checked once known; opcodes 0–35 keep their
 numbers. Versions 1–3 are refused with "rebuild from source".
 
-A WebAssembly artifact (`docs/v2-wasm.md`) carries its Y3BC text in a custom section and
+A WebAssembly artifact (`docs/internals/wasm.md`) carries its Y3BC text in a custom section and
 is verified through it.
 
 Version 1 gained its type tables (`typedefs`, typed `bodies`, `types`, `callTypes`) and

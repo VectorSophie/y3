@@ -25,7 +25,7 @@ export interface EvalEnv {
   output(value: Value, newline: boolean): void;
   // Any other effect, with concrete arguments, through the host.
   effect(target: Callable & { kind: "effect" }, args: readonly ConcreteValue[], types: CallTypes): ConcreteValue;
-  // A call across the FFI boundary, with concrete arguments (docs/v2-ffi.md).
+  // A call across the FFI boundary, with concrete arguments (docs/spec/ffi.md).
   foreign(id: string, args: readonly ConcreteValue[]): ConcreteValue;
   // A value needed now: concrete, or the environment stops (it throws).
   now(value: Value, purpose: string): ConcreteValue;

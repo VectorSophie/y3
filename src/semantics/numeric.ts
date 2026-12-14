@@ -3,7 +3,7 @@ import { integerRange, isFloat, isInteger, type NumericName, type Type } from ".
 import { RuntimeFault } from "./fault";
 
 // Y3 arithmetic: one definition of every numeric operation, by operation and operand
-// type (docs/v2-runtime-model.md §1). Fixed-width integers are checked, never wrapped;
+// type (docs/spec/runtime-model.md §1). Fixed-width integers are checked, never wrapped;
 // floats are IEEE 754 at their width. Any later backend must agree with this module.
 
 export class NumericFault extends RuntimeFault {}
@@ -68,7 +68,7 @@ export function order(op: OrderOp, a: ConcreteValue, b: ConcreteValue): boolean 
   return op === "lt" ? x < y : op === "le" ? x <= y : op === "gt" ? x > y : x >= y;
 }
 
-// An explicit conversion to `target` (docs/v2-runtime-model.md §1.3).
+// An explicit conversion to `target` (docs/spec/runtime-model.md §1.3).
 export function convert(target: NumericName, value: ConcreteValue): ConcreteValue {
   if (isFloat(target)) {
     const width = target === "f32" ? 32 : 64;

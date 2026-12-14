@@ -1,7 +1,7 @@
 import type { CellId, NodeId } from "../ir/identity";
 import type { ProgramModel } from "./model";
 
-// The model's invariants (docs/v2-editor-model.md), checked through the public queries
+// The model's invariants (docs/internals/editor-model.md), checked through the public queries
 // only. Returns the violations; tests and the mutation fuzzer assert it is empty after
 // every edit, undo and redo.
 export function modelViolations(model: ProgramModel): string[] {

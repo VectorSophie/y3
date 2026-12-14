@@ -2,7 +2,7 @@
 
 > **Since M7** `Int` is gone: integer literals are `i64` by default, temporal integers
 > are `bigint`, and a temporal value is `bigint` or `Text`. See
-> `docs/v2-runtime-model.md`. This document describes M5 as it was built.
+> `docs/spec/runtime-model.md`. This document describes M5 as it was built.
 
 M5 puts a typed semantic layer between Korean and execution. This layer is Y3's
 equivalent of a compiler's HIR. Every later subsystem targets it: callable planes,
@@ -71,7 +71,7 @@ The two systems share no variables. They meet in exactly one rule:
 
 > **A temporal value has type bigint or Text.** These are the two sorts the temporal solver
 > knows: bigint goes into the integer matrix, Text into unification. (M5 said `Int`; M7
-> made the unbounded integer explicit, `docs/v2-runtime-model.md` §1.8.)
+> made the unbounded integer explicit, `docs/spec/runtime-model.md` §1.8.)
 
 A `미정`, a channel or a `끝의` read of a Bool is refused at check (`Y3Y004`). The
 temporal solver is unchanged.

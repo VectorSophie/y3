@@ -105,7 +105,7 @@ equations with text or with themselves.
 
 ## Later milestones
 
-Temporal cycles (M4) are described in `v2-temporal-cycles.md`. They add channels
+Temporal cycles (M4) are described in `temporal-cycles.md`. They add channels
 (`다음에서 온다`, `전으로 보낸다`), the fixed point `처음은 끝이었다`, and the time anchors
 `처음의` and `끝의`, all as equations in the same system.
 

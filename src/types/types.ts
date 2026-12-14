@@ -132,7 +132,7 @@ export const LIST: TypeDef = { kind: "opaque", name: "List", params: ["T"] };
 export const MAP: TypeDef = { kind: "opaque", name: "Map", params: ["K", "V"] };
 export const SET: TypeDef = { kind: "opaque", name: "Set", params: ["T"] };
 export const FILE: TypeDef = { kind: "opaque", name: "File", params: [] };
-// A pointer foreign code returned (docs/v2-ffi.md): opaque, never built or looked inside.
+// A pointer foreign code returned (docs/spec/ffi.md): opaque, never built or looked inside.
 export const FOREIGN: TypeDef = { kind: "opaque", name: "Foreign", params: [] };
 
 // Ordinary errors are values: the standard library reports them with these.

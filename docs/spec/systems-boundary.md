@@ -2,7 +2,7 @@
 
 M9 gives Y3 a controlled way out: foreign code, a WebAssembly backend, capabilities
 and replay. Each one is a boundary, and this document says what holds on each side.
-It is the design gate; `docs/v2-ffi.md`, `docs/v2-wasm.md` and `docs/v2-replay.md`
+It is the design gate; `docs/spec/ffi.md`, `docs/internals/wasm.md` and `docs/spec/replay.md`
 describe the parts.
 
 ```
@@ -103,7 +103,7 @@ semantics.
 operations (one import per MIR operation kind, plus step and terminator services). For
 the program: the Host's capabilities (stdout, stdin, filesystem, clock, foreign
 libraries). A host that does not provide a capability reports it denied, and the
-program sees that at the call that needed it (§ capabilities in `docs/v2-ffi.md`).
+program sees that at the call that needed it (§ capabilities in `docs/spec/ffi.md`).
 
 **10. What guarantees stop at the FFI boundary?**
 - Whether the foreign code computes what its name says.
@@ -129,7 +129,7 @@ binaries, and a dependency that cannot run in a browser. A wasm32 module compile
 (`clang --target=wasm32 -nostdlib -Wl,--no-entry`) has a precisely specified C ABI, loads
 with the standard `WebAssembly` API in Node *and* in browsers, and is sandboxed by
 construction. Native libraries are deferred, behind the same `ForeignHost` interface
-(`docs/v2-ffi.md`).
+(`docs/spec/ffi.md`).
 
 **The WASM backend compiles Y3BC to WebAssembly and imports the runtime core.** The
 alternatives were:
@@ -155,10 +155,10 @@ meaning is not changed in place: a v1 artifact is refused with "rebuild from sou
 
 | Part | Code | Reference |
 |---|---|---|
-| foreign functions | `language/declarations.ts` (`외부`), `semantics/program.ts` (`declareForeign`), `runtime/ffi.ts`, `runtime/wasm-binary.ts` | `docs/v2-ffi.md` |
-| capabilities, events, replay | `stdlib/host.ts`, `runtime/core.ts` (`external`), `runtime/payload.ts`, `tools/replay.ts`, `tools/sha256.ts` | `docs/v2-replay.md` |
-| WebAssembly backend | `compiler/wasm.ts`, `runtime/wasm-host.ts`, `runtime/vm.ts` (`runSteps`, `executeOp`) | `docs/v2-wasm.md` |
-| Y3BC 2 | `compiler/bytecode.ts` (`loadForeign`), `compiler/verify-types.ts` (`foreign`) | `docs/v2-bytecode.md` |
+| foreign functions | `language/declarations.ts` (`외부`), `semantics/program.ts` (`declareForeign`), `runtime/ffi.ts`, `runtime/wasm-binary.ts` | `docs/spec/ffi.md` |
+| capabilities, events, replay | `stdlib/host.ts`, `runtime/core.ts` (`external`), `runtime/payload.ts`, `tools/replay.ts`, `tools/sha256.ts` | `docs/spec/replay.md` |
+| WebAssembly backend | `compiler/wasm.ts`, `runtime/wasm-host.ts`, `runtime/vm.ts` (`runSteps`, `executeOp`) | `docs/internals/wasm.md` |
+| Y3BC 2 | `compiler/bytecode.ts` (`loadForeign`), `compiler/verify-types.ts` (`foreign`) | `docs/internals/bytecode.md` |
 
 ## Security audit
 
@@ -175,7 +175,7 @@ meaning is not changed in place: a v1 artifact is refused with "rebuild from sou
 | foreign results outside their type | range-checked; null pointers refused | "a result outside its declared type is an ABI violation" |
 | WASM capability escape | a compiled program imports only module `y3`; the `.wasm` must equal the compilation of its verified bytecode | `wasm.test.ts`: "code that is not the compilation of its bytecode is refused" |
 | replay tampering | header, JSON, integrity hash (corruption detection, not authentication), program hash; every replayed result decoded defensively and checked against the effect's type; divergence stops the run | `replay.test.ts`: "refuses truncated, tampered…", "a forged log … cannot hand the program a value outside its type" |
-| untrusted Y3BC + FFI | the three guards in `docs/v2-bytecode.md` (loader, type verifier, runtime) | `ffi.test.ts` "FFI: hostile bytecode" |
+| untrusted Y3BC + FFI | the three guards in `docs/internals/bytecode.md` (loader, type verifier, runtime) | `ffi.test.ts` "FFI: hostile bytecode" |
 | denied capabilities | `external` checks before acting; denied file operations return `Err(PermissionDenied)`, others FAULT | "a denied file system…", "a denied clock or stdin…", "a host that denies ffi" |
 
 Not defended: a foreign function that never returns hangs the run (no step limit inside
@@ -223,7 +223,7 @@ a barrier".
 
 **7. Is there one effect-ordering implementation?** Yes: `external` and `commit` in
 `runtime/core.ts`. Standard library effects, foreign calls, WASM imports and replay all go
-through them (`docs/v2-replay.md`, effect ordering audit).
+through them (`docs/spec/replay.md`, effect ordering audit).
 
 **8. Does WASM duplicate runtime semantics?** No. Its imports call `executeOp` and
 `executeTest`; its run loop is `runSteps`; both are the VM's (`runtime/vm.ts`,

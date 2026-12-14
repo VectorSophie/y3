@@ -3,7 +3,7 @@ import type { Capability } from "../stdlib/host";
 import { CAPABILITIES } from "../stdlib/host";
 import { sha256 } from "./sha256";
 
-// The replay artifact (docs/v2-replay.md): a recorded run's committed effects, bound to
+// The replay artifact (docs/spec/replay.md): a recorded run's committed effects, bound to
 // the exact program that made them.
 //
 //   Y3REPLAY 1

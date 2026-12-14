@@ -5,7 +5,7 @@ import { parseSentence } from "../language/sentence-parser";
 
 const sentenceKey = (text: string) => JSON.stringify(parseSentence(text).sentence, (k, v) => (k === "lint" ? undefined : typeof v === "bigint" ? `${v}n` : v));
 
-// A document's structure with its identities (docs/v2-editor-model.md). It mirrors the
+// A document's structure with its identities (docs/internals/editor-model.md). It mirrors the
 // layout AST one to one (volume slots, planes, rows, cells, declarations, comments) and
 // adds the ids; it is not a second syntax tree. Text goes to and from it through the
 // existing parser and formatter only.
@@ -194,7 +194,7 @@ export function attach(s: Structure, ast: DocumentAst, owner: { document: Docume
   return { structure: { ...s, planes, declarations }, ast: annotated };
 }
 
-// ---- Reconciliation after a raw text edit (docs/v2-editor-model.md § raw text).
+// ---- Reconciliation after a raw text edit (docs/internals/editor-model.md § raw text).
 
 type Cand = { readonly plane: PlaneId; readonly x: number; readonly y: number; readonly entry: CellEntry };
 

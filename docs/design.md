@@ -3,7 +3,7 @@
 Working notes, not a milestone plan. They record what the implementation actually does
 (checked by running it), what was tried in this pass, what the reference models teach,
 and the decisions that belong to the project owner. Experimental work is marked as such;
-nothing here overrides `v2-space-and-time.md` unless it says so.
+nothing here overrides `spec/space-and-time.md` unless it says so.
 
 ## 1. Where the implementation stands
 

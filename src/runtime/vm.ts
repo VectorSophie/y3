@@ -19,7 +19,7 @@ import type { ProgramOutcome } from "./program-outcome";
 // spatial CFG: the VM follows edges, it does not move a pointer. Every semantic action
 // is a call into the runtime core or a shared evaluation operation, the same ones the
 // HIR interpreter uses, so the VM has no semantics of its own
-// (docs/v2-compiler-pipeline.md §5).
+// (docs/internals/compiler-pipeline.md §5).
 
 // What the debug map says about a CFG node: enough to run it and to report it.
 export type NodeInfo = {

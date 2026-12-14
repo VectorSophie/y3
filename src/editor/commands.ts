@@ -3,7 +3,7 @@ import { parseDocument, PLANE_NAME_PATTERN } from "../language/document-parser";
 import { parseSentence } from "../language/sentence-parser";
 import type { CellEntry, DeclEntry, NewId, PlaneEntry, SlotEntry, Structure } from "./structure";
 
-// Structural edits (docs/v2-editor-model.md § structural commands). A command is data;
+// Structural edits (docs/internals/editor-model.md § structural commands). A command is data;
 // a transaction applies a list of them to a draft and validates once, at the end, so a
 // geometry change that needs several steps (planes are rectangles) is one edit.
 
@@ -32,7 +32,7 @@ export type Command =
 
 export class EditError extends Error {}
 
-// A sentence for one cell, as the parsers read it (docs/v2-editor-model.md § EditSentence).
+// A sentence for one cell, as the parsers read it (docs/internals/editor-model.md § EditSentence).
 // The document parser decides whether the text is exactly one cell (a bracket or a line
 // break inside a text literal is data; outside one it is structure), and its cell text is
 // the sentence: whitespace is collapsed outside literals only. The sentence parser must

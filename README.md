@@ -111,7 +111,7 @@ npm run y3:dev -- trace examples/v2/space/tower.y3        # every step and its e
 ```
 
 The `y3` command also checks, formats, builds bytecode or WebAssembly, and prints the
-typed IR, CFG and MIR (`npm run y3:dev -- --help`; `docs/v2-toolchain.md`).
+typed IR, CFG and MIR (`npm run y3:dev -- --help`; `docs/toolchain.md`).
 
 **Native IDE (Windows).** Needs Node and Rust; the toolchain is pinned.
 
@@ -136,7 +136,7 @@ Keys in the viewport: `t` theme, `e` explode, `i` isolate a floor, `s` section,
 | Abyss and Porcelain | Time ribbons route over buildings in arches; repeated visits (×n) are not drawn natively |
 | | The VS Code view draws no ribbons and is not re-tested against the current bridge; future-dependent branching is not built |
 
-Open questions and the reasoning behind the current design are in `docs/direction.md`.
+Open questions and the reasoning behind the current design are in `docs/design.md`.
 
 ## Repository
 

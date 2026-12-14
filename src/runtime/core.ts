@@ -185,7 +185,7 @@ function at(c: Coordinate): string {
 export const CALL_ENTRY: Pose = { position: { x: 0, y: 0, z: 0 }, orientation: { forward: "south", up: "up" } };
 
 // replay: the events of a recorded run. Effects then return their recorded results
-// instead of acting, and stdout must match what was recorded (docs/v2-replay.md).
+// instead of acting, and stdout must match what was recorded (docs/spec/replay.md).
 export type RunOptions = { readonly maxSteps?: number; readonly host?: Host; readonly replay?: readonly HostEvent[] };
 
 // Effects that change the outside world; every other built-in effect only observes it.

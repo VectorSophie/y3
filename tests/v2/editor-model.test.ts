@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EditError, modelViolations, ProgramModel, type CellId, type DocumentId, type PlaneId } from "../../src/editor";
 import { compileProgram, loadDocument, semanticKey } from "../../src/v2";
 
-// M10: the editor model (docs/v2-editor-model.md). Identity, structural edits,
+// M10: the editor model (docs/internals/editor-model.md). Identity, structural edits,
 // transactions, undo/redo, source maps and the links to HIR, MIR and traces.
 
 const SOURCE = `+++

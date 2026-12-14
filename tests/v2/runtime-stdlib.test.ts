@@ -541,7 +541,7 @@ describe("documentation", () => {
   it("lists every built-in callable, by source spelling and id", async () => {
     const { CALLABLES } = await import("../../src/v2");
     const { readRepoFile } = await import("./helpers");
-    const doc = readRepoFile("docs/v2-standard-library.md");
+    const doc = readRepoFile("docs/spec/standard-library.md");
     for (const c of CALLABLES) {
       expect(doc, c.id).toContain(`\`${c.namespace} ${c.name}\` | \`${c.id}\``);
     }
@@ -632,8 +632,8 @@ describe("the temporal boundary is documented consistently", () => {
     for (const file of files) {
       for (const [i, line] of readRepoFile(file).split("\n").entries()) expect(stale.test(line), `${file}:${i + 1}: ${line}`).toBe(false);
     }
-    expect(readRepoFile("docs/v2-runtime-model.md")).toContain("**A temporal value is `bigint` or `Text`.**");
-    expect(readRepoFile("docs/v2-language-core.md")).toContain("Temporal values are `bigint` or `Text`");
+    expect(readRepoFile("docs/spec/runtime-model.md")).toContain("**A temporal value is `bigint` or `Text`.**");
+    expect(readRepoFile("docs/spec/language-core.md")).toContain("Temporal values are `bigint` or `Text`");
     expect(errors(["x는 미정이다.", "x는 1.5였다.", "끝이다."])[0]).toContain("must be bigint or Text");
   });
 });

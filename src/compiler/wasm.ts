@@ -3,7 +3,7 @@ import { readsOf, termReads } from "./optimize";
 import { BytecodeError, moduleOf, type Loaded } from "./bytecode";
 import { encodeModule, I, leb, readCustomSection, WasmFormatError, type FuncType, type ValType } from "../runtime/wasm-binary";
 
-// The WebAssembly backend (docs/v2-wasm.md). Verified Y3BC becomes one WebAssembly
+// The WebAssembly backend (docs/internals/wasm.md). Verified Y3BC becomes one WebAssembly
 // function, `step(block) → block`: the blocks of every step, dispatched by a br_table,
 // with the registers as externref locals and branches inside a step as WASM control flow.
 // Everything semantic is an import from the runtime core (one per MIR operation kind, and

@@ -4,7 +4,7 @@ import type { ConcreteValue } from "../semantics/values";
 import { FLOAT_TYPES, INTEGER_TYPES, prim } from "../types/types";
 import { namespace, T } from "./core";
 
-// 변환: the only way a number changes type (docs/v2-runtime-model.md §1.3). One
+// 변환: the only way a number changes type (docs/spec/runtime-model.md §1.3). One
 // callable per target type, from any numeric type: [y는 변환 i64: x].
 export const CONVERT: Callable[] = namespace(
   "std.convert",

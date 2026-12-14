@@ -4,7 +4,7 @@ import { arrayOf, BOOL, named, prim, sliceOf, TEXT, UNIT_TYPE, type Type } from 
 import { sha256 } from "../tools/sha256";
 import { formatFuncType, readInterface, sameType, WasmFormatError, type FuncType, type ValType } from "./wasm-binary";
 
-// Foreign calls (docs/v2-ffi.md). A foreign library is a WebAssembly module following the
+// Foreign calls (docs/spec/ffi.md). A foreign library is a WebAssembly module following the
 // wasm32 C ABI, instantiated with no imports: it can reach its own memory and nothing else.
 // An 외부 declaration states one exported function's signature in FFI types; this file
 // maps those to Y3 types and to wasm types, and runs calls across the boundary.

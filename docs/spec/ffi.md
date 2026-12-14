@@ -2,7 +2,7 @@
 
 Y3 calls C code through the wasm32 C ABI. A foreign library is a WebAssembly module,
 compiled from C (or anything that targets wasm32), and instantiated with **no imports**:
-its own linear memory is all it can reach. `docs/v2-systems-boundary.md` explains the
+its own linear memory is all it can reach. `docs/spec/systems-boundary.md` explains the
 choice. This document is the reference.
 
 ```

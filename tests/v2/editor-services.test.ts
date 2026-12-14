@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EditorServices, modelViolations, ProgramModel, RenameError, type CellId, type DocumentId, type PlaneId } from "../../src/editor";
 
-// M10 semantic services (docs/v2-lsp-services.md): every answer comes from the compiler's
+// M10 semantic services (docs/internals/lsp-services.md): every answer comes from the compiler's
 // resolution of names, never from searching text.
 
 const SOURCE = `⟦

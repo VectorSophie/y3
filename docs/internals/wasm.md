@@ -2,12 +2,12 @@
 
 `y3 build --target wasm` compiles a program to a `.wasm` artifact; `y3 run program.wasm`
 and `y3 run program.y3 --engine wasm` run it. The design gate
-(`docs/v2-systems-boundary.md`) chose this backend's shape: compile what is control flow,
+(`docs/spec/systems-boundary.md`) chose this backend's shape: compile what is control flow,
 import what is semantics.
 
 ## What is compiled
 
-The input is **verified Y3BC** (`docs/v2-bytecode.md`), not source: the backend sits
+The input is **verified Y3BC** (`docs/internals/bytecode.md`), not source: the backend sits
 behind the same loader and type verifier as the VM. `compiler/wasm.ts`, `compileWasm`,
 emits one function:
 

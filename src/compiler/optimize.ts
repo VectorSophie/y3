@@ -3,7 +3,7 @@ import type { ConcreteValue } from "../semantics/values";
 import type { Mir, MirBlock, MirOp, MirTerminator, Reg } from "./mir";
 import { prim, type Type } from "../types/types";
 
-// MIR optimizations (docs/v2-compiler-pipeline.md §6). They rewrite registers inside one
+// MIR optimizations (docs/internals/compiler-pipeline.md §6). They rewrite registers inside one
 // step and nothing else: no node, edge, cell, orientation, noun, temporal operation,
 // built-in call or branch test is ever removed, moved or merged.
 //

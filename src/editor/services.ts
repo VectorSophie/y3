@@ -13,7 +13,7 @@ import { renameTypeIn } from "../format/canonical";
 import { documentStandardLibrary } from "../tools/doc";
 import { callablePlane, EditError, hirNodes, type Command, type ProgramModel } from "./model";
 
-// Editor services (docs/v2-lsp-services.md): definition, references, rename, hover,
+// Editor services (docs/internals/lsp-services.md): definition, references, rename, hover,
 // completion and semantic tokens. Each one reads the model and its current build: names
 // are resolved by the compiler's own results (HIR noun ids, callable ids, declared
 // types), never by searching text.

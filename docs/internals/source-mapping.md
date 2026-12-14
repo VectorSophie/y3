@@ -2,7 +2,7 @@
 
 How an authored cell is found again at every stage: in the text, in typed HIR, in MIR and
 bytecode, and in a run. Every link is a table built from structured data, keyed by the
-stable ids of `docs/v2-editor-model.md`. Nothing is recovered from coordinates, line
+stable ids of `docs/internals/editor-model.md`. Nothing is recovered from coordinates, line
 numbers or human-readable strings.
 
 ```
@@ -88,7 +88,7 @@ step, frame, position and `CellIds`:
 | `value` | Define, Assign, Read, Resolve | effects; def-use records (`versions`) |
 | `call` | Call, Return | effects |
 | `temporal` | Constraint, Promise, Receive, Send, RetroResolve, SelfCaused, Paradox, Unresolved | effects |
-| `io` | Stdout, Stdin, FileRead, FileWrite, Clock, ForeignCall | host events (`docs/v2-replay.md`), with `resource` |
+| `io` | Stdout, Stdin, FileRead, FileWrite, Clock, ForeignCall | host events (`docs/spec/replay.md`), with `resource` |
 | `diagnostic` | the outcome | the run's outcome |
 
 They add no semantics. Human trace text is rendered from the same entries

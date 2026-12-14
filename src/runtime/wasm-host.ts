@@ -7,7 +7,7 @@ import type { ProgramResult, RunOptions } from "./core";
 import type { Value } from "./evaluate";
 import { executeOp, executeTest, runSteps, truth, VmError, type StepRunner } from "./vm";
 
-// Runs a compiled WebAssembly module (docs/v2-wasm.md). Its imports are the runtime
+// Runs a compiled WebAssembly module (docs/internals/wasm.md). Its imports are the runtime
 // core: each operation runs through executeOp, the VM's own, and the run loop is
 // runSteps, the VM's own. The module holds only control flow and registers.
 

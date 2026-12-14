@@ -1,9 +1,9 @@
 # Y3 v2 — the present-tense core (M2)
 
-M2 makes the rule *present tense executes* real. (M3 has since added `미정이다`, `였다` and `일 것이다`, M4 channels, fixed points and time anchors, and M5 static types, `Bool` and colon calls; see `v2-temporal-core.md`, `v2-temporal-cycles.md` and `v2-typed-core.md`.) This is the complete sentence set it
+M2 makes the rule *present tense executes* real. (M3 has since added `미정이다`, `였다` and `일 것이다`, M4 channels, fixed points and time anchors, and M5 static types, `Bool` and colon calls; see `temporal-core.md`, `temporal-cycles.md` and `typed-core.md`.) This is the complete sentence set it
 accepts. Everything else is either recognised and refused (past and future tense,
 unknowns, channels) or reported as an unknown sentence. The full design is in
-`v2-space-and-time.md`.
+`space-and-time.md`.
 
 ## Values
 

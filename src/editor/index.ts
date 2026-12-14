@@ -1,4 +1,4 @@
-// The editor-facing API (docs/v2-editor-model.md). A future IDE imports only this.
+// The editor-facing API (docs/internals/editor-model.md). A future IDE imports only this.
 export * from "../ir/identity";
 export { ProgramModel, ModelError, EditError, hirNodes, callablePlane } from "./model";
 export type { Command, EditResult, ModelDiagnostic, Build, RunRecord, DocumentView, ModuleView, PlaneView, CellView, Element, HirNode, InstructionId, InstructionView, ModelOptions } from "./model";

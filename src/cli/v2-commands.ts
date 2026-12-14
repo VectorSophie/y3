@@ -57,7 +57,7 @@ function loadOrExit(filePath: string, source = readFileSync(filePath, "utf8")) {
 }
 
 // Imports resolve through the package resolver: local paths relative to the importing
-// file, git imports at the revision y3.lock pins (docs/v2-toolchain.md).
+// file, git imports at the revision y3.lock pins (docs/toolchain.md).
 function modulesFor(filePath: string, mode: "locked" | "update" = "locked") {
   return packageResolver({ root: dirname(resolve(filePath)), mode });
 }
@@ -95,7 +95,7 @@ export function runV2(filePath: string, source: string, options: RunV2Options): 
   // Output is written as the program commits it; a trace prints the run instead.
   const host = nodeHost({ stdin: options.input, write: options.trace ? () => {} : undefined, root: dirname(resolve(filePath)) });
   // Every run has its artifact: the bytecode `y3 build` would write. Its hash is the
-  // program's identity for replay (docs/v2-replay.md).
+  // program's identity for replay (docs/spec/replay.md).
   let artifact: string;
   let execute: (run: RunOptions) => ProgramResult;
   // The WASM backend runs what the bytecode verifier accepted, compiled.

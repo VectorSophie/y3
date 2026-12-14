@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import { dirname, join, posix, relative, resolve } from "node:path";
 import type { ModuleResolver } from "../semantics/program";
 
-// Module resolution for the toolchain (docs/v2-toolchain.md). The language only sees a
+// Module resolution for the toolchain (docs/toolchain.md). The language only sees a
 // ModuleResolver; where modules come from is decided here:
 //
 //   "lib/geometry.y3"                         a local path, relative to the importing file

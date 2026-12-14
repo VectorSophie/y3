@@ -20,7 +20,7 @@ import { attach, canonicalOrder, fromAst, reconcile, slotPlane, StructureError, 
 import { Draft, EditError, type Command } from "./commands";
 import { runEvents, type RuntimeEvent } from "./events";
 
-// The editor-facing program model (docs/v2-editor-model.md). It owns documents and their
+// The editor-facing program model (docs/internals/editor-model.md). It owns documents and their
 // identities, applies edits as transactions, keeps an exact undo history of immutable
 // snapshots, and answers questions by asking the existing compiler and runtime. It never
 // parses Korean, checks types or runs time itself.
@@ -231,7 +231,7 @@ export class ProgramModel {
     this.future = [];
   }
 
-  // The identity sidecar (docs/v2-editor-model.md): internal JSON, versioned.
+  // The identity sidecar (docs/internals/editor-model.md): internal JSON, versioned.
   sidecar(document: DocumentId): string {
     const d = this.doc(document);
     const data: SidecarData = { magic: "Y3MODEL", version: 1, document: d.id, module: d.module, path: d.path, structure: d.structure };

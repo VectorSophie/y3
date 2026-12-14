@@ -28,7 +28,7 @@ export interface Host {
   // nanoseconds from an arbitrary origin.
   nowMillis(): bigint;
   monotonicNanos(): bigint;
-  // Foreign libraries (docs/v2-ffi.md): a library's bytes by its [foreign] path, or null.
+  // Foreign libraries (docs/spec/ffi.md): a library's bytes by its [foreign] path, or null.
   // A host without it cannot run foreign calls.
   loadLibrary?(path: string): Uint8Array | null;
 }

@@ -7,7 +7,7 @@ import { formatFloat } from "../semantics/values";
 // if it parses to exactly the same sentence as the original, and a declaration's or a
 // signature's only if it parses at all (otherwise the text is kept as written).
 
-// `rename`: a type name spelled anew (a semantic rename of a type, docs/v2-lsp-services.md).
+// `rename`: a type name spelled anew (a semantic rename of a type, docs/internals/lsp-services.md).
 type Rename = { readonly from: string; readonly to: string } | undefined;
 let renaming: Rename;
 const typeName = (path: readonly string[]) => (renaming && path.length === 1 && path[0] === renaming.from ? renaming.to : path.join(" "));

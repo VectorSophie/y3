@@ -170,7 +170,7 @@ export function parseTypeDeclaration(text: string): TypeDeclarationAst {
   });
 }
 
-// 외부 declarations (docs/v2-ffi.md): one exported function of a foreign library.
+// 외부 declarations (docs/spec/ffi.md): one exported function of a foreign library.
 //
 //   foreign = "외부" IDENT IDENT "(" [ fparam { "," fparam } ] ")" [ arrow type ] "=" IDENT { attr }
 //   fparam  = IDENT ":" [ "출력" ] type                (* 출력: an out-buffer *)

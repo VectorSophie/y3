@@ -11,7 +11,7 @@ import type { Executable, NodeInfo } from "../runtime/vm";
 import type { BodyId, Edge, Target } from "./cfg";
 import type { Mir, MirBlock, MirOp, MirTerminator } from "./mir";
 
-// Y3 bytecode: MIR in a portable, versioned, verified form (docs/v2-bytecode.md).
+// Y3 bytecode: MIR in a portable, versioned, verified form (docs/internals/bytecode.md).
 // One MIR operation is one instruction: [opcode, operands…]. Constants, patterns, call
 // types and edges live in pools and are referenced by index. The artifact is text: a
 // header line "Y3BC <version>" and one JSON document, written deterministically, so the

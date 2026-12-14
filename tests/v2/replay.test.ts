@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { compileToMir, encodeBytecode, memoryHost, moduleOf, optimizeMir, readReplay, ReplayDivergence, ReplayError, runExecutable, runProgram, writeArtifact, writeReplay, type MemoryHost, type ProgramResult } from "../../src/v2";
 import { column, compileSource, observable } from "./compile-helpers";
 
-// M9 deterministic replay (docs/v2-replay.md): record a run's effects, replay them on any
+// M9 deterministic replay (docs/spec/replay.md): record a run's effects, replay them on any
 // host, and refuse a log that does not belong to the program.
 
 const build = (cells: string[]) => {

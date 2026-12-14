@@ -12,7 +12,7 @@ Kinds:
 - **pure**: a function of its arguments.
 - **output**: stdout. The argument may still be a temporal symbol; the write is held.
 - **effect**: reaches the outside world through the runtime's host, with concrete
-  arguments, and commits when it runs (`docs/v2-runtime-model.md` §6).
+  arguments, and commits when it runs (`docs/spec/runtime-model.md` §6).
 
 In the types below:
 - `T: number`, `T: integer`, `T: float` are bounded type parameters;

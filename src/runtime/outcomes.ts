@@ -1,7 +1,7 @@
 import type { Pose, Coordinate } from "../space/manifest";
 
 // How a run of the spatial machine ends. Later milestones add the temporal outcomes
-// (PARADOX, UNRESOLVED, AMBIGUOUS); see docs/v2-space-and-time.md §6.5.
+// (PARADOX, UNRESOLVED, AMBIGUOUS); see docs/spec/space-and-time.md §6.5.
 
 export type Outcome =
   | { readonly status: "HALT"; readonly steps: number; readonly at: Coordinate } // an END cell ran

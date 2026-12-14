@@ -3,7 +3,7 @@
 > In space, Y3 moves. In time, Y3 states.
 
 Status: **accepted design**. It is the basis for the v2 implementation, which starts with
-milestone M0 (§13). It supersedes the language model in `history/v2-samchagak.md`; §12 lists
+milestone M0 (§13). It supersedes the language model in `../history/v2-samchagak.md`; §12 lists
 what carries over.
 
 Every program in this document has been traced by hand against the rules stated
@@ -832,9 +832,9 @@ This is search, which is why it stays outside core.
 
 ## 12. Relation to earlier proposals
 
-- **From `history/design-review-v2.md`:** the bug list, the shift-versus-flight fix (now `층`),
+- **From `../history/design-review-v2.md`:** the bug list, the shift-versus-flight fix (now `층`),
   and static checking carry over. Label jumps do not, because cycles replace them.
-- **From `history/v2-samchagak.md`:** Yi Sang naming, 진단 reports, and citing the poems carry
+- **From `../history/v2-samchagak.md`:** Yi Sang naming, 진단 reports, and citing the poems carry
   over. The glyph register, value stack, wings, and `光` rewind are dropped. The mirror
   and the children are future ideas.
 

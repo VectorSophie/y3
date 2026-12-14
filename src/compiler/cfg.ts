@@ -7,7 +7,7 @@ import type { Instruction } from "../runtime/instructions";
 import { nextPose } from "../runtime/movement";
 
 // The spatial CFG: where execution can go, compiled ahead of time
-// (docs/v2-compiler-pipeline.md §2).
+// (docs/internals/compiler-pipeline.md §2).
 //
 // A node is a cell executed in a state: the body, the full pose (position, forward, up)
 // and the stack of open anchors. The same cell can be several nodes. Edges follow from

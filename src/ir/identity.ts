@@ -1,4 +1,4 @@
-// Stable identities of authored program elements (docs/v2-editor-model.md). They are
+// Stable identities of authored program elements (docs/internals/editor-model.md). They are
 // created and kept by the editor model (src/editor); the compiler and runtime only carry
 // them, from the layout AST into provenance, the debug map, bytecode and traces. Nothing
 // below the editor creates, interprets or depends on them.

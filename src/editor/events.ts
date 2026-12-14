@@ -5,7 +5,7 @@ import type { ProgramResult, ProgramTraceEntry } from "../runtime/core";
 import type { HostEvent } from "../ir/callables";
 import { showValue } from "../semantics/values";
 
-// Structured runtime events for an editor (docs/v2-source-mapping.md § events). They are
+// Structured runtime events for an editor (docs/internals/source-mapping.md § events). They are
 // a view of a run's trace, effects and host events, each tied to the authored cell that
 // produced it: no editor ever parses a trace string. This layer adds no semantics: every
 // event is one the runtime already reported.

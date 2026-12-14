@@ -278,7 +278,7 @@ export function compileProgram(ast: DocumentAst, space: Space, options: CompileO
     }
   };
 
-  // 외부 declarations: the unsafe boundary (docs/v2-ffi.md). Each library is read now, so
+  // 외부 declarations: the unsafe boundary (docs/spec/ffi.md). Each library is read now, so
   // its hash is pinned in the program and every declaration is checked against the
   // library's real exports before anything runs.
   const foreign = new Map<ForeignId, ForeignDecl>();
@@ -468,7 +468,7 @@ export function compileProgram(ast: DocumentAst, space: Space, options: CompileO
 
 const isForeign = (text: string) => text === FOREIGN_KEYWORD || text.startsWith(`${FOREIGN_KEYWORD} `);
 
-// What an FFI type may be (docs/v2-ffi.md § types): by-value scalars, Text and byte
+// What an FFI type may be (docs/spec/ffi.md § types): by-value scalars, Text and byte
 // buffers (borrowed), Foreign pointers, and out-buffers.
 function ffiParam(t: TypeAst, out: boolean): FfiParam {
   const u8 = (e: TypeAst) => e.kind === "name" && e.path.length === 1 && e.path[0] === "u8" && e.args.length === 0;

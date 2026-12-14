@@ -1,6 +1,6 @@
 // A small WebAssembly binary reader and writer (core spec 1.0 + reference types), shared
-// by the FFI (which checks a foreign library's real export signatures, docs/v2-ffi.md),
-// the WASM backend (docs/v2-wasm.md), and tests that assemble tiny libraries by hand.
+// by the FFI (which checks a foreign library's real export signatures, docs/spec/ffi.md),
+// the WASM backend (docs/internals/wasm.md), and tests that assemble tiny libraries by hand.
 
 export type ValType = "i32" | "i64" | "f32" | "f64" | "externref";
 export type FuncType = { readonly params: readonly ValType[]; readonly results: readonly ValType[] };

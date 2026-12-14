@@ -200,8 +200,8 @@ nothing else.
 | `editor/structure.ts` | a document's structure with ids, aligned one to one with the layout AST; `fromAst`, `toAst`, `attach` (ids onto a fresh parse), `reconcile` (raw text) |
 | `editor/commands.ts` | the structural commands and the transaction draft that validates them |
 | `editor/model.ts` | `ProgramModel`: lifecycle, transactions, history, builds, runs, source maps, queries |
-| `editor/events.ts` | structured runtime events (`docs/v2-source-mapping.md`) |
-| `editor/services.ts` | definition, references, rename, hover, completion, semantic tokens (`docs/v2-lsp-services.md`) |
+| `editor/events.ts` | structured runtime events (`docs/internals/source-mapping.md`) |
+| `editor/services.ts` | definition, references, rename, hover, completion, semantic tokens (`docs/internals/lsp-services.md`) |
 | `editor/invariants.ts` | `modelViolations`: every invariant below, through the public queries |
 
 Queries: `documents`, `getDocument`, `getModule`, `getPlane`, `getCell`, `cellAt(plane, x, y)`,
@@ -370,4 +370,4 @@ The review also found that `EditSentence` collapsed whitespace with a regex over
 whole sentence, which changed text literals (`"a  b"` became `"a b"`), and that a raw
 bracket ban rejected valid literals. Both were replaced by the parser-aware rule above.
 The rename check compared error counts, which misses one error fixed while another is
-made; it now compares errors by owner (below and in `docs/v2-lsp-services.md`).
+made; it now compares errors by owner (below and in `docs/internals/lsp-services.md`).

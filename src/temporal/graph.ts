@@ -1,5 +1,5 @@
 // The temporal constraint graph: what values must relate across time
-// (docs/v2-compiler-pipeline.md §3). It is a record kept beside the spatial CFG, never
+// (docs/internals/compiler-pipeline.md §3). It is a record kept beside the spatial CFG, never
 // inside it: the runtime extends it as either engine runs, through the same calls to the
 // one temporal store. It solves nothing.
 

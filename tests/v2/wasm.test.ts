@@ -4,7 +4,7 @@ import { column, compileSource, observable, runHir, runVm, runWasmEngine, wasmAr
 import { fixtures } from "./helpers";
 import { ORIENTATIONS, prng, randomCallee, randomGrid, renderProgram } from "./program-generator";
 
-// M9: the WebAssembly backend (docs/v2-wasm.md) is the same language as the HIR
+// M9: the WebAssembly backend (docs/internals/wasm.md) is the same language as the HIR
 // interpreter and the VM: everything observable is equal, temporal causality included.
 
 const same = (source: string, maxSteps?: number, stdin?: string) => {

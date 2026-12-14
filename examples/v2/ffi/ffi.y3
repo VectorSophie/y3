@@ -9,7 +9,7 @@ name = "외부호출"
 output = ["42", "1.4142135623730951", "9", "[7, 8, 9, 10]", "2"]
 +++
 
-# Foreign calls (docs/v2-ffi.md): two wasm32 C ABI libraries.
+# Foreign calls (docs/spec/ffi.md): two wasm32 C ABI libraries.
 ⟦
     x는 씨 더하기: 40i32, 2i32
     x를 말한다.
