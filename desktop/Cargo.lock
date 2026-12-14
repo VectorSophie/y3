@@ -8327,8 +8327,10 @@ name = "y3-ide"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "embed-resource",
  "gpui-kit",
  "pollster",
+ "resvg",
  "serde_json",
  "wgpu 27.0.1",
  "windows 0.62.2",

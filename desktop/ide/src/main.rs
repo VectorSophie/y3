@@ -55,6 +55,7 @@ struct Space {
     frame: (f32, f32), // mesh ms, draw ms (CPU: build, encode, submit, present)
     frames: std::collections::VecDeque<Instant>,
     fitted: bool,
+    about: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -88,6 +89,7 @@ impl Space {
             frame: (0.0, 0.0),
             frames: Default::default(),
             fitted: false,
+            about: false,
             _subscriptions: subs,
         };
         this.refresh(cx);
@@ -352,6 +354,8 @@ impl Space {
                 self.display.t = if k == "[" { t.saturating_sub(1).max(1) } else { (t + 1).min(n) };
             }
             "f" => self.fitted = false,
+            "f1" => self.about = !self.about,
+            "escape" => self.about = false,
             "delete" => {
                 if let Some(c) = self.display.selected.and_then(|i| self.scene.cubes.get(i)) {
                     let kind = if e.keystroke.modifiers.shift { "void" } else { "blank" };
@@ -517,10 +521,43 @@ impl Render for Space {
                                     .text_color(muted)
                                     .child(div().text_color(warn).child(message))
                                     .child(hud),
-                            ),
+                            )
+                            .children(self.about.then(|| about(&self.theme))),
                     )),
             )
     }
+}
+
+// F1: what this is, on a plate like the HUD's (see the note there).
+fn about(t: &Theme) -> impl IntoElement {
+    static LOGO: std::sync::LazyLock<Arc<Image>> =
+        std::sync::LazyLock::new(|| Arc::new(Image::from_bytes(ImageFormat::Png, include_bytes!("../assets/y3-128.png").to_vec())));
+    let ink = Hsla::from(rgb(t.maths));
+    div()
+        .absolute()
+        .top(px(16.))
+        .right(px(16.))
+        .w(px(300.))
+        .p(px(14.))
+        .rounded(px(6.))
+        .bg(Hsla::from(rgb(t.bg)))
+        .border_1()
+        .border_color(ink.opacity(0.25))
+        .text_color(ink)
+        .text_size(px(13.))
+        .flex()
+        .gap(px(12.))
+        .child(img(LOGO.clone()).size(px(56.)).flex_none())
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(3.))
+                .child(div().text_size(px(15.)).child(format!("Y3 {}", env!("CARGO_PKG_VERSION"))))
+                .child("Korean sentences, executed as architecture in space and time.")
+                .child(div().opacity(0.7).child("MIT · GPUI (gpui-kit) and wgpu · Pretendard, Sarasa Mono K (OFL)"))
+                .child(div().opacity(0.7).child("F1 or Esc to close")),
+        )
 }
 
 fn main() {

@@ -1,0 +1,27 @@
+// The executable's icon (resource 1 is also what GPUI gives the window and the taskbar)
+// and its version information. Y3_VERSION comes from build.rs.
+1 ICON "assets/y3.ico"
+
+1 VERSIONINFO
+FILEVERSION 0,1,0,0
+PRODUCTVERSION 0,1,0,0
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "ProductName", "Y3"
+      VALUE "FileDescription", "Y3 IDE"
+      VALUE "ProductVersion", Y3_VERSION
+      VALUE "FileVersion", Y3_VERSION
+      VALUE "OriginalFilename", "y3-ide.exe"
+      VALUE "LegalCopyright", "MIT License"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

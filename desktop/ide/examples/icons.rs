@@ -1,0 +1,60 @@
+//! Regenerates the icons from the canonical logo (`reference/y3-logo.svg`):
+//! `cargo run -p y3-ide --example icons` (from desktop/). The logo's paths are used as they
+//! are, on a dark tile so its gold and pale blue read on light taskbars and Porcelain.
+//! Writes ide/assets/y3.ico, ide/assets/y3-128.png and ../public/y3-icon.svg.
+use std::fmt::Write as _;
+
+const TILE: &str = "#000c18"; // Abyss background
+
+/// The logo on a rounded tile; `fill` is the share of the tile the mark's height takes.
+fn tiled(logo: &str, fill: f32, radius: f32) -> String {
+    let paths = &logo[logo.find("<path").expect("paths")..logo.rfind("/>").expect("end") + 2];
+    // The drawn extent of the mark inside its 460-unit view box.
+    let (x0, y0, x1, y1) = (35.0, 32.0, 367.0, 440.0);
+    let s = fill * 460.0 / (y1 - y0);
+    let (tx, ty) = (230.0 - s * (x0 + x1) / 2.0, 230.0 - s * (y0 + y1) / 2.0);
+    let mut out = String::new();
+    write!(out, r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 460"><title>Y3</title><rect width="460" height="460" rx="{radius}" fill="{TILE}"/><g transform="translate({tx:.2} {ty:.2}) scale({s:.4})">{paths}</g></svg>"#).unwrap();
+    out
+}
+
+fn png(svg: &str, size: u32) -> Vec<u8> {
+    let tree = resvg::usvg::Tree::from_str(svg, &Default::default()).expect("svg");
+    let mut map = resvg::tiny_skia::Pixmap::new(size, size).unwrap();
+    let k = size as f32 / 460.0;
+    resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(k, k), &mut map.as_mut());
+    map.encode_png().unwrap()
+}
+
+fn main() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let logo = std::fs::read_to_string(root.join("reference/y3-logo.svg")).expect("reference/y3-logo.svg");
+    // Small sizes give the mark more of the tile, so its strokes survive.
+    let at = |size: u32| match size {
+        ..=16 => tiled(&logo, 0.94, 60.0),
+        ..=32 => tiled(&logo, 0.88, 76.0),
+        _ => tiled(&logo, 0.80, 92.0),
+    };
+    // ICO with PNG entries (Windows Vista and later).
+    let sizes = [16u32, 20, 24, 32, 40, 48, 64, 256];
+    let images: Vec<Vec<u8>> = sizes.iter().map(|&n| png(&at(n), n)).collect();
+    let mut ico = vec![0, 0, 1, 0];
+    ico.extend((sizes.len() as u16).to_le_bytes());
+    let mut offset = 6 + 16 * sizes.len() as u32;
+    for (n, data) in sizes.iter().zip(&images) {
+        let b = if *n >= 256 { 0 } else { *n as u8 };
+        ico.extend([b, b, 0, 0, 1, 0, 32, 0]);
+        ico.extend((data.len() as u32).to_le_bytes());
+        ico.extend(offset.to_le_bytes());
+        offset += data.len() as u32;
+    }
+    for data in &images {
+        ico.extend(data);
+    }
+    let assets = root.join("desktop/ide/assets");
+    std::fs::create_dir_all(&assets).unwrap();
+    std::fs::write(assets.join("y3.ico"), ico).unwrap();
+    std::fs::write(assets.join("y3-128.png"), png(&at(128), 128)).unwrap();
+    std::fs::write(root.join("public/y3-icon.svg"), at(64)).unwrap();
+    println!("icons written for sizes {sizes:?}");
+}

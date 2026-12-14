@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-29 6 460 460" role="img" aria-labelledby="title">
+  <title id="title">Y3</title>
+  <!-- Cube construction lines -->
+  <path fill="#d4e1e8" d="M35 128 205 32V40L42 132Z M35 177H42V339L163 270V278L46 345 163 412V420L35 346Z"/>
+  <!-- Golden upper edge -->
+  <path fill="#f3a805" d="M205 32 367 130 329 153 205 80Z"/>
+  <!-- Y-shaped structural frame -->
+  <path fill="#d4e1e8" d="M35 128 205 224 367 130V184L229 264V426L205 440 163 416V257L35 182Z"/>
+  <!-- Angular numeral on the right face -->
+  <path fill="#f3a805" d="M367 190V259L352 271 367 283V349L233 430V406L342 340V317L282 280 342 244V205Z"/>
+</svg>
