@@ -1,0 +1,31 @@
++++
+name = "예고탑"
++++
+
+# A tower that announces its height before it is built. The ground floor says the total
+# of the storeys, a value only the top floor can know; each floor adds its own number on
+# the way up, and the top floor marks the moment the building is finished.
+⟦ 일층
+    총합은 다음 완공 때의 합이다.
+    총합을 말한다.
+    합은 1이다.
+    위층으로 간다.
+⟧
+
+    ⟦ 이층
+        ·
+        ·
+        ·
+        합에 2를 더한다.
+        위층으로 간다.
+    ⟧
+
+        ⟦ 삼층
+            ·
+            ·
+            ·
+            ·
+            합에 3을 더한다.
+            이때가 완공이다.
+            끝이다.
+        ⟧

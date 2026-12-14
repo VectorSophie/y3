@@ -3,9 +3,10 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
-import { band, chamfer, clean, dashes, type BandStyle } from "./bands";
+import { band, type BandStyle } from "./bands";
 import { ABYSS, GAP, buildMassing, type Mass, type Massing } from "./massing";
-import type { StepView, ThreadView, WorkbenchModel } from "./model";
+import type { StepView, WorkbenchModel } from "./model";
+import { middle, routes } from "./routes";
 
 // The program's space. Jumps of execution — back to a loop's start, to another floor, into
 // a call — are blue bands that leave a cell, rise just clear of the roofs and come down on
@@ -18,12 +19,10 @@ import type { StepView, ThreadView, WorkbenchModel } from "./model";
 export type View = "axonometric" | "plan" | "section";
 export type Pick = { plane: string; x: number; y: number };
 
-const TIME: BandStyle = { width: 0.42, thick: 0.085, top: 0xe8674d, side: 0x8f3627, head: true };
+const TIME: BandStyle = { width: 0.42, thick: 0.085, top: 0xdf634e, side: 0x7d3226, head: true };
 const MOVE: BandStyle = { width: 0.11, thick: 0.03, top: 0x4c6aa6, side: 0x263a66, head: true };
 const STEP: BandStyle = { width: 0.08, thick: 0.015, top: 0x5f7fbc, side: 0x263a66, head: true };
-const SIDES = [new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1)];
 
-type Port = { p: THREE.Vector3; out: THREE.Vector3 };
 type Label = { el: HTMLElement; at: THREE.Vector3 };
 
 export class Space {
@@ -208,33 +207,6 @@ export class Space {
     }
   }
 
-  // A jump within one level, laid flat along the gutters between the roofs (where the
-  // roofs' margins meet), from the side of the first cell to the edge of the second; null
-  // where something stands on the way.
-  private gutter(A: THREE.Vector3, B: THREE.Vector3, filled: ReadonlySet<string>): THREE.Vector3[] | null {
-    if (A.y !== B.y) return null;
-    const y = A.y + 1 - GAP / 2 + MOVE.thick + 0.004;
-    const sx = Math.sign(B.x - A.x), sz = Math.sign(B.z - A.z);
-    // Along the column's east gutter (or the row's south one) when the cells share it.
-    const gx = sx === 0 ? A.x + 1 : A.x + (sx > 0 ? 1 : 0);
-    const gz = sz === 0 ? A.z + 1 : B.z + (sz > 0 ? 0 : 1);
-    const pts = sx === 0
-      ? [new THREE.Vector3(gx, y, A.z + 0.5), new THREE.Vector3(gx, y, B.z + 0.5)]
-      : sz === 0
-        ? [new THREE.Vector3(A.x + 0.5, y, gz), new THREE.Vector3(B.x + 0.5, y, gz)]
-        : [new THREE.Vector3(gx, y, A.z + 0.5), new THREE.Vector3(gx, y, gz), new THREE.Vector3(B.x + 0.5, y, gz)];
-    // Nothing may stand on the roofs either side of the way.
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1]!, b = pts[i]!;
-      for (let t = 0; t <= 1.0001; t += 0.25) {
-        const p = a.clone().lerp(b, t);
-        for (const [dx, dz] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]] as const)
-          if (filled.has(`${Math.floor(p.x + dx * 0.98)},${A.y + 1},${Math.floor(p.z + dz * 0.98)}`)) return null;
-      }
-    }
-    return pts;
-  }
-
   private draw() {
     for (const o of this.routes.children) (o as THREE.Mesh).geometry?.dispose();
     this.routes.clear();
@@ -243,7 +215,6 @@ export class Space {
     const model = this.model, massing = this.massing;
     if (!model || !massing) return;
     const masses = massing.masses;
-    const live = (plane: string) => masses.get(plane)?.solid.visible ?? false;
     const filled = new Set([...massing.occupied]);
     // Floors sliced away are not obstacles.
     for (const m of masses.values()) if (!m.solid.visible) m.plane.cells.forEach((row, y) => row.forEach((_, x) => filled.delete(`${m.origin.x + x},${m.origin.y + m.plane.z},${m.origin.z + y}`)));
@@ -251,119 +222,14 @@ export class Space {
       const m = masses.get(s.plane)!;
       return new THREE.Vector3(m.origin.x + s.x, m.origin.y + (m.plane.kind === "floor" ? m.plane.z : 0), m.origin.z + s.y);
     };
-    const free = (v: THREE.Vector3) => !filled.has(`${v.x},${v.y},${v.z}`);
-    let top = 0;
-    for (const k of filled) top = Math.max(top, Number(k.split(",")[1]) + 1);
-    const openAbove = (c: THREE.Vector3) => {
-      for (let y = c.y + 1; y <= top; y++) if (!free(new THREE.Vector3(c.x, y, c.z))) return false;
-      return true;
-    };
-    // Where a band meets a cell: on its roof if nothing stands over it, else on a free side.
-    const port = (c: THREE.Vector3, toward: THREE.Vector3, s: BandStyle): Port => {
-      if (openAbove(c)) return { p: new THREE.Vector3(c.x + 0.5, c.y + 1 - GAP / 2 + s.thick + 0.01, c.z + 0.5), out: new THREE.Vector3(0, 1, 0) };
-      const sides = [...SIDES].sort((a, b) => b.dot(toward) - a.dot(toward));
-      const side = sides.find((d) => free(c.clone().add(d))) ?? sides[0]!;
-      return { p: new THREE.Vector3(c.x + 0.5 + side.x * 0.47, c.y + 0.5, c.z + 0.5 + side.z * 0.47), out: side.clone() };
-    };
-    // The highest roof under a route's way from one column to another.
-    const ceiling = (a: THREE.Vector3, b: THREE.Vector3) => {
-      let h = 0;
-      for (const k of filled) {
-        const [x, y, z] = k.split(",").map(Number) as [number, number, number];
-        const onA = Math.abs(z + 0.5 - a.z) < 0.6 && x + 0.5 >= Math.min(a.x, b.x) - 0.6 && x + 0.5 <= Math.max(a.x, b.x) + 0.6;
-        const onB = Math.abs(x + 0.5 - b.x) < 0.6 && z + 0.5 >= Math.min(a.z, b.z) - 0.6 && z + 0.5 <= Math.max(a.z, b.z) + 0.6;
-        if (onA || onB) h = Math.max(h, y + 1);
-      }
-      return h;
-    };
-    const over = (a: Port, b: Port, height: (h: number) => number, off: number): THREE.Vector3[] => {
-      const a1 = a.p.clone().addScaledVector(a.out, off), b1 = b.p.clone().addScaledVector(b.out, off);
-      const cruise = Math.max(height(ceiling(a1, b1)), a1.y, b1.y);
-      return [a.p, a1, new THREE.Vector3(a1.x, cruise, a1.z), new THREE.Vector3(b1.x, cruise, a1.z), new THREE.Vector3(b1.x, cruise, b1.z), b1, b.p];
-    };
-
-    // Execution: each transition the run has made so far, once.
-    const seen = new Set<string>();
-    let lane = 0;
-    for (let i = 1; i < Math.min(this.step, model.steps.length); i++) {
-      const a = model.steps[i - 1]!, b = model.steps[i]!;
-      const k = `${a.plane}:${a.x},${a.y}>${b.plane}:${b.x},${b.y}`;
-      if (seen.has(k) || !live(a.plane) || !live(b.plane) || b.jump === "return") continue;
-      seen.add(k);
-      const A = lattice(a), B = lattice(b);
-      const d = B.clone().sub(A);
-      if (b.jump === null && Math.abs(d.x) + Math.abs(d.z) === 1 && d.y === 0) {
-        if (!openAbove(A) || !openAbove(B)) continue;
-        const mid = A.clone().add(B).multiplyScalar(0.5).add(new THREE.Vector3(0.5, 1 - GAP / 2 + STEP.thick + 0.012, 0.5));
-        this.add([mid.clone().addScaledVector(d, -0.1), mid.clone().addScaledVector(d, 0.1)], STEP, false);
-        continue;
-      }
-      if (b.jump === "floor" && d.x === 0 && d.z === 0) {
-        // A stair: laid on a free wall of both cells, in the wall's margin, clear of what
-        // the wall says.
-        const side = SIDES.find((s) => free(A.clone().add(s)) && free(B.clone().add(s))) ?? SIDES[0]!;
-        const along = new THREE.Vector3(-side.z, 0, side.x); // the wall's horizontal, toward its right edge
-        const at = (c: THREE.Vector3, y: number) => new THREE.Vector3(c.x + 0.5, y, c.z + 0.5).addScaledVector(side, 0.5 - GAP / 2 + MOVE.thick + 0.004).addScaledVector(along, 0.5 - GAP / 2 - 0.07);
-        const up = B.y > A.y ? 1 : -1;
-        this.add([at(A, A.y + 0.5 - up * 0.3), at(B, B.y + 0.5 + up * 0.2)], { ...MOVE, face: side });
-        continue;
-      }
-      const gutter = this.gutter(A, B, filled);
-      if (gutter) {
-        this.add(gutter, MOVE, false);
-        continue;
-      }
-      const toward = d.clone().setY(0).normalize();
-      const path = over(port(A, toward, MOVE), port(B, toward.clone().negate(), MOVE), (h) => h + 0.22 + (lane++ % 4) * 0.16, 0.32);
-      this.add(chamfer(path, 0.25), MOVE);
-    }
-
-    // Time: each relation once its later step has happened; relations that join the same
-    // two cells the same way are one band, with their count.
-    const routes = new Map<string, { t: ThreadView; n: number }>();
-    for (const t of model.threads) {
-      const from = model.steps[t.from - 1], to = model.steps[t.to - 1];
-      if (!from || !to || this.step < t.from) continue;
-      const k = `${from.plane}:${from.x},${from.y}>${to.plane}:${to.x},${to.y}:${t.kind}:${t.settled}`;
-      const r = routes.get(k);
-      if (r) r.n += 1;
-      else routes.set(k, { t, n: 1 });
-    }
-    const lanes = new Map<string, number>();
-    for (const { t, n } of routes.values()) {
-      const from = model.steps[t.from - 1]!, to = model.steps[t.to - 1]!;
-      if (!live(from.plane) || !live(to.plane)) continue;
-      const A = lattice(from), B = lattice(to);
-      const id = t.kind === "mutual" ? `g${t.group}` : `${A.toArray()}>${B.toArray()}`;
-      if (!lanes.has(id)) lanes.set(id, lanes.size);
-      const toward = B.clone().sub(A).setY(0);
-      if (toward.lengthSq() > 0) toward.normalize();
-      // Time meets a cell on its back (north, else west): the faces the view does not read.
-      const back = (c: THREE.Vector3): Port => {
-        const side = [SIDES[3]!, SIDES[0]!, SIDES[2]!, SIDES[1]!].find((d) => free(c.clone().add(d)));
-        return side ? { p: new THREE.Vector3(c.x + 0.5 + side.x * (0.5 - GAP / 2), c.y + 0.62, c.z + 0.5 + side.z * (0.5 - GAP / 2)), out: side.clone() } : port(c, toward, TIME);
-      };
-      const pa = back(A), pb = back(B);
-      const path = chamfer(over(pa, pb, () => top + 0.7 + lanes.get(id)! * 0.42, 0.45), 0.4);
-      if (t.kind === "paradox") {
-        // Fractured: cut across its longest run, the far half knocked out of line.
-        const [near, far] = fracture(path);
-        this.add(near, { ...TIME, head: false });
-        this.add(far, TIME);
-      } else if (!t.settled) {
-        const pieces = dashes(path, 0.55, 0.3);
-        pieces.forEach((piece, i) => this.add(piece, { ...TIME, head: i === pieces.length - 1 }));
-      } else this.add(path, TIME);
-      if (t.kind === "self") {
-        // A cycle that caused itself: a ring of band around its cell, above the route.
-        const c = new THREE.Vector3(A.x + 0.5, path[2]!.y + 0.45, A.z + 0.5), r = 0.75;
-        const ring = [0, 1, 2, 3, 4, 5].map((k) => new THREE.Vector3(c.x + Math.cos((k / 6) * Math.PI * 2) * r, c.y, c.z + Math.sin((k / 6) * Math.PI * 2) * r));
-        this.add([...ring, ring[0]!.clone().lerp(ring[1]!, 0.55)], TIME);
-      }
-      if (n > 1) {
-        const el = Object.assign(document.createElement("div"), { className: "y3-label count", textContent: `×${n}` });
+    const live = (plane: string) => masses.get(plane)?.solid.visible ?? false;
+    for (const r of routes({ model, step: this.step, lattice, filled, live })) {
+      const style = r.style === "time" ? TIME : r.style === "move" ? MOVE : STEP;
+      this.add(r.points, { ...style, head: r.head, ...(r.face ? { face: r.face } : {}) }, r.ghost);
+      if (r.thread && r.thread.n > 1 && r.part !== "ring" && r.part !== "near" && (r.part !== "dash" || r.head)) {
+        const el = Object.assign(document.createElement("div"), { className: "y3-label count", textContent: `×${r.thread.n}` });
         this.layer.appendChild(el);
-        this.labels.push({ el, at: path[3]!.clone().lerp(path[4] ?? path[3]!, 0.5) });
+        this.labels.push({ el, at: middle(r.points) });
       }
     }
   }
@@ -501,19 +367,4 @@ export class Space {
   get debug() {
     return { camera: this.camera, controls: this.controls, massing: this.massing };
   }
-}
-
-// A paradox: the route cut across the middle of its longest run, the far part shifted
-// sideways, out of line with the near one.
-function fracture(path: THREE.Vector3[]): [THREE.Vector3[], THREE.Vector3[]] {
-  const pts = clean(path);
-  let at = 0;
-  for (let i = 1; i < pts.length - 1; i++) if (pts[i]!.distanceTo(pts[i + 1]!) > pts[at]!.distanceTo(pts[at + 1]!)) at = i;
-  const a = pts[at]!, b = pts[at + 1]!, dir = b.clone().sub(a).normalize();
-  const mid = a.clone().lerp(b, 0.5), half = Math.min(0.22, a.distanceTo(b) / 4);
-  const shift = Math.abs(dir.y) > 0.9 ? new THREE.Vector3(0.18, 0, 0) : new THREE.Vector3(0, 0.22, 0);
-  return [
-    [...pts.slice(0, at + 1), mid.clone().addScaledVector(dir, -half)],
-    [mid.clone().addScaledVector(dir, half).add(shift), ...pts.slice(at + 1).map((p, i, all) => (i < all.length - 1 ? p.clone().add(shift) : p))],
-  ];
 }

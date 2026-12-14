@@ -4,7 +4,7 @@ import * as THREE from "three";
 // straight runs, folded sharply at every corner, given a thickness, and ended with a
 // wide triangular head. On level runs the strip lies flat; where the route climbs or
 // drops it folds up about its width, like card. Faces are flat colours: the upper face
-// light, the edges and underside dark, so the band reads as an object with depth.
+// and underside light, the edges dark, so the band reads as an object with depth.
 
 export type BandStyle = {
   readonly width: number;
@@ -43,10 +43,11 @@ export function band(path: THREE.Vector3[], s: BandStyle): THREE.BufferGeometry 
   const widths: THREE.Vector3[] = dirs.map((d) => (Math.hypot(d.x, d.z) > 1e-3 ? new THREE.Vector3(d.z, 0, -d.x).normalize() : new THREE.Vector3()));
   for (let i = 0; i < widths.length; i++) if (widths[i]!.lengthSq() === 0 && s.face) widths[i] = s.face.clone().cross(dirs[i]!).normalize();
   for (let i = 0; i < widths.length; i++) if (widths[i]!.lengthSq() === 0) widths[i] = (widths[i - 1]?.lengthSq() ? widths[i - 1]! : widths.find((w) => w.lengthSq() > 0) ?? new THREE.Vector3(1, 0, 0)).clone();
+  // A card folds about its width: the width axis never reverses from one run to the next
+  // (a reversal would pinch the band to nothing at the joint). Both broad faces take the
+  // light colour, so it does not matter which one a fold turns upward.
+  for (let i = 1; i < widths.length; i++) if (widths[i]!.dot(widths[i - 1]!) < 0) widths[i]!.negate();
   const normals = dirs.map((d, i) => d.clone().cross(widths[i]!).normalize());
-  for (let i = 1; i < normals.length; i++) if (normals[i]!.dot(normals[i - 1]!) < -0.01) normals[i]!.negate(), widths[i]!.negate();
-  if (!s.face && normals[0]!.dot(UP) < -0.01) for (let i = 0; i < normals.length; i++) normals[i]!.negate(), widths[i]!.negate();
-
   // Cross-sections at every joint, mitred where two runs meet.
   const frame = (i: number) => {
     const a = Math.max(0, i - 1), b = Math.min(dirs.length - 1, i);
@@ -62,7 +63,7 @@ export function band(path: THREE.Vector3[], s: BandStyle): THREE.BufferGeometry 
   for (let i = 0; i < sections.length - 1; i++) {
     const a = sections[i]!, b = sections[i + 1]!;
     quad(a.tl, a.tr, b.tr, b.tl, top);
-    quad(a.br, a.bl, b.bl, b.br, side);
+    quad(a.br, a.bl, b.bl, b.br, top);
     quad(a.bl, a.tl, b.tl, b.bl, side);
     quad(a.tr, a.br, b.br, b.tr, side);
   }
@@ -76,7 +77,7 @@ export function band(path: THREE.Vector3[], s: BandStyle): THREE.BufferGeometry 
     const l = base.clone().add(w), r = base.clone().sub(w);
     const lb = l.clone().sub(n), rb = r.clone().sub(n), eb = end.clone().sub(n);
     tri(l, r, end, top);
-    tri(rb, lb, eb, side);
+    tri(rb, lb, eb, top);
     quad(l, lb, eb, end, side);
     quad(end, eb, rb, r, side);
     quad(r, rb, lb, l, side);

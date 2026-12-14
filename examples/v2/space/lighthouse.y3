@@ -1,0 +1,31 @@
++++
+name = "등대"
++++
+
+# A lighthouse says how bright it will be before anyone climbs it. Each lap of the stair
+# adds the square of the lap to the light; after the fourth lap the keeper comes down the
+# core and lights the lamp, and only then is the first sentence true.
+⟦ 일층
+    빛은 다음 점등 때의 합이다.  끝이다.  ·  ·
+    빛을 말한다.  합을 말한다.  ·  ·
+    합은 0이다.  이때가 점등이다.  ·  ·
+    수는 0이다.  북쪽을 본다.  ·  ·
+    여기가 처음이다.  ·  ·  ·
+    동쪽을 본다.  수에 1을 더한다.  제곱은 수 곱하기 수이다.  위층으로 간다.
+⟧
+
+    ⟦ 이층
+        ·  ·  ·  ·
+        ·  ·  ·  ·
+        ·  ·  ·  ·
+        ·  수가 4가 아니면 끝은 처음이다.  ·  위층으로 간다.
+        ·  ·  ·  합에 제곱을 더한다.
+        ·  ·  ·  북쪽을 본다.
+    ⟧
+
+        ⟦ 삼층
+            ·  ·  ·  ·
+            ·  ·  ·  ·
+            ·  ·  ·  ·
+            ·  아래를 본다.  ·  서쪽을 본다.
+        ⟧
