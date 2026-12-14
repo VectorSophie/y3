@@ -1,0 +1,20 @@
+{
+  "name": "y3-space",
+  "displayName": "Y3 Space",
+  "description": "A .y3 file as its building: the same scene the native viewer draws, from the TypeScript runtime.",
+  "version": "0.0.1",
+  "publisher": "y3",
+  "license": "MIT",
+  "engines": { "vscode": "^1.80.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:y3"],
+  "contributes": {
+    "languages": [{ "id": "y3", "extensions": [".y3"] }],
+    "customEditors": [{
+      "viewType": "y3.space",
+      "displayName": "Y3 Space",
+      "selector": [{ "filenamePattern": "*.y3" }],
+      "priority": "option"
+    }]
+  }
+}

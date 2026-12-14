@@ -1,0 +1,3 @@
+[workspace]
+members = ["scene", "ide"]
+resolver = "3"

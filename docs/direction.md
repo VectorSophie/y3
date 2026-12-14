@@ -75,35 +75,26 @@ the target images are `reference/*.png`).
   `S = ∅` and `|S| > 1` are kept distinct from UNRESOLVED and SELF_CAUSED.
 - *Layout*: three arrangements (글 / 짜임 / 공간, Ctrl+1/2/3) share one canvas.
 
-**Desktop host** (experiments in `C:\Workspace\y3-desktop`, its own git repo; nothing in
-this repo depends on it). The TypeScript core stays as it is. `bridge/bridge.ts` serves it
-as a stdio process: one JSON source in, one scene out (cubes, band triangles, typeset
-display lists, line and column).
+**Desktop: GPUI** (decided 2026-12-15; `desktop/`, see its README). The TypeScript core
+stays as it is; `desktop/bridge` serves it over stdio (scene, face inscriptions, floors,
+routes, solver systems, spatial edits). `desktop/scene` (y3-scene) builds the meshes and
+draws them with wgpu, MSAA and a depth buffer, into whatever texture a host gives it.
+`desktop/ide` (y3-ide) hosts it beside gpui-kit's editor through DirectComposition, with
+no per-frame readback. Porcelain is the default; `reference/native-lighthouse-porcelain.png`
+is the canonical look.
 
-| Host | What ran | Editing (Korean IME, undo) | Whole process tree, balance.y3 | Notes |
-|---|---|---|---|---|
-| GPUI (gpui-kit 0.13, gpui 0.3) `y3-space` | gpui-kit code editor beside a viewport painted with GPUI paths: cubes, bands, STIX outlines, Pretendard runs; orbit, pan, zoom levels, picking moves the caret, edits rerun | yes (composition through the 2-beolsik IME; undo is one composition step at a time) | 214 MB (app 133 + bridge 71); 29.8 MB exe including fonts | needs Rust ≥ 1.100 (gpui-macros); painter-sorted polygons, no depth buffer; Apache-2.0 |
-| RSCode 1.150 (VS Code on GPUI, extensions on Bun) | `y3-vscode` custom editor, unchanged | yes, the native editor | 780 MB, of which 393 MB is six WebView2 processes | webviews are WebView2, so the view itself gains nothing from the native shell; restores layouts aggressively; Apache-2.0 |
-| VSCodium 1.143 | the same extension | yes | about 1.2–1.3 GB | reference behaviour; MIT |
-| Floem (Lapce's toolkit), `syntax-editor` example | built and run, not ported | yes; undo removes the composed word in one step | 290 MB (debug) | MIT; renders with wgpu (vello/vger) on Windows, Linux and macOS, and exports its wgpu device publicly, so a 3-D pass sharing it is plausible (untested) |
+The comparison that decided it (release builds, same bridge and scene, process tree with
+the bridge):
 
-- **Verdict.** RSCode's advantage is the shell's memory and start-up. A Y3 view inside it is
-  still a browser.
-- **The GPUI route** is the only one where the building is drawn natively. It already edits,
-  picks and reruns on real runtime data.
-- **What it lacks:**
-  - depth-buffered 3-D (the polygons are sorted, not depth-tested);
-  - texture-mapped faces (it paints only roof inscriptions);
-  - the web workbench's routing.
+| Host | Viewport | Memory | Notes |
+|---|---|---|---|
+| GPUI (gpui-kit, gpui-fast 0.1.22) | DComp visual under the window; HUD and input in GPUI's deferred layer above it | 320–390 MB | Apache-2.0; text drawn onto the overlay's transparent pixels composites additively, so overlays need a plate |
+| Floem | pre-pass hook in vger's frame (a 28-line patch), window transparent | 440–490 MB | MIT; needs the renderer patch to stay applied |
 
-  On a wgpu surface inside GPUI: gpui 0.3 composites external surfaces only on macOS
-  (`CVPixelBuffer`). On Windows the options are:
-  - render offscreen with wgpu and paint the result as a `RenderImage` each frame, which
-    copies every frame through the CPU;
-  - build on one of the `gpui-wgpu` forks, which replace GPUI's own renderer.
-- **Floem** is the alternative to watch if GPUI's surface story stays macOS-only.
-- **Qt** (LGPL-3 or commercial, C++, with Qt Quick 3D) was not tried. It would be the
-  heaviest change of toolchain.
+RSCode and VSCodium (the extension in a webview) were 0.8–1.3 GB and still a browser view.
+Floem, the earlier painter-sorted GPUI viewer and the comparison tooling are on the branch
+`archive/desktop-experiments`. The web workbench and the VS Code extension
+(`desktop/vscode`) remain secondary ways to use Y3.
 
 A skeletal-serpent rendering of the run was explored and shelved (December 2026); its code
 is kept in `web/workbench/creature.ts` and `art/blender/` (the latter targets the old
@@ -183,8 +174,9 @@ Recommendations first; none of these is implemented beyond what §2 lists.
   - Four or more threads crowd above a small building.
   - Timetable and timeline labels are not typeset yet.
   - Stanza packing is not offered as a reading projection yet.
-- **Desktop.** The host is open (Q3 unresolved). The GPUI viewer's bands are simple
-  over-routes, not the web workbench's routed bands.
+- **Desktop.** Windows only so far (the viewport needs DirectComposition; Linux needs a
+  different surface path). The extension draws no ribbons. Korean IME, high-DPI and frame
+  times in the IDE are not yet measured.
 - **No original RO or OCPRI material was found in the repository.** Identity work so far
   covers ancestry naming, frame ids and visit counts. The owner's material should inform
   the next step rather than invented definitions.

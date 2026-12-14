@@ -15,3 +15,7 @@ Thumbs.db
 .vscode/
 
 *.tsbuildinfo
+
+# Desktop IDE build outputs
+desktop/target/
+desktop/bridge/bridge.mjs

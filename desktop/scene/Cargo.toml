@@ -1,0 +1,20 @@
+[package]
+name = "y3-scene"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+description = "The Y3 architecture for native hosts: the runtime bridge, meshes, a wgpu renderer, camera and picking, independent of any UI toolkit."
+
+[dependencies]
+wgpu = "27"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+bytemuck = { version = "1", features = ["derive"] }
+lyon_tessellation = "1"
+svgtypes = "0.16"
+ttf-parser = "0.25"
+
+[dev-dependencies]
+pollster = "0.4"
+
