@@ -1,13 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-29 6 460 460" role="img" aria-labelledby="title">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" role="img" aria-labelledby="title">
   <title id="title">Y3</title>
-  <!-- Visible cube outline -->
-  <path fill="#d4e1e8" d="M35 128 205 32V40L42 132Z M35 177H42V339L163 412V420L35 346Z"/>
-  <!-- Hidden cube edges, drawn as construction dots -->
-  <path fill="none" stroke="#d4e1e8" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 12" d="M205 82V216 M46 338 160 272 M235 269 335 330 M367 260V283"/>
-  <!-- Golden upper edge -->
-  <path fill="#f3a805" d="M205 32 367 130 329 153 205 80Z"/>
-  <!-- Y-shaped structural frame -->
-  <path fill="#d4e1e8" d="M35 128 205 224 367 130V184L229 264V426L205 440 163 416V257L35 182Z"/>
-  <!-- Angular numeral on the right face -->
-  <path fill="#f3a805" d="M367 190V259L352 271 367 283V349L233 430V406L342 340V317L282 280 342 244V205Z"/>
+  <defs>
+    <clipPath id="cube"><path d="M250 28 438 136.542V353.458L250 462 62 353.458V136.542Z"/></clipPath>
+  </defs>
+  <g clip-path="url(#cube)">
+    <!-- Continuous 32-unit isometric frame. -->
+    <path fill="#d4e1e8" d="M250 28 62 136.542V353.458L250 462V425.05L94 334.983V155.017L250 64.95Z"/>
+    <path fill="#f3a805" d="M250 28 438 136.542 406 155.017 250 64.95Z"/>
+    <!-- Dotted construction edges. -->
+    <path fill="none" stroke="#d4e1e8" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 18" d="M250 82V226 M434 257V281"/>
+    <!-- Face divisions share the principal Y beam width. -->
+    <path fill="none" stroke="#d4e1e8" stroke-width="32" stroke-linejoin="miter" stroke-linecap="square" d="M62 353.458 250 244.916 406 334.983"/>
+    <!-- Angular numeral integrated into the right face. -->
+    <path fill="#f3a805" d="M438 136.542V249L404 269 438 289V353.458L250 462V425.05L406 334.983V307.477L322 259 406 210.503V155.017Z"/>
+    <!-- Main Y. The square-capped ends meet the perimeter without gaps. -->
+    <path fill="none" stroke="#d4e1e8" stroke-width="32" stroke-linejoin="miter" stroke-linecap="square" d="M62 136.542 250 245.084 438 136.542 M250 245.084V462"/>
+  </g>
 </svg>
