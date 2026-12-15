@@ -297,7 +297,7 @@ export function registerV2Commands(cli: Command): void {
 
   cli
     .command("check")
-    .description("check a v2 document: structure, manifest, every sentence, and types")
+    .description("check a document: structure, manifest, every sentence, and types")
     .argument("<file>", "path to a .y3 document")
     .action((filePath: string) => {
       const { program } = compileOrExit(filePath);
@@ -309,7 +309,7 @@ export function registerV2Commands(cli: Command): void {
 
   cli
     .command("ir")
-    .description("print a v2 program's typed IR: one statement per cell, with its types and source position")
+    .description("print a program's typed IR: one statement per cell, with its types and source position")
     .argument("<file>", "path to a .y3 document")
     .action((filePath: string) => {
       const { program } = compileOrExit(filePath);
@@ -318,7 +318,7 @@ export function registerV2Commands(cli: Command): void {
 
   cli
     .command("fmt")
-    .description("print a v2 document in canonical form")
+    .description("print a document in canonical form")
     .argument("<file>", "path to a .y3 document")
     .option("-p, --projection <style>", `depth projection: ${PROJECTIONS.join(" | ")}`, "perspective")
     .option("-w, --write", "rewrite the file in place")

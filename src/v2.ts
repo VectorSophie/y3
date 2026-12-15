@@ -1,7 +1,7 @@
 // Y3 v2. Layers: language (source → AST), space (semantic model), format, container.
-// semantics/ elaborates sentences into the typed IR in ir/ (M5), which types/ checks;
-// runtime/ is the spatial machine (M1) and the interpreter (M2–M5); temporal/ holds
-// symbols, constraints and the solver (M3–M4).
+// semantics/ elaborates sentences into the typed IR in ir/, which types/ checks;
+// runtime/ is the spatial machine and the interpreter; temporal/ holds
+// symbols, constraints and the solver.
 
 export * from "./language/ast";
 export * from "./language/diagnostics";

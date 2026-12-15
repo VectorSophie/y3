@@ -5,7 +5,7 @@ import { nextPose } from "./movement";
 import type { Outcome } from "./outcomes";
 import type { TraceEntry } from "./trace";
 
-// The spatial machine (M1). Deterministic: the same space, manifest and decoder always
+// The spatial machine. Deterministic: the same space, manifest and decoder always
 // produce the same steps and the same outcome. State is immutable; step() returns a
 // new state.
 

@@ -1,7 +1,7 @@
 import type { InlinePlaneAst } from "../language/ast";
 import type { CellIds } from "../ir/identity";
 
-// A Y2 plane: a rectangle of cells. A cell holds a sentence (still unparsed in M0) or
+// A plane: a rectangle of cells. A cell holds a sentence (unparsed at this level) or
 // is blank. Blank cells exist; positions outside the rectangle do not (they are VOID).
 
 export type Cell = { readonly sentence: string | null; readonly ids?: CellIds }; // ids: from the editor model, if any

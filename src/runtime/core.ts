@@ -24,9 +24,9 @@ import { emptyTemporalGraph, type TemporalGraph } from "../temporal/graph";
 // iterations, the temporal store, channels, promises, fixed points, output holding, the
 // effect barrier, built-in dispatch, trace effects and the result all live here.
 //
-// Present tense executes on concrete values (M2). Past and future tense add constraints
+// Present tense executes on concrete values. Past and future tense add constraints
 // to the temporal store, which resolves a symbol only when the constraints leave exactly
-// one value (M3). Temporal cycles (M4): channels carry a value from later to earlier,
+// one value. Temporal cycles: channels carry a value from later to earlier,
 // fixed points equate an iteration's end with its start, and time anchors read a noun at
 // 처음 or 끝, all as linear equalities for the same solver.
 //

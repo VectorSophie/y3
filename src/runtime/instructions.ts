@@ -3,8 +3,8 @@ import type { Compass, Relative, Turn } from "../space/orientation";
 import type { Space } from "../space/volume";
 
 // What the spatial machine can do. Cells hold sentences; a decoder turns a sentence
-// into one of these. In M1 the decoder is supplied by the caller (tests use the
-// assembly notation); from M2 on it comes from present-tense sentence semantics.
+// into one of these. The decoder is either supplied by the caller (tests use the
+// assembly notation) or comes from present-tense sentence semantics.
 // The machine itself never reads Korean.
 
 export type Instruction =

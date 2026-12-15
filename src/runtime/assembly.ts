@@ -3,7 +3,7 @@ import type { DecodeResult, Decoder } from "./instructions";
 
 // Machine assembly: a plain notation for the spatial machine's instructions, used to
 // test and debug the machine without the Korean language layer. It is NOT Y3 source;
-// real programs reach the machine through sentence semantics (M2).
+// real programs reach the machine through sentence semantics.
 //
 //   nop · end · turn right|left|around|up|down · face east|west|south|north
 //   step forward|back|right|left|up|down · floor up|down

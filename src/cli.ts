@@ -81,11 +81,11 @@ function wasmArtifactAt(filePath: string): Uint8Array | null {
 
 const cli = new Command();
 
-cli.name("y3").description("YI3ANG tooling: v2 document commands (check, ir, fmt, unpack, pack) and the v1 interpreter (validate, run, trace)").version("0.1.0");
+cli.name("y3").description("Y3 (이삼): run, trace, check, format and compile programs").version("0.1.0");
 
 cli
   .command("validate")
-  .description("v1: validate a v1 program")
+  .description("validate a legacy grid program")
   .argument("<file>", "Path to .y3 file")
   .action((filePath: string) => {
     try {
@@ -98,14 +98,14 @@ cli
 
 cli
   .command("run")
-  .description("run a program (v2 documents with planes, or v1 programs)")
+  .description("run a program")
   .argument("<file>", "Path to .y3 file")
   .option("-i, --input <values>", "Space/comma separated integer input values")
   .option("--max-steps <count>", "Execution step limit (default: 10000)")
-  .option("--engine <engine>", "v2: vm (bytecode VM, default), hir (the reference interpreter) or wasm (the WebAssembly backend)", "vm")
-  .option("--record <file>", "v2: record the run's effects to a replay file (Y3REPLAY)")
-  .option("--replay <file>", "v2: replay a recorded run: effects return their recorded results")
-  .option("--force", "v2: replay a recording made for a different program")
+  .option("--engine <engine>", "vm (bytecode VM, default), hir (the reference interpreter) or wasm (the WebAssembly backend)", "vm")
+  .option("--record <file>", "record the run's effects to a replay file (Y3REPLAY)")
+  .option("--replay <file>", "replay a recorded run: effects return their recorded results")
+  .option("--force", "replay a recording made for a different program")
   .action((filePath: string, options: { input?: string; maxSteps?: string; engine: string; record?: string; replay?: string; force?: boolean }) => {
     try {
       const wasm = wasmArtifactAt(filePath);
@@ -130,11 +130,11 @@ cli
 
 cli
   .command("trace")
-  .description("trace a program step by step (v2 documents with planes, or v1 programs)")
+  .description("trace a program step by step")
   .argument("<file>", "Path to .y3 file")
   .option("-i, --input <values>", "Space/comma separated integer input values")
   .option("--max-steps <count>", "Execution step limit (default: 10000)")
-  .option("--engine <engine>", "v2: vm (bytecode VM, default), hir (the reference interpreter) or wasm (the WebAssembly backend)", "vm")
+  .option("--engine <engine>", "vm (bytecode VM, default), hir (the reference interpreter) or wasm (the WebAssembly backend)", "vm")
   .action((filePath: string, options: { input?: string; maxSteps?: string; engine: string }) => {
     try {
       const wasm = wasmArtifactAt(filePath);

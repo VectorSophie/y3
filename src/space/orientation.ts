@@ -8,7 +8,7 @@ export type Direction = "east" | "west" | "south" | "north" | "up" | "down";
 
 export const DIRECTIONS: readonly Direction[] = ["east", "west", "south", "north", "up", "down"];
 
-// How directions are written in Y3 (manifest values, and sentences from M2 on).
+// How directions are written in Y3 (manifest values and sentences).
 export const DIRECTION_NAMES: Readonly<Record<Direction, string>> = {
   east: "동",
   west: "서",

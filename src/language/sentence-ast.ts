@@ -2,7 +2,7 @@ import type { Compass, Relative, Turn } from "../space/orientation";
 import type { NumericName } from "../types/types";
 
 // The sentences Y3 understands, as parsed from Korean. Present-tense sentences are
-// acts; past and future sentences are relations (M3). Nothing here is executable;
+// acts; past and future sentences are relations. Nothing here is executable;
 // semantics/elaborate.ts turns these into typed IR.
 
 export type TimeAnchor = "처음" | "끝";

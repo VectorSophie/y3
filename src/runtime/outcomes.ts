@@ -1,6 +1,6 @@
 import type { Pose, Coordinate } from "../space/manifest";
 
-// How a run of the spatial machine ends. Later milestones add the temporal outcomes
+// How a run of the spatial machine ends, including the temporal outcomes
 // (PARADOX, UNRESOLVED, AMBIGUOUS); see docs/spec/space-and-time.md §6.5.
 
 export type Outcome =

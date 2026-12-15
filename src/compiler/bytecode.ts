@@ -18,8 +18,8 @@ import type { Mir, MirBlock, MirOp, MirTerminator } from "./mir";
 // same program always builds to the same bytes.
 
 export const BYTECODE_MAGIC = "Y3BC";
-// Version 2 (M9) adds foreign calls: the `foreign` instruction, the 외부 declaration table
-// and the pinned libraries. Version 3 (M10) adds stable identities to the debug map (each
+// Version 2 adds foreign calls: the `foreign` instruction, the 외부 declaration table
+// and the pinned libraries. Version 3 adds stable identities to the debug map (each
 // node's cell, plane, module, document and statement) and the ProgramRevision a build was
 // made from. Older artifacts are refused, never reinterpreted.
 export const BYTECODE_VERSION = 4;

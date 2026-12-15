@@ -5,7 +5,7 @@ import type { ActAst, SpokenOp, CallAst, CallReading, ConditionAst, ExprAst, Mat
 
 // Parses one cell's sentence. Tense is read from the sentence-final form: present
 // tense is an act (it executes), past and future tense are relations (they constrain).
-// Forms that belong to later milestones are recognised and refused, never half-run.
+// Forms that are not supported yet are recognised and refused, never half-run.
 // Particles assign roles, so word order is free. A colon marks an explicit call,
 // `[이름공간 이름: 인자, …]`, which is syntax rather than prose.
 

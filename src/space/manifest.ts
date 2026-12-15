@@ -4,8 +4,8 @@ import type { Diagnostic } from "../language/diagnostics";
 import { DIRECTION_NAMES, DIRECTIONS, isValidOrientation, type Direction, type Orientation } from "./orientation";
 import { lookup, type Space } from "./volume";
 
-// The interpreted manifest (the document's +++ front matter). M1 reads the start pose
-// and the step limit; other known tables are accepted and checked in later milestones.
+// The interpreted manifest (the document's +++ front matter): the name, the start
+// pose, the step limit, imports, foreign libraries and the test expectation.
 
 export type Coordinate = { readonly x: number; readonly y: number; readonly z: number };
 export type Pose = { readonly position: Coordinate; readonly orientation: Orientation };

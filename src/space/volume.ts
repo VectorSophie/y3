@@ -15,7 +15,7 @@ export type Layer = {
 };
 
 export type Space = {
-  readonly manifest: string | null; // raw TOML; interpreted from M1 on
+  readonly manifest: string | null; // raw TOML; interpreted in manifest.ts
   readonly layers: readonly Layer[];
 };
 
