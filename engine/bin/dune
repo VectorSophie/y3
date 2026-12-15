@@ -1,0 +1,4 @@
+(executable
+ (name y3_engine)
+ (public_name y3-engine)
+ (libraries y3.api))

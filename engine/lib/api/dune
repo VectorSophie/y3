@@ -1,0 +1,6 @@
+; The engine's one interface: JSON requests and answers. The CLI, the C library for the
+; native IDE, the browser build and the differential tests all speak it.
+(library
+ (name y3_api)
+ (public_name y3.api)
+ (libraries y3.text y3.syntax yojson zarith))

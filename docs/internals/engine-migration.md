@@ -1,0 +1,99 @@
+# Moving the language engine to OCaml
+
+Y3's language engine is moving from TypeScript (`src/`) to OCaml (`engine/`), chosen from
+the comparative prototypes in `y3-lab` (OCaml, Haskell; Zig from source). The TypeScript
+engine stays the reference oracle until every component below has parity; then the OCaml
+engine becomes authoritative and the TypeScript one is archived. The GPUI IDE and the wgpu
+renderer stay in Rust.
+
+## How parity is checked
+
+Both engines answer the same **engine protocol**: JSON requests by name (`parseDocument`,
+`parseSentence`, …), answered in the shapes of the TypeScript API. `tests/parity/oracle.ts`
+answers with the TypeScript engine, `y3-engine serve` with the OCaml one, and
+`tests/parity/run.ts` compares every answer as a JSON value. Numbers JSON cannot carry are
+tagged the same way on both sides (`{"$bigint": "…"}`, `{"$number": "NaN"}`).
+
+The cases come from what the repository already has: every `.y3` file, every string
+literal in the test suite (as a document where it has planes, as a sentence regardless),
+seeded generated programs (`tests/program-generator.ts`) and seeded mutations of all of
+them, which make the malformed inputs. Later stages add golden traces, bytecode and wasm
+bytes, editor operations and the recorded engine calls of the whole vitest suite.
+
+    npx tsx tests/parity/run.ts            # every case; exit 1 on any difference
+
+The same protocol is the engine's interface everywhere: the C library the native IDE
+loads, the browser build and the CLI all speak it, so every front end sees one semantics.
+
+## Layout
+
+```
+engine/
+  lib/text      y3.text: Unicode classes as ECMAScript reads them, UTF-16 positions, Korean
+  lib/syntax    y3.syntax: document and sentence grammars, declarations, diagnostics
+  lib/api       y3.api: the engine protocol
+  bin           y3-engine (serve)
+```
+
+Further libraries follow the dependency order of `src/` (computed from its imports; its two
+cycles, `stdlib` with `ir/callables` and `bytecode` with `verify-types`, become one library
+each).
+
+## Components
+
+Status: **done** (differential parity), **partial**, **todo**. Nothing is dropped
+silently: a component that will not move says why.
+
+| Area | TypeScript | OCaml | Status | Verified by |
+|---|---|---|---|---|
+| Korean morphology | `language/korean` | `text/korean` | done | particle lint in every sentence case |
+| Diagnostics | `language/diagnostics` | `syntax/diagnostic` | done | every document case |
+| Document AST and parser | `language/ast`, `document-parser` | `syntax/ast`, `document_parser` | done | 2,681 documents incl. mutations |
+| Sentence AST and parser | `language/sentence-ast`, `sentence-parser` | `syntax/sentence_ast`, `sentence_parser` | done | 7,392 sentences incl. mutations |
+| ※ declarations | `language/declarations` | `syntax/declarations` | done | 2,061 cases |
+| Planes, volume, orientation, manifest | `space/*` | | todo | |
+| Formatter, projection, canonical form, refactors, width | `format/*` | | todo | |
+| Documents and packs | `container/*` | | todo | |
+| Values, numeric types, faults | `semantics/values`, `numeric`, `fault` | | todo | |
+| Elaboration, programs, modules | `semantics/elaborate`, `program` | | todo | |
+| HIR, callables, identities, printing | `ir/*` | | todo | |
+| Types and checking | `types/*` | | todo | |
+| Temporal terms, solver, store, graph | `temporal/*` | prototype in y3-lab | todo | |
+| Spatial machine, effects, outcomes, traces | `runtime/core`, `machine`, `movement`, `outcomes`, `trace`, `program-trace`, `program-outcome` | prototype in y3-lab | todo | |
+| Interpreter and evaluation | `runtime/interpreter`, `evaluate` | | todo | |
+| CFG, MIR, optimisations, MIR type check | `compiler/cfg`, `mir`, `optimize`, `verify-types` | | todo | |
+| Y3BC bytecode, assembly, VM | `compiler/bytecode`, `compile`, `runtime/vm`, `instructions`, `assembly` | | todo | |
+| WebAssembly backend and host | `compiler/wasm`, `runtime/wasm-binary`, `wasm-host` | | todo | |
+| Foreign functions, payloads, sandbox | `runtime/ffi`, `payload` | | todo | |
+| Standard library and host | `stdlib/*` | | todo | |
+| Editor model, identities, commands, undo, events | `editor/model`, `commands`, `structure`, `events`, `invariants` | | todo | |
+| Semantic services | `editor/services` | | todo | |
+| Tools: doc, replay, sha256 | `tools/*` | | todo | |
+| CLI, packages, y3.lock | `cli.ts`, `cli/*` | | todo | |
+| First-language interpreter | `v1/*` | | todo | |
+| npm package API | `index.ts`, `v2.ts` | | todo | decided at the switch |
+| Native IDE integration | `desktop/bridge` (Node) | C library | todo | |
+| Web workbench | `web/*` | browser build | todo | |
+| VS Code view | `desktop/vscode` (bridge) | | todo | |
+
+The workbench's building model, massing, routes, face notation and typesetting
+(`src/web/workbench`) are display layers, not language semantics, but the native IDE
+reaches them through the Node bridge today. Removing the bridge needs a home for each:
+see *Open decisions*.
+
+## Compatibility notes
+
+Deliberate differences, each with its reason:
+
+- **Characters outside the Basic Multilingual Plane in error positions.** TypeScript
+  indexes UTF-16 code units, so a parse error *at* an astral character (an emoji where a
+  cell was expected) quotes half of a surrogate pair and points into the middle of it. The
+  OCaml engine quotes the whole character and points at its end. Positions everywhere else
+  are UTF-16 columns, as before.
+- **Array lengths in type expressions** beyond the native integer range (`[Int; 10^20]`)
+  are refused where TypeScript kept an inexact float. No such length is meaningful.
+
+## Open decisions
+
+- **The workbench display layers in the native IDE** (massing, routes, notation, and
+  MathJax typesetting of the faces) without Node.

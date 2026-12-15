@@ -19,3 +19,6 @@ Thumbs.db
 # Desktop IDE build outputs
 desktop/target/
 desktop/bridge/bridge.mjs
+
+# OCaml engine
+engine/_build/

@@ -1,0 +1,7 @@
+; Text as the language reads it: Unicode classes, UTF-8 and UTF-16 positions, Korean.
+(library
+ (name y3_text)
+ (public_name y3.text)
+ (libraries sedlex)
+ (preprocess
+  (pps sedlex.ppx)))
