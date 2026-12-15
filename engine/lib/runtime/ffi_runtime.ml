@@ -20,7 +20,7 @@ type t = {
   load : (string -> string option) option;
   instances : (string, instance) Hashtbl.t;
   handles : handle Dynarray.t;
-  live : (string * int, int) Hashtbl.t;  (** library and address ??handle id, while live *)
+  live : (string * int, int) Hashtbl.t;  (** library and address → handle id, while live *)
 }
 
 (* Runs foreign code so that a host can give up on it. The interpreter has no step to ask at,

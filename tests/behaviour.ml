@@ -228,6 +228,26 @@ let json () =
   List.iter (fun s -> check ("refused " ^ s) (read s)) [ "0"; "-1.5e+3"; {| {"a" : [1, true, null, "\u00e9\n"]} |}; "[]"; "{}"; "\"가\"" ];
   List.iter (fun s -> check ("read " ^ s) (not (read s))) [ ""; "01"; "+1"; "1."; ".5"; "NaN"; "[1,]"; "{a:1}"; "/**/1"; "1 // x"; "'a'"; "\"\t\""; "\"\\x41\""; "\"\\u12\""; "[1] 2"; "{\"a\":1,}"; "\"" ]
 
+(* ---- Foreign libraries come from inside the project, and only from there. *)
+
+let libraries () =
+  let folder = Filename.temp_dir "y3-libraries" "" in
+  let ( / ) = Filename.concat in
+  List.iter (fun d -> Sys.mkdir (folder / d) 0o755) [ "outside"; "project"; "project" / "libs" ];
+  write (folder / "outside" / "evil.wasm") "evil";
+  write (folder / "project" / "libs" / "good.wasm") "good";
+  let load = Y3_toolchain.Native_host.library_loader (folder / "project") in
+  let refused path = check ("loaded " ^ path) (load path = None) in
+  check "its own" (load "libs/good.wasm" = Some "good");
+  List.iter refused [ "../outside/evil.wasm"; "libs/../../outside/evil.wasm"; folder / "outside" / "evil.wasm"; "libs"; "libs/none.wasm"; "" ];
+  (* Windows lets only some users make a link: what cannot be made cannot be checked. *)
+  match
+    Unix.symlink (folder / "outside" / "evil.wasm") (folder / "project" / "libs" / "link.wasm");
+    Unix.symlink (folder / "project" / "libs" / "good.wasm") (folder / "project" / "inside.wasm")
+  with
+  | () -> refused "libs/link.wasm"; check "a link that stays inside" (load "inside.wasm" = Some "good")
+  | exception Unix.Unix_error _ -> ()
+
 (* ---- Packages: a git import is refused until it is locked, and keeps its pin after. *)
 
 let packages () =
@@ -270,6 +290,6 @@ let packages () =
 
 let () =
   (match Json.read (read "tests/conformance/expected.json") |> Json.field "fixtures" with Some (`List l) -> List.iter fixture l | _ -> failwith "expected.json");
-  List.iter (fun (name, f) -> test name f) [ ("open documents", workspaces); ("the integer solver", solver); ("cancellation", cancellation); ("faults", faults); ("JSON", json); ("packages", packages) ];
+  List.iter (fun (name, f) -> test name f) [ ("open documents", workspaces); ("the integer solver", solver); ("cancellation", cancellation); ("faults", faults); ("JSON", json); ("libraries", libraries); ("packages", packages) ];
   Printf.printf "conformance and behaviour: %s\n" (if !failed = 0 then "as expected" else Printf.sprintf "%d failed" !failed);
   if !failed > 0 then exit 1
