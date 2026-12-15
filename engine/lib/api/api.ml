@@ -230,7 +230,7 @@ let handle (request : Json.t) : Json.t =
           (* An exception that gets this far is a fault in the engine, not in the request: with
              OCAMLRUNPARAM=b its origin goes to stderr. *)
           try `Assoc [ ("result", h request) ] with
-          | Y3_semantics.Cancel.Cancelled -> `Assoc [ ("cancelled", `Bool true) ]
+          | Y3_semantics.Cancel.Cancelled | Fun.Finally_raised Y3_semantics.Cancel.Cancelled -> `Assoc [ ("cancelled", `Bool true) ]
           | e ->
               if Printexc.backtrace_status () then prerr_string (Printexc.get_backtrace ());
               `Assoc [ ("error", `String (Printexc.to_string e)) ])

@@ -208,6 +208,13 @@ let cancellation () =
   Fun.protect
     ~finally:(fun () -> Y3_semantics.Cancel.poll := fun () -> false)
     (fun () -> List.iter (fun engine -> polled := 0; check (engine ^ " goes on") (run engine = `Assoc [ ("cancelled", `Bool true) ])) [ "hir"; "vm" ]);
+  (* Foreign code that never returns: (func (export "f") (loop (br 0))). *)
+  let spin = "0061736d01000000010401600000030201000503010001070e02066d656d6f7279020001660000" ^ "0a0901070003400c000b0b" in
+  let source = "+++\n[foreign]\n\"씨\" = \"spin.wasm\"\n+++\n⟦\n[씨 돌기:]\n[끝이다.]\n⟧\n※\n\n외부 씨 돌기 () = f\n" in
+  polled := 0;
+  Y3_semantics.Cancel.poll := (fun () -> incr polled; !polled > 1000);
+  let foreign = Fun.protect ~finally:(fun () -> Y3_semantics.Cancel.poll := fun () -> false) (fun () -> Y3_api.Api.handle (`Assoc [ ("op", `String "runSource"); ("source", `String source); ("libraries", `Assoc [ ("spin.wasm", `String spin) ]) ])) in
+  equal "foreign code too" json_text (`Assoc [ ("cancelled", `Bool true) ]) foreign;
   check "and the next request is answered" (at [ `F "result"; `F "outcome"; `F "status" ] (ask "runSource" [ ("source", `String "⟦\n[끝이다.]\n⟧\n") ]) = `String "HALT")
 
 let faults () =

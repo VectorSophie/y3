@@ -148,6 +148,22 @@ Behaviour kept for parity, to be fixed after the switch as ordinary changes with
 - A foreign library with an export name that is not valid UTF-8 makes TypeScript throw a
   TypeError from its decoder; the OCaml engine reports it as a malformed library.
 
+## Foreign code: which WebAssembly runtime
+
+The engine runs foreign libraries in the specification's reference interpreter (the `wasm`
+opam package, OCaml). Measured against two others on one module:
+
+| | 1,000,000-iteration loop | fib(22) | size | to build |
+|---|---|---|---|---|
+| reference interpreter | 3,600 ms | 1,560 ms | in the engine | opam |
+| wasmi 2.0 | 5.9 ms | 1.3 ms | 2.1 MB | Rust, 17 crates |
+| Wasmtime 51 | 1.6 ms | 0.2 ms | 11.1 MB | Rust, 101 crates |
+
+It stays for now: a short call costs microseconds, its semantics are the specification's,
+and the engine builds with opam alone. A program that computes heavily in foreign code is
+the reason to change it, and wasmi the first to try: small, interpreted (so nothing writes
+executable memory), under MIT or Apache-2.0.
+
 ## Where it stands (2026-12-15)
 
 Done on `ocaml-engine`: the engine at parity (79,852 cases, 0 differ; 362 commands); the C
@@ -156,8 +172,7 @@ library (`engine/native`) and its Rust client (`desktop/engine`); the scene in R
 mathematics by formel with STIX Two); the IDE on both, with no Node; the VS Code extension
 on `y3 serve`; `dune test` (frozen corpus, fixtures, command line, behaviour).
 
-Left: the extension's test in the real editor (`desktop/vscode/test.js`); benchmarks on an
-idle machine, and Wasmtime against the reference interpreter; packaging, with licences, and
+Left: the extension's test in the real editor (`desktop/vscode/test.js`); packaging, with licences, and
 a run without toolchains; CI for OCaml and Rust; archiving the TypeScript engine, the
 workbench and `desktop/bridge`; the README and the user documentation, which still describe
 them.

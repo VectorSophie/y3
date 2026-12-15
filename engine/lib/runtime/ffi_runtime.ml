@@ -23,6 +23,15 @@ type t = {
   live : (string * int, int) Hashtbl.t;  (** library and address ??handle id, while live *)
 }
 
+(* Runs foreign code so that a host can give up on it. The interpreter has no step to ask at,
+   but it allocates at every one: a sample of those asks. *)
+let interruptible f =
+  let ask _ = Cancel.check (); None in
+  let watch = Gc.Memprof.start ~sampling_rate:1e-5 ~callstack_size:0 { Gc.Memprof.null_tracker with alloc_minor = ask; alloc_major = ask } in
+  Fun.protect ~finally:(fun () -> Gc.Memprof.stop (); Gc.Memprof.discard watch) f
+
+let invoke f args = interruptible (fun () -> Wasm.Eval.invoke f args)
+
 (* How deep foreign calls nest before the stack is exhausted. The interpreter walks its whole
    stack on every step, so runaway recursion takes seconds at 2,000 and minutes at 10,000;
    JavaScript engines allow about ten times this. *)
@@ -58,7 +67,7 @@ let instance t alias =
         try
           let m = X.Decode.decode alias bytes in
           X.Valid.check_module m;
-          X.Eval.init m []
+          interruptible (fun () -> X.Eval.init m [])
         with X.Decode.Code (_, m) | X.Valid.Invalid (_, m) | X.Eval.Link (_, m) | X.Eval.Trap (_, m) | X.Eval.Exhaustion (_, m) -> refuse m
       in
       let i = { bytes; exports = List.map (fun (n, e) -> (X.Utf8.encode n, e)) inst.exports } in
@@ -144,7 +153,7 @@ let call t id (args : Value.t list) : Value.t =
   (* Lends bytes for the call: copied into memory the library's own allocator gives. *)
   let lend bytes =
     let n = String.length bytes in
-    let ptr = match X.Eval.invoke (func "y3_alloc") [ i32 n ] with [ V.Num (V.I32 p) ] -> unsigned p | _ -> 0 in
+    let ptr = match invoke (func "y3_alloc") [ i32 n ] with [ V.Num (V.I32 p) ] -> unsigned p | _ -> 0 in
     let mem = memory () in
     if ptr = 0 || ptr + n > Int64.to_int (X.Memory.bound mem) then fault "%s: y3_alloc(%d) returned an unusable address %d" label n ptr;
     X.Memory.store_bytes mem (Int64.of_int ptr) bytes;
@@ -154,7 +163,7 @@ let call t id (args : Value.t list) : Value.t =
   let out = ref None in
   let raw, written =
     (* Every buffer is freed, the out-buffer included, whether the call returned or trapped. *)
-    Fun.protect ~finally:(fun () -> List.iter (fun (ptr, n) -> ignore (X.Eval.invoke (func "y3_free") [ i32 ptr; i32 n ])) (List.rev !borrowed)) @@ fun () ->
+    Fun.protect ~finally:(fun () -> List.iter (fun (ptr, n) -> ignore (invoke (func "y3_free") [ i32 ptr; i32 n ])) (List.rev !borrowed)) @@ fun () ->
     try
       let values =
         List.concat_map
@@ -169,7 +178,7 @@ let call t id (args : Value.t list) : Value.t =
             | `Out n -> let ptr, n = lend (String.make n '\000') in out := Some (ptr, n); [ i32 ptr; i32 n ])
           plan
       in
-      let raw = X.Eval.invoke (func d.symbol) values in
+      let raw = invoke (func d.symbol) values in
       (raw, Option.map (fun (ptr, n) -> X.Memory.load_bytes (memory ()) (Int64.of_int ptr) n) !out)
     with
     | X.Eval.Trap (at, m) -> fault "%s trapped in foreign code: %s" label (trap_text i at m)
