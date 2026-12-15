@@ -8,7 +8,7 @@ import what is semantics.
 ## What is compiled
 
 The input is **verified Y3BC** (`docs/internals/bytecode.md`), not source: the backend sits
-behind the same loader and type verifier as the VM. `compiler/wasm.ts`, `compileWasm`,
+behind the same loader and type verifier as the VM. `compiler/wasm_backend.ml`, `Wasm_backend.compile`,
 emits one function:
 
 ```
@@ -38,9 +38,9 @@ Module `y3`:
 | `test` | `(i32) → i32` | the terminator test of block *b*, through the runtime core |
 | `truth` | `() → i32` | an `if` condition |
 
-The host side (`runtime/wasm-host.ts`, `runWasm`) implements them with the VM's own
-functions: `executeOp` and `executeTest` (`runtime/vm.ts`). The run loop is the VM's own
-`runSteps`: steps, the trace, faults, step limits, and how edges, back edges, calls and
+The host side (`compiler/wasm_backend.ml`, `Wasm_backend.run`) implements them with the VM's own
+functions: `Vm.execute` and `Vm.test` (`compiler/vm.ml`). The run loop is the VM's own
+`Vm.run_with`: steps, the trace, faults, step limits, and how edges, back edges, calls and
 returns complete a step. The only code that differs between the VM and the WASM backend is
 where registers live and who walks the blocks inside one step.
 
@@ -53,7 +53,7 @@ computes with them. So:
   `MIN / -1` FAULT, exactly as on the VM, and never wrap or trap;
 - `f32` rounding, `NaN` and `-0.0` are the runtime's;
 - `i128`, `u128` and `bigint` work unchanged;
-- temporal operations go to `runtime/core.ts` and the one solver, `temporal/solver.ts`;
+- temporal operations go to `runtime/core.ml` and the one solver, `temporal/solver.ml`;
   RETRO, SELF_CAUSED and PARADOX are the same outcomes;
 - effects go through the core's one effect path: barrier, capabilities, events, replay;
 - foreign calls are the `op_foreign` import, the same `ForeignRuntime`.
@@ -64,7 +64,7 @@ know or an `unreachable` terminator; the VM's `VmError` checks guard the rest.
 ## The artifact
 
 A `.wasm` artifact is a valid WebAssembly module with a custom section `y3bc` holding the
-Y3BC text it was compiled from. Loading (`loadWasmArtifact`):
+Y3BC text it was compiled from. Loading (`Wasm_backend.load`):
 
 1. reads the `y3bc` section;
 2. verifies that bytecode like any `.y3b` (structure, dataflow, types, foreign tables);
@@ -78,7 +78,7 @@ replays on `program.wasm`.
 
 ## Differential testing
 
-`tests/wasm.test.ts`:
+In the frozen corpus (`tests/corpus.txt`):
 
 - every fixture: HIR = WASM on everything observable (outcome, output, events, values,
   symbols, versions, trace, temporal graph);
@@ -88,27 +88,19 @@ replays on `program.wasm`.
   `-0.0`, movement, a loop under a tilted pose (`up` = east), loops, recursion, data,
   collections, temporal unknowns, RETRO, SELF_CAUSED, PARADOX, the effect barrier, stdin
   and clock, the step limit;
-- the FFI suite runs every program on all three engines (`tests/ffi.test.ts`).
+- every program with foreign functions, on all three engines.
 
 ## Performance
 
-Node 24, this machine, mean of 3–10 runs:
-
-| Workload | HIR | VM | WASM |
-|---|---|---|---|
-| 40 fixtures, one pass | — | 6.7 ms | 9.5 ms (incl. instantiation) |
-| arithmetic loop, 80 004 steps | 299 ms | 566 ms | 728 ms |
-| i32 add loop, 60 003 steps | 206 ms | 395 ms | 525 ms |
-
-The WASM backend costs about 1.3× the VM per step: every operation crosses the JS/WASM
-boundary at least twice. That is the price of keeping semantics in one place, and there is
-no catastrophic overhead. (The VM being slower than the HIR interpreter predates the backend; it is
-noted as a design question, not chased here.) Compiling all 40 fixtures to WASM takes
-8.4 ms.
+A counting loop of 60,002 steps, above the cost of starting the command (medians of five
+runs on one Windows desktop): the interpreter 280 ms, the VM 135 ms, the WebAssembly
+backend 1,000 ms. The module runs in the WebAssembly reference interpreter, and every
+operation crosses into the runtime core and back: that is the price of keeping semantics in
+one place. The target is for checking and for other hosts, not for speed here.
 
 ## Deferred
 
-A WASM build of the runtime itself (so a `.wasm` program runs without JavaScript), WASI
+A WASM build of the runtime itself (so a `.wasm` program runs without this engine), WASI
 host imports, and compiling arithmetic on fixed-width integers to native WASM instructions
 with explicit overflow checks. Each would need its own differential suite before it could
 replace an import.

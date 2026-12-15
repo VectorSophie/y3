@@ -34,7 +34,7 @@ pointer with its free. It runs on all three engines (`y3 test examples/ffi`).
 Writing a declaration is the one unsafe act in Y3. It asserts that the library's
 `<symbol>` follows the declared signature, ownership and purity. Calling it is ordinary,
 type-checked Y3: `[x는 씨 더하기: 1i32, 2i32]` is checked against the declared types like
-any call (`types/check.ts`, `ForeignCall`). There is no `unsafe` block.
+any call (`semantics/check.ml`, `ForeignCall`). There is no `unsafe` block.
 
 - `순수` (pure): the programmer's promise that the function has no effect and depends
   only on its arguments. A pure call is not an effect barrier and leaves no event. Nothing
@@ -46,7 +46,7 @@ any call (`types/check.ts`, `ForeignCall`). There is no `unsafe` block.
 - Only the program's own module declares foreign libraries and functions. An imported
   module that does is an error (`Y3C012`).
 
-The pipeline is the ordinary one: 외부 declaration → `ForeignDecl` (`runtime/ffi.ts`) →
+The pipeline is the ordinary one: 외부 declaration → `ForeignDecl` (`runtime/ffi_runtime.ml`) →
 HIR `ForeignCall` → MIR `foreign` → Y3BC `foreign` instruction → the runtime core's
 `env.foreign` → `ForeignRuntime.call`.
 
@@ -73,31 +73,31 @@ HIR `ForeignCall` → MIR `foreign` → Y3BC `foreign` instruction → the runti
 
 **Results are checked.** A function declared `→ u8` that returns 300, or `→ Bool` that
 returns 2, or `→ Foreign` that returns a null pointer, has broken its contract: the call
-FAULTs (`ffi.ts`, `fromWasm`). A foreign function can never produce a Y3 value outside its
+FAULTs (`runtime/ffi_runtime.ml`, `from_wasm`). A foreign function can never produce a Y3 value outside its
 type. `u32` reads the wasm `i32` bits unsigned; `u64` reads the `i64` bits unsigned. A
 trap in foreign code (an out-of-bounds load, `unreachable`) is a FAULT.
 
 ## Libraries
 
 `[foreign]` maps an alias to a `.wasm` path. The path is relative and stays inside the
-project: no absolute path, no drive letter, no `..` (`space/manifest.ts`,
-`isProjectPath`). The CLI also resolves symbolic links and refuses a library whose real
-path leaves the program's directory (`cli/node-host.ts`, `libraryLoader`). An alias cannot
+project: no absolute path, no drive letter, no `..` (`space/manifest.ml`,
+`is_project_path`). The CLI also resolves symbolic links and refuses a library whose real
+path leaves the program's directory (`toolchain/native_host.ml`, `library_loader`). An alias cannot
 be reserved, `표준`/`수학`/`배열`, a standard namespace or an imported module's alias.
 
-At **build time** (`semantics/program.ts`) every library is read and checked:
+At **build time** (`semantics/program.ml`) every library is read and checked:
 
-- it is a WebAssembly module (`runtime/wasm-binary.ts` reads its type, import, function
+- it is a WebAssembly module (`binary/wasm_binary.ml` reads its type, import, function
   and export sections);
 - it has **no imports**;
 - every declared symbol is an exported function whose wasm type is exactly the
-  declaration's (`wasmSignature`); a mismatch names both types;
+  declaration's (`wasm_signature`); a mismatch names both types;
 - a library that takes buffers exports `memory`, `y3_alloc(i32) → i32` and
   `y3_free(i32, i32)`.
 
 Its sha256 is pinned in the program and in the bytecode. At **run time** the library is
 loaded through the Host, its hash must equal the pinned one, and it is checked against the
-declarations again before it is instantiated (`ForeignRuntime.instance`). An edited library
+declarations again before it is instantiated (`Ffi_runtime.instance`). An edited library
 or an edited artifact therefore fails before any foreign code runs.
 
 ## Ownership
@@ -120,7 +120,7 @@ or an edited artifact therefore fails before any foreign code runs.
 - **Freeing.** A `해제` function frees its one handle; the resource is dead for every Y3
   value carrying that handle. Before any call, every handle argument is checked: issued
   by this run, from this library, not freed. A second free (through any alias) or any use
-  after free is a FAULT before foreign code runs (`ForeignRuntime.address`).
+  after free is a FAULT before foreign code runs (`Ffi_runtime`).
 
 ## Handles
 
@@ -128,17 +128,17 @@ A `Foreign` (like a `File`) is an external resource:
 
 | Rule | Where |
 |---|---|
-| opaque: no fields, no constructor, no literal | `types/types.ts` `FOREIGN` is opaque; `bytecode.ts` `decodeValue` has no resource constant |
-| no integer ↔ pointer conversion, no arithmetic | the type checker; the bytecode type verifier (`verify-types.ts`, `foreign`) |
-| never temporal | temporal values are `bigint` or `Text` (`check.ts`, `Y3Y004`) |
-| never a map key or set element | opaque types are not keys (`check.ts`, `isKey`) |
-| identity, not structure | `sameValue` compares handle ids (`semantics/values.ts`) |
+| opaque: no fields, no constructor, no literal | `semantics/types.ml` `FOREIGN` is opaque; `compiler/bytecode.ml` `read_constant` has no resource constant |
+| no integer ↔ pointer conversion, no arithmetic | the type checker; the bytecode type verifier (`compiler/verify.ml`, `foreign`) |
+| never temporal | temporal values are `bigint` or `Text` (`semantics/check.ml`, `Y3Y004`) |
+| never a map key or set element | opaque types are not keys (`semantics/check.ml`, `is_key`) |
+| identity, not structure | `Value.same` compares handle ids (`semantics/value.ml`) |
 | not serializable | a replay log carries handle ids only as results to hand back, never as something to reconstruct a pointer from |
 
 ## Effects
 
 A foreign call that is not `순수` is an effect, through the runtime core's one effect path
-(`core.ts`, `external`): it never overtakes held output (the output barrier), needs the `ffi`
+(`runtime/core.ml`, `external`): it never overtakes held output (the output barrier), needs the `ffi`
 capability, commits an event (`kind: "foreign"`, `source: "foreign.<library>.<name>"`, the
 handle in `resource`) and is replayed from the log. A `순수` call still needs the `ffi`
 capability, but is not a barrier and leaves no event; under replay it runs for real, so a
@@ -146,15 +146,15 @@ replayed program with pure foreign calls needs its libraries.
 
 ## Capabilities
 
-A Host offers `stdin`, `filesystem`, `clock` and `ffi` (`stdlib/host.ts`). A host may deny
-any of them (`capabilities: { ffi: false }`; `memoryHost({ deny: [...] })`), and the program
+A Host offers `stdin`, `filesystem`, `clock` and `ffi` (`semantics/host.ml`). A host may deny
+any of them (`capabilities: { ffi: false }`; `Host.memory({ deny: [...] })`), and the program
 learns at the call that needed it:
 
 - a file operation that returns a `Result` returns `Err(PermissionDenied(…))`;
 - anything else (`파일 존재`, stdin, clocks, foreign calls) is a FAULT naming the
   capability: "needs the 'ffi' capability, which the host denies".
 
-A host with no `loadLibrary` (a browser IDE) cannot run foreign calls; a toolchain that
+A host with no `load_library` cannot run foreign calls; a toolchain that
 cannot read libraries cannot build a program that declares them.
 
 ## What the boundary does not guarantee

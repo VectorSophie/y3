@@ -81,7 +81,7 @@ after the call. A **frame** holds:
 - its root temporal scope, the call (see below);
 - where the **results** go: the caller's nouns.
 
-On return, the pointer goes to `nextPose(return pose, nop)`: one cell along the
+On return, the pointer goes to `next_pose(return pose, nop)`: one cell along the
 caller's own forward, facing exactly as the caller did, whatever the callee did to its
 own orientation. A test checks this for all 24 orientations. Falling off the caller's
 plane at that point is `VOID` in the caller's space.

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/y3-icon.svg" width="96" alt="Y3">
+  <img src="docs/images/y3-icon.svg" width="96" alt="Y3">
 </p>
 
 <h1 align="center">Y3 · 이삼</h1>
@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/VectorSophie/y3/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/VectorSophie/y3/ci.yml?branch=main&label=tests" alt="tests"></a>
   <img src="https://img.shields.io/badge/status-experimental-orange" alt="status: experimental">
-  <img src="https://img.shields.io/badge/platforms-Node%2020%2B%20%C2%B7%20IDE%3A%20Windows-informational" alt="platforms: the language on Node 20+, the native IDE on Windows">
+  <img src="https://img.shields.io/badge/platforms-OCaml%205.4%20%C2%B7%20IDE%3A%20Windows-informational" alt="platforms: the language with OCaml 5.4, the IDE on Windows">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="license: MIT"></a>
 </p>
 
@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/lighthouse.png" width="760" alt="The lighthouse program in the native IDE: the source on the left, three floors of cubes on the right, the stair in blue and the promise of the first sentence in vermilion">
+  <img src="docs/images/lighthouse.png" width="760" alt="The lighthouse program as the IDE draws it: three floors of cubes with their operations typeset on them, the stair in blue and the promise of the first sentence in vermilion">
 </p>
 
 Every sentence is a cell, every plane of cells a floor. A pointer walks through the floors
@@ -52,7 +52,7 @@ Two statements, neither enough alone (`examples/verse/simultaneous.y3`):
 ⟧
 ```
 
-The output of `npm run y3:dev -- trace examples/verse/simultaneous.y3`, one line per
+The output of `y3 trace examples/verse/simultaneous.y3`, one line per
 step with its position, heading and sentence:
 
 ```console
@@ -73,6 +73,9 @@ step with its position, heading and sentence:
 7 (0,6,0) 남/위 [끝이다.] → (0,6,0) 남/위
   end
 진단: 정지 (HALT) · 7보 · ended at (0,6,0)
+symbols:
+  α1 (알파, born t1) = 3 at t4
+  α2 (베타, born t2) = 2 at t4
 ```
 
 `미정이다` makes a value unknown, and the past tense `였다` states what it was. The two
@@ -100,7 +103,7 @@ running from the moment it comes true back to the sentence that relied on it.
 A contradiction is reported, not guessed around (`examples/verse/paradox.y3`):
 
 ```console
-$ npm run y3:dev -- run examples/verse/paradox.y3
+$ y3 run examples/verse/paradox.y3
 ?
 진단: 역설 (PARADOX) · 4보 · (0,3,0): [수를 전으로 보낸다.] cannot hold: β1 = β1 + 1 has no solution
 ```
@@ -115,11 +118,11 @@ $ npm run y3:dev -- run examples/verse/paradox.y3
 | **An ordinary core** | Static types inferred without annotations (`i64` by default, checked arithmetic), records and sums with exhaustive matches, callable planes, modules, and a standard library called with a colon: `크기는 수학 절댓값: 값`. Weird control flow, boring values. |
 | **Engines** | A reference interpreter, a bytecode VM and a WebAssembly backend, kept equal by differential tests. Foreign code through the wasm32 C ABI, capabilities, and deterministic replay of recorded runs. |
 | **Notation** | The building is a projection of the program, never a second source. Roofs carry the operation as typeset mathematics; sides carry the values at the playhead, coordinates, moments and the constraints a cell took part in. Blue ribbons are execution, vermilion ribbons are time. |
-| **The IDE** | A native editor beside a depth-tested 3D viewport. Floors can be exploded, isolated or sectioned without changing a coordinate. Drag a cube and its sentence moves in the source; type in the source and the building follows; undo restores both. Porcelain (light) and Abyss (dark). |
+| **The IDE** | The source beside a depth-tested 3D viewport. Floors can be exploded, isolated or sectioned without changing a coordinate. Drag a cube and its sentence moves in the source; type in the source and the building follows; undo restores both. An inspector shows what a cell did and the equations it took part in; a timeline plays the run. Porcelain (light) and Abyss (dark). |
 
-Current: everything above. The language and its command run wherever Node 20 does; the
-native IDE runs on Windows. Experimental: verse notation and spoken arithmetic
-(`더하기`, `곱하기`), the native ribbon routing and the VS Code view. See [Limits](#limits).
+Current: everything above. The language and its command are built and tested with OCaml 5.4;
+the IDE runs on Windows. Experimental: verse notation, spoken arithmetic (`더하기`, `곱하기`)
+and the routing of ribbons. See [Limits](#limits).
 
 ## How it works
 
@@ -130,45 +133,47 @@ flowchart LR
   hir --> engines["interpreter · VM · WebAssembly"]
   engines --> core["runtime core<br/>spatial machine · temporal solver · effects"]
   core --> run["outcome and trace"]
-  hir --> bridge["bridge<br/>JSON over stdio"]
-  run --> bridge
-  bridge --> ide["native IDE<br/>GPUI · wgpu"]
-  bridge --> vscode["VS Code view"]
+  hir --> view["view<br/>mathematics · executions · relations"]
+  run --> view
+  view --> scene["scene<br/>massing · routes · typesetting"]
+  scene --> ide["IDE<br/>GPUI · wgpu"]
+  editor["editor model<br/>identities · edits · undo"] --> doc
+  ide --> editor
 ```
 
-The language is one TypeScript implementation (`src/`). The engines share one runtime
-core, so space, time and effects mean the same on each. The native IDE asks that core,
-through the bridge, for the scene, the face inscriptions, the routes and the solver's
-systems, and sends spatial edits back as editor-model commands: it projects, paints and
-picks, and never re-implements the language. Details: [architecture](docs/architecture.md).
+The language is one OCaml implementation (`engine/`). Its three engines share one runtime
+core, so space, time and effects mean the same on each. The IDE is Rust (`desktop/`) and
+loads the engine as a library: the engine says what each cell is and did, the scene library
+turns that into a building, and an edit made in the building goes back as a command the
+engine checks. Nothing outside the engine knows the language. Details:
+[architecture](docs/architecture.md).
 
 ## Install and run
 
-Node 20 or later:
+With [opam](https://opam.ocaml.org) and OCaml 5.4:
 
 ```sh
-npm ci
-npm test                                                  # the language suite
-npm run y3:dev -- run examples/space/lighthouse.y3     # 30, 30
-npm run y3:dev -- trace examples/space/tower.y3        # every step and its effects
-npm run y3:dev -- check examples/space/lighthouse.y3   # structure, sentences, types
+opam install .                             # the y3 command, into the current switch
+y3 run examples/space/lighthouse.y3        # 30, 30
+y3 trace examples/space/tower.y3           # every step and its effects
+y3 check examples/space/lighthouse.y3      # structure, sentences, types
 ```
 
 The `y3` command also formats, builds bytecode or WebAssembly, runs the tests written in
 a program's manifest, records and replays runs, and prints the typed IR, CFG and MIR
 ([toolchain](docs/toolchain.md)).
 
-**Native IDE** (Windows 10/11, Node and Rust; the Rust toolchain is pinned):
+**The IDE** (Windows 10 and 11). `desktop/package.ps1` builds it, with the command, into a
+folder that runs on its own ([development](docs/development.md)):
 
 ```sh
-npm run desktop
-desktop/target/release/y3-ide examples/space/lighthouse.y3
+y3-ide examples/space/lighthouse.y3
 ```
 
-`t` theme · `e` explode · `i` isolate a floor · `s` section · `[` `]` playhead · `f` fit ·
-drag a cube to move its sentence · `F1` about. The full guide is [docs/ide.md](docs/ide.md).
+`Space` plays the run · `e` explode · `i` isolate a floor · `s` section · `t` theme · drag a
+cube to move its sentence · `Ctrl+S` save · `F1` about. The guide is [docs/ide.md](docs/ide.md).
 
-**Web workbench:** `npm run dev`, the same language and notation in the browser.
+**VS Code:** `desktop/vscode`, the language without the building, from the same command.
 
 More programs in `examples/`: `space/` (tower, twin towers, helix, hailstone, balance),
 `time/` (settlements and a market solved across a run, the thirteen children), `verse/`
@@ -176,11 +181,10 @@ More programs in `examples/`: `space/` (tower, twin towers, helix, hailstone, ba
 
 ## Limits
 
-- The native IDE is Windows only: its viewport is a DirectComposition visual. The bridge
-  and the renderer are portable; another platform needs its own surface path.
-- Korean IME, high-DPI and frame times in the native IDE are not yet measured.
-- Time ribbons route over the building in arches, and repeated visits (×n) are not drawn
-  natively yet. The VS Code view draws no ribbons.
+- The IDE is Windows only: its viewport is a DirectComposition visual. The engine library and
+  the renderer are portable; another platform needs its own surface.
+- Typing Korean through an input method is not yet tested systematically in the IDE.
+- Repeated relations through time are drawn as one ribbon, without their count.
 - Time is linear: a product of two unknowns stays `UNRESOLVED`, and an ambiguous system
   is reported, never chosen. Future-dependent branching is not built.
 - The language is before 1.0: the notation and the standard library may still change.
@@ -204,6 +208,6 @@ beyond the three axes is time. The thirteen children of 「오감도」 run in
 
 ## License
 
-MIT ([LICENSE](LICENSE)). The bundled fonts (Pretendard, Sarasa Mono K, IBM Plex) are
-under the SIL Open Font License. [Contributing](CONTRIBUTING.md) ·
+MIT ([LICENSE](LICENSE)). The fonts in the IDE (STIX Two Math, Pretendard, Sarasa Mono K) are
+under the SIL Open Font License, and the GMP library beside it under the LGPL. [Contributing](CONTRIBUTING.md) ·
 [Security](SECURITY.md) · [Changelog](CHANGELOG.md)

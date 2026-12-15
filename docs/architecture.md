@@ -2,67 +2,68 @@
 
 ```mermaid
 flowchart TB
-  subgraph lang["the language: src/ (TypeScript)"]
-    doc[".y3 document"] --> parse["language/<br/>document and sentence parsers"]
-    parse --> space["space/<br/>planes, volume, orientation"]
-    parse --> sem["semantics/ · types/ · ir/<br/>elaboration, inference, typed HIR"]
-    sem --> interp["runtime/interpreter<br/>reference engine"]
-    sem --> comp["compiler/<br/>CFG → MIR → Y3BC"]
-    comp --> vm["runtime/vm"]
-    comp --> wasm["compiler/wasm<br/>WebAssembly"]
+  subgraph engine["engine/ (OCaml): the language"]
+    doc[".y3 document"] --> parse["syntax · container<br/>documents and sentences"]
+    parse --> space["space<br/>planes, volume, orientation"]
+    parse --> sem["semantics<br/>elaboration, inference, typed HIR"]
+    sem --> interp["runtime/interpreter<br/>the reference engine"]
+    sem --> comp["compiler<br/>CFG → MIR → Y3BC"]
+    comp --> vm["VM"]
+    comp --> wasm["WebAssembly backend"]
     interp --> core["runtime/core<br/>spatial machine · effects · output barrier"]
     vm --> core
     wasm --> core
-    core <--> temporal["temporal/<br/>symbols, constraints, solver, graph"]
-    core <--> stdlib["stdlib/<br/>host and capabilities"]
-    editor["editor/<br/>program model, stable ids, commands, services"] --> sem
+    core <--> temporal["temporal<br/>symbols, constraints, solver, graph"]
+    editor["editor<br/>stable ids, commands, undo, services"] --> sem
+    view["view<br/>cells as mathematics, executions, threads"] --> core
+    api["api<br/>requests and answers as JSON"] --> editor
+    api --> view
   end
-  subgraph desk["desktop/"]
-    bridge["bridge/<br/>the runtime over stdio"]
-    scene["scene/ (y3-scene)<br/>meshes, inscriptions, camera, picking, wgpu"]
-    ide["ide/ (y3-ide)<br/>GPUI window, editor, DirectComposition"]
-    vscode["vscode/<br/>custom editor"]
+  cli["engine/bin<br/>the y3 command"] --> sem
+  cli -->|"y3 serve"| api
+  subgraph desk["desktop/ (Rust): the IDE"]
+    client["engine (y3-engine)<br/>the library, on a thread of its own"]
+    scene["scene (y3-scene)<br/>massing, routes, typesetting, camera, wgpu"]
+    ide["ide (y3-ide)<br/>GPUI window, editor, inspector, timeline"]
   end
-  cli["cli/ · the y3 command"] --> sem
-  web["web/workbench<br/>building model, massing, routes, notation, typesetting"] --> editor
-  web --> core
-  bridge --> web
-  bridge --> editor
-  ide --> bridge
+  native["engine/native<br/>the engine as a C library"] --> api
+  client --> native
+  ide --> client
   ide --> scene
-  vscode --> bridge
+  vscode["desktop/vscode"] --> cli
 ```
 
 ## Pieces
 
 | Path | What |
 |---|---|
-| `src/language` | the document parser (planes, cells, verse notation, the `※` section) and the sentence grammar |
-| `src/space` | planes, the volume, the 24 orientations, the manifest |
-| `src/semantics`, `src/types`, `src/ir` | elaboration of sentences into typed HIR, type inference and checking, stable identities |
-| `src/temporal` | symbols, versions, linear terms, the solver (integer elimination with a Hermite form check), the temporal graph |
-| `src/runtime` | the spatial machine, the reference interpreter, the VM, the WebAssembly host, effects and outcomes |
-| `src/compiler` | CFG, MIR and its optimisations, Y3BC bytecode and its verifier, the WebAssembly backend |
-| `src/stdlib` | the standard library and the host: stdout, stdin, files, clock, foreign libraries |
-| `src/format`, `src/container` | the canonical formatter, projections, refactors; pack and unpack |
-| `src/editor` | the program model an editor works on: identities, structural commands, undo, source maps, services |
-| `src/cli`, `src/tools` | the `y3` command, packages and `y3.lock`, `y3 doc`, replay |
-| `src/web` | the web workbench, and the notation the native IDE shares through the bridge: the building's model, massing, routes, face notation and typesetting |
-| `src/v1` | the interpreter of the first language, for `examples/legacy/` |
-| `desktop/bridge` | the TypeScript runtime as a process: one JSON request per line in, one reply out |
-| `desktop/scene` | `y3-scene`: meshes, face inscriptions, routes, camera, picking and a wgpu renderer; no UI toolkit |
-| `desktop/ide` | `y3-ide`: the GPUI application, gpui-kit's editor, the viewport as a DirectComposition visual |
-| `desktop/vscode` | the VS Code extension, on the same bridge |
-| `tests` | unit and differential tests, conformance fixtures with expected outcomes and traces |
+| `engine/lib/text`, `syntax` | Korean and Unicode text; the document parser (planes, cells, verse notation, the `※` section) and the sentence grammar |
+| `engine/lib/space` | planes, the volume, the 24 orientations, the manifest |
+| `engine/lib/semantics` | sentences into typed HIR, type inference and checking, the standard library, the host a program runs against |
+| `engine/lib/temporal` | symbols, linear terms, the integer solver, the temporal graph |
+| `engine/lib/runtime` | the spatial machine, the runtime core, the interpreter, foreign code, traces |
+| `engine/lib/compiler` | CFG, MIR and its optimisations, Y3BC bytecode with its loader and verifier, the VM, the WebAssembly backend |
+| `engine/lib/format`, `container` | the canonical formatter, projections; pack and unpack |
+| `engine/lib/editor` | the model an editor works on: identities, structural commands, undo, source maps, services |
+| `engine/lib/view` | what a program looks like, as facts and TeX, with no geometry |
+| `engine/lib/api`, `json` | the engine protocol: one JSON request, one answer |
+| `engine/lib/toolchain` | files, packages and `y3.lock`, replay logs |
+| `engine/lib/legacy` | the first language, for `examples/legacy/` |
+| `engine/bin` | the `y3` command |
+| `engine/native` | the engine as a C library ([interface](internals/native-interface.md)) |
+| `desktop/engine` | `y3-engine`: that library from Rust |
+| `desktop/scene` | `y3-scene`: where cubes stand and routes run, mathematics typeset, camera, picking and a wgpu renderer; no UI toolkit, no language |
+| `desktop/ide` | `y3-ide`: the GPUI application, the viewport as a DirectComposition visual |
+| `desktop/vscode` | the VS Code extension, on `y3 serve` |
+| `tests` | the frozen corpus, conformance fixtures with their outcomes and traces, the command line |
 
 The specifications behind each layer are indexed in [the documentation](README.md).
 
 ## Principles
 
-- **One semantics, in TypeScript.** One parser and one semantic model. The engines share
-  the runtime core, and differential tests keep the interpreter, VM and WebAssembly
-  backend equal on every fixture and on generated programs. The desktop is written in
-  Rust because its toolkit is, and never re-implements the language: it asks the bridge.
+- **One semantics.** One parser and one semantic model, in OCaml. The three engines share
+  the runtime core and must agree on every program in the corpus. Everything else asks:
+  the IDE and the editor extension contain no Y3 parser, checker or interpreter.
 - **Weird control flow, boring values.** Space and time are where Y3 is unusual. Values
   are conventional: value semantics, checked arithmetic, no null.
 - **Time solves straight lines.** Every temporal sentence becomes a linear equation over
@@ -71,8 +72,8 @@ The specifications behind each layer are indexed in [the documentation](README.m
 - **The building is a projection.** Exploding, isolating and sectioning floors move and
   fade what is drawn, never an executable coordinate. Spatial edits are editor-model
   commands that change the source, so the text stays the only program.
-- **The renderer is independent of the window.** `y3-scene` draws into whatever texture a
-  host provides; the GPUI host is one of them.
+- **Facts, then geometry, then paint.** The engine says what a cell is and did; the scene
+  library decides where it stands and how its notation is set; the window only hosts it.
 - **Effects pass one gate.** Every external effect goes through one function in the
   runtime core, which enforces capabilities and the output barrier and records or replays
   the run.

@@ -4,7 +4,7 @@
 
 - [Getting started](getting-started.md): install, a first program, space, time and outcomes.
 - [The toolchain](toolchain.md): the `y3` command, packages, tests, bytecode, WebAssembly, replay.
-- [The IDE](ide.md): the native IDE, the web workbench and the VS Code view; controls and limits.
+- [The IDE](ide.md): reading the building, controls, the VS Code extension, limits.
 
 ## The language
 
@@ -42,6 +42,8 @@ one layer of it, as built.
 | [Source mapping](internals/source-mapping.md) | from a cell to HIR, MIR, bytecode and a run |
 | [Semantic services](internals/lsp-services.md) | definition, references, rename, hover |
 | [From program to building](internals/notation.md) | massing, bands, faces and typesetting |
+| [The engine as a library](internals/native-interface.md) | the C interface, threads, cancelling, the requests |
+| [The migration to OCaml](internals/engine-migration.md) | how the engine was verified against the one before it |
 
 ## Work on it
 
@@ -60,5 +62,6 @@ one layer of it, as built.
   language, not today's.
 - [The design review](history/design-review.md) and
   [삼차각설계도](history/samchagak.md): the two proposals that led to today's language.
-- Archived code is on branches: `archive/desktop-experiments` (the Floem host and the
-  earlier desktop viewers) and `archive/serpent` (a shelved rendering of the run).
+- Archived code is on branches: `archive/typescript` (the engine before OCaml, and the
+  browser workbench), `archive/desktop-experiments` (the Floem host and the earlier desktop
+  viewers) and `archive/serpent` (a shelved rendering of the run).
