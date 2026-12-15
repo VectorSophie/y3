@@ -8,6 +8,7 @@ type arith = Add | Sub | Mul | Div | Rem
 type order = Lt | Le | Gt | Ge
 
 let symbol = function Add -> "+" | Sub -> "-" | Mul -> "×" | Div -> "÷" | Rem -> "%"
+let arith_name = function Add -> "add" | Sub -> "sub" | Mul -> "mul" | Div -> "div" | Rem -> "rem"
 let order_name = function Lt -> "lt" | Le -> "le" | Gt -> "gt" | Ge -> "ge"
 
 (* An integer rounded to [bits] significant bits, ties to even: exact, so the only rounding

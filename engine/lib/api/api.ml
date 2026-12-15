@@ -4,6 +4,7 @@
 open Y3_syntax
 
 open Y3_format
+open Y3_json
 module C = Y3_container
 
 (* Errors the TypeScript API throws as part of its contract, as {thrown: {name, message}}. *)
@@ -63,43 +64,102 @@ let compile_options r =
 
 let compile r = Semantics_json.compiled (Y3_semantics.Program.compile_source ~options:(compile_options r) (Json.get_string "source" r))
 
-(* runSource: compiles, then runs with the HIR interpreter on an in-memory host: [stdin],
-   [files] (path → text), [now] (milliseconds), [deny] (capabilities), [maxSteps]. *)
+let hex s = String.concat "" (List.map (fun c -> Printf.sprintf "%02x" (Char.code c)) (List.of_seq (String.to_seq s)))
+
+let manifest_of source =
+  let front = match Document_parser.parse source with Ok ast -> ast.front_matter | Error _ -> None in
+  let span = Option.map (fun (f : Ast.front_matter) -> f.span) front and text = Option.map (fun (f : Ast.front_matter) -> f.text) front in
+  Option.value (fst (Y3_space.Manifest.interpret ?span text)) ~default:Y3_space.Manifest.default
+
+(* Runs on an in-memory host: [stdin], [files] (path → text), [now] (milliseconds), [deny]
+   (capabilities), [maxSteps]. With [replay], runs again from the recorded events on a host
+   with nothing in it: "same", or with the nth event dropped ("drop:n") or its result
+   forged ("forge:n"). *)
+let execute r diagnostics (engine : ?max_steps:int -> ?host:Y3_semantics.Host.t -> ?replay:Y3_runtime.Core.event list -> unit -> Y3_runtime.Core.result) =
+  let deny = match Json.field "deny" r with Some (`List l) -> List.filter_map (function `String c -> List.find_opt (fun x -> Y3_semantics.Host.capability_name x = c) Y3_semantics.Host.capabilities | _ -> None) l | _ -> [] in
+  let now = match get_opt "now" r with Some n -> Z.of_string n | None -> Z.zero in
+  let max_steps = match Json.field "maxSteps" r with Some (`Int n) -> Some n | _ -> None in
+  let attempt ?replay (memory : Y3_semantics.Host.memory) host =
+    let result = engine ?max_steps ~host ?replay () in
+    ( result,
+      `Assoc
+        [ ("diagnostics", Json.list Syntax_json.diagnostic diagnostics); ("result", Runtime_json.result result); ("stdout", `String (Buffer.contents memory.stdout));
+          ("trace", `String (Y3_runtime.Trace_text.program result)); ("exitCode", `Int (Y3_runtime.Trace_text.exit_code (fst result.outcome))) ] )
+  in
+  let memory = Y3_semantics.Host.memory ?stdin:(get_opt "stdin" r) ~files:(table "files" r) ~now ~deny () in
+  let recorded, answer = attempt memory { memory.host with load_library = (compile_options r).libraries } in
+  match get_opt "replay" r with
+  | None -> answer
+  | Some how -> (
+      let how, n = match String.split_on_char ':' how with [ h; n ] -> (h, int_of_string n) | _ -> (how, -1) in
+      let edit i (e : Y3_runtime.Core.event) = if i <> n then [ e ] else if how = "drop" then [] else [ { e with payload = `Assoc [ ("text", `String "forged") ] } ] in
+      let events = List.concat (List.mapi edit recorded.events) in
+      let empty = Y3_semantics.Host.memory () in
+      try snd (attempt ~replay:events empty { empty.host with load_library = None }) with Y3_runtime.Core.Replay_divergence m -> `Assoc [ ("diverged", `String m) ])
+
+module B = Y3_compiler.Bytecode
+module Wasm_backend = Y3_compiler.Wasm_backend
+
+let module_name (manifest : Y3_space.Manifest.t) = Option.value manifest.name ~default:"main"
+
+(* A program too large for the compiler is a resource limit, not an error in the program. *)
+let within_limits f = try f () with Y3_compiler.Cfg.Error m -> `Assoc [ ("limit", `String m) ]
+
+(* runSource: compiles, then runs with [engine]: "hir" (the reference interpreter), "vm" or
+   "wasm". *)
 let run r =
   let source = Json.get_string "source" r in
-  let options = compile_options r in
-  match Y3_semantics.Program.compile_source ~options source with
+  match Y3_semantics.Program.compile_source ~options:(compile_options r) source with
   | None, diagnostics -> `Assoc [ ("diagnostics", Json.list Syntax_json.diagnostic diagnostics); ("result", `Null); ("stdout", `String "") ]
   | Some program, diagnostics ->
-      let front = match Document_parser.parse source with Ok ast -> ast.front_matter | Error _ -> None in
-      let manifest =
-        match Y3_space.Manifest.interpret ?span:(Option.map (fun (f : Ast.front_matter) -> f.span) front) (Option.map (fun (f : Ast.front_matter) -> f.text) front) with
-        | Some m, _ -> m
-        | None, _ -> Y3_space.Manifest.default
-      in
-      let deny = match Json.field "deny" r with Some (`List l) -> List.filter_map (function `String c -> List.find_opt (fun x -> Y3_semantics.Host.capability_name x = c) Y3_semantics.Host.capabilities | _ -> None) l | _ -> [] in
-      let now = match get_opt "now" r with Some n -> Z.of_string n | None -> Z.zero in
-      let max_steps = match Json.field "maxSteps" r with Some (`Int n) -> Some n | _ -> None in
-      let attempt ?replay (memory : Y3_semantics.Host.memory) host =
-        let result = Y3_runtime.Interpreter.run ?max_steps ?replay ~host program manifest in
-        (result, `Assoc [ ("diagnostics", Json.list Syntax_json.diagnostic diagnostics); ("result", Runtime_json.result result); ("stdout", `String (Buffer.contents memory.stdout)); ("trace", `String (Y3_runtime.Trace_text.program result)); ("exitCode", `Int (Y3_runtime.Trace_text.exit_code (fst result.outcome))) ])
-      in
-      let memory = Y3_semantics.Host.memory ?stdin:(get_opt "stdin" r) ~files:(table "files" r) ~now ~deny () in
-      let recorded, answer = attempt memory { memory.host with load_library = options.libraries } in
-      match get_opt "replay" r with
-      | None -> answer
-      | Some how -> (
-          (* replay: run again from the recorded events, on a host with nothing in it: "same", or
-             with the nth event dropped ("drop:n") or its result forged ("forge:n"). *)
-          let how, n = match String.split_on_char ':' how with [ h; n ] -> (h, int_of_string n) | _ -> (how, -1) in
-          let edit i (e : Y3_runtime.Core.event) = if i <> n then [ e ] else if how = "drop" then [] else [ { e with payload = `Assoc [ ("text", `String "forged") ] } ] in
-          let events = List.concat (List.mapi edit recorded.events) in
-          let empty = Y3_semantics.Host.memory () in
-          try snd (attempt ~replay:events empty { empty.host with load_library = None }) with Y3_runtime.Core.Replay_divergence m -> `Assoc [ ("diverged", `String m) ])
+      let manifest = manifest_of source in
+      within_limits (fun () ->
+          execute r diagnostics
+            (match get_opt "engine" r with
+            | None | Some "hir" -> fun ?max_steps ?host ?replay () -> Y3_runtime.Interpreter.run ?max_steps ?host ?replay program manifest
+            | Some engine ->
+                let artifact = B.build program manifest ~module_:(module_name manifest) in
+                let loaded = B.load_text artifact in
+                if engine = "vm" then fun ?max_steps ?host ?replay () -> Y3_compiler.Vm.run ?max_steps ?host ?replay loaded
+                else
+                  let wasm = Wasm_backend.load (Wasm_backend.compile loaded artifact) in
+                  fun ?max_steps ?host ?replay () -> Wasm_backend.run ?max_steps ?host ?replay wasm))
+
+(* compileArtifact: every stage of a build, as text, and the artifacts' exact bytes. *)
+let compile_artifact r =
+  let source = Json.get_string "source" r in
+  match Y3_semantics.Program.compile_source ~options:(compile_options r) source with
+  | None, diagnostics -> `Assoc [ ("diagnostics", Json.list Syntax_json.diagnostic diagnostics) ]
+  | Some program, diagnostics ->
+      let manifest = manifest_of source in
+      within_limits (fun () ->
+          let mir, nodes = Y3_compiler.Executable.compile program manifest.start in
+          let describe (n : Y3_compiler.Cfg.node) = match nodes.(n.id).sentence with Some s when s <> "" -> "[" ^ s ^ "]" | _ -> "[ ]" in
+          let optimized, stats = Y3_compiler.Optimize.run mir in
+          let artifact = B.build program manifest ~module_:(module_name manifest) in
+          let text m = `String (Y3_compiler.Mir.format ~describe m) in
+          `Assoc
+            [ ("diagnostics", Json.list Syntax_json.diagnostic diagnostics); ("ir", `String (Y3_semantics.Hir_text.program program)); ("cfg", `String (Y3_compiler.Cfg.format mir.cfg));
+              ("mir", text mir); ("optimized", text optimized); ("stats", `List [ `Int stats.folded; `Int stats.neutral; `Int stats.copies; `Int stats.dead ]);
+              ("artifact", `String artifact); ("wasm", `String (hex (Wasm_backend.compile (B.load_text artifact) artifact))) ])
+
+(* runArtifact: loads bytecode ([artifact], text) or WebAssembly ([wasm], hex) and runs it, or
+   says why it is refused. An executable that breaks the VM's own invariants is [broken]. *)
+let run_artifact r =
+  try
+    execute r []
+      (match get_opt "wasm" r with
+      | Some w -> let wasm = Wasm_backend.load (unhex w) in fun ?max_steps ?host ?replay () -> Wasm_backend.run ?max_steps ?host ?replay wasm
+      | None -> let loaded = B.load_text (Json.get_string "artifact" r) in fun ?max_steps ?host ?replay () -> Y3_compiler.Vm.run ?max_steps ?host ?replay loaded)
+  with
+  | B.Error m | Wasm_backend.Error m -> `Assoc [ ("refused", `String m) ]
+  | Y3_compiler.Vm.Error m -> `Assoc [ ("broken", `String m) ]
 
 let handlers : (string * (Json.t -> Json.t)) list =
   [ ("compileSource", compile);
     ("runSource", run);
+    ("compileArtifact", compile_artifact);
+    ("runArtifact", run_artifact);
     ("parseDocument", fun r -> Syntax_json.parse_result (Document_parser.parse (Json.get_string "source" r)));
     ("parseSentence", fun r -> Syntax_json.sentence_result (Sentence_parser.parse (Json.get_string "text" r)));
     ("normalizeCellText", fun r -> Json.opt Json.str (Document_parser.normalize_cell_text (Json.get_string "raw" r)));

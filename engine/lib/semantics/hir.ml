@@ -76,6 +76,14 @@ and stmt_node =
 
 let arith_node = function Numeric.Add -> "Add" | Sub -> "Sub" | Mul -> "Mul" | Div -> "Div" | Rem -> "Rem"
 
+let stmt_name s =
+  match s.s with
+  | Store_noun _ -> "StoreNoun" | Eval _ -> "Eval" | Branch _ -> "Branch" | Move _ -> "Move" | Turn _ -> "Turn" | Floor_move _ -> "FloorMove"
+  | Anchor -> "Anchor" | Back_edge -> "BackEdge" | End -> "End" | Temporal_declare _ -> "TemporalDeclare" | Temporal_assert _ -> "TemporalAssert"
+  | Temporal_promise _ -> "TemporalPromise" | Temporal_receive _ -> "TemporalReceive" | Temporal_send _ -> "TemporalSend"
+  | Temporal_fixed_point -> "TemporalFixedPoint" | Temporal_mark _ -> "TemporalMark" | Temporal_order _ -> "TemporalOrder"
+  | Call_plane _ -> "CallPlane" | Return _ -> "Return"
+
 (* Every expression directly inside a statement or expression. *)
 let stmt_children s =
   match s.s with

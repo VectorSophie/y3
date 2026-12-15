@@ -95,13 +95,13 @@ export function semanticsCases({ docs }: Corpus): Case[] {
 
 // The conformance fixtures against their committed expectations, not the oracle: these hold
 // after the TypeScript engine is gone.
-type Fixture = { path: string; status: string; output: string[]; steps: number; trace?: string; codes?: string[] };
-export function goldenFixtures(): { fixture: Fixture; request: Case["request"]; trace: string | null }[] {
+type Fixture = { path: string; status: string; output: string[]; steps: number; trace?: string; ir?: string; codes?: string[] };
+export function goldenFixtures(): { fixture: Fixture; request: Case["request"]; trace: string | null; ir: string | null }[] {
   const read = (p: string) => readFileSync(join(root, p), "utf8");
   const { fixtures } = JSON.parse(read("tests/conformance/expected.json")) as { fixtures: Fixture[] };
   return fixtures.map((fixture) => {
     const source = read(fixture.path);
-    return { fixture, request: { op: "runSource", source, path: fixture.path, ...neighbours(fixture.path, source) }, trace: fixture.trace ? read(fixture.trace).replace(/\r\n/gu, "\n") : null };
+    return { fixture, request: { op: "runSource", source, path: fixture.path, ...neighbours(fixture.path, source) }, trace: fixture.trace ? read(fixture.trace).replace(/\r\n/gu, "\n") : null, ir: fixture.ir ? read(fixture.ir).replace(/\r\n/gu, "\n") : null };
   });
 }
 
@@ -242,6 +242,70 @@ export function libraryCases(): Case[] {
       }
     }
   }
+  return cases;
+}
+
+// Every stage of a build, then the same programs on the VM and the WebAssembly backend.
+export function compilerCases(corpus: Corpus): Case[] {
+  const cases: Case[] = [];
+  for (const c of runCases(corpus)) {
+    if (/~\d$/u.test(c.name)) continue; // mostly unparsable: runSource covers them
+    cases.push({ name: `${c.name}:build`, request: { ...c.request, op: "compileArtifact" } });
+    cases.push({ name: `${c.name}:vm`, request: { ...c.request, engine: "vm" } });
+    if (!/~type[1-7]$/u.test(c.name)) cases.push({ name: `${c.name}:wasm`, request: { ...c.request, engine: "wasm", maxSteps: 300 } });
+  }
+  for (const c of [...ffiCases(), ...effectCases()]) for (const engine of ["vm", "wasm"]) cases.push({ name: `${c.name}:${engine}`, request: { ...c.request, engine } });
+  for (const c of libraryCases()) cases.push({ name: `${c.name}:vm`, request: { ...c.request, engine: "vm" } });
+  return cases;
+}
+
+// One random change somewhere in a JSON document.
+function tamper(json: unknown, r: ReturnType<typeof prng>): unknown {
+  const copy = JSON.parse(JSON.stringify(json));
+  const spots: { parent: Record<string, unknown>; key: string }[] = [];
+  const walk = (v: unknown) => {
+    if (typeof v !== "object" || v === null) return;
+    for (const key of Object.keys(v)) {
+      spots.push({ parent: v as Record<string, unknown>, key });
+      walk((v as Record<string, unknown>)[key]);
+    }
+  };
+  walk(copy);
+  // Tables differ in size by orders of magnitude, so a table is chosen first, then a spot.
+  const table = r.pick(Object.keys(copy));
+  const inside = spots.filter((s) => s.parent !== copy).filter((s) => { let found = false; const look = (v: unknown): void => { if (v === s.parent) found = true; else if (typeof v === "object" && v !== null && !found) Object.values(v).forEach(look); }; look(copy[table]); return found; });
+  const { parent, key } = inside.length > 0 && r.int(8) > 0 ? r.pick(inside) : { parent: copy, key: table };
+  const old = parent[key];
+  const change = r.int(7);
+  if (change === 0 && Array.isArray(parent)) parent.splice(Number(key), 1);
+  else if (change === 0) delete parent[key];
+  else if (change === 1 && Array.isArray(parent)) parent.splice(Number(key), 0, old);
+  else if (change <= 3 && typeof old === "number") parent[key] = old + r.pick([-1, 1, 2, -1000, 1000000]);
+  else if (change <= 3 && typeof old === "string") parent[key] = r.pick(["", "main", "i64", "Text", "bigint", "end", "start", "now", "lt", "node", "void", "halt", "return", "call", "std.io.println", "std.math.abs", `${old}x`]);
+  else if (change <= 3 && typeof old === "boolean") parent[key] = !old;
+  else { const other = r.pick(inside.length > 0 ? inside : spots); parent[key] = change === 4 ? r.pick([null, 0, -1, 1.5, "x", true, [], {}]) : JSON.parse(JSON.stringify(other.parent[other.key] ?? null)); }
+  return copy;
+}
+
+// Artifacts nobody's compiler wrote: each must be refused, or run, exactly alike.
+export function tamperCases(corpus: Corpus, artifact: (request: Case["request"]) => { artifact: string; wasm: string } | null): Case[] {
+  const cases: Case[] = [];
+  const sources = [...corpus.docs.filter((d) => !d.name.startsWith("generated#") || /[05]$/u.test(d.name)).map((d) => ({ name: d.name, op: "compileArtifact", source: d.source, path: d.name, ...neighbours(d.name, d.source) })), ...ffiCases().filter((c) => /^ffi#(0|10|12|14)$/u.test(c.name)).map((c) => ({ ...c.request, name: c.name, op: "compileArtifact" }))];
+  sources.forEach(({ name, ...request }, i) => {
+    const built = artifact(request as Case["request"]);
+    if (!built) return;
+    const around = "libraries" in request ? { libraries: request.libraries } : {};
+    const [header, body] = built.artifact.split("\n") as [string, string];
+    const module = JSON.parse(body);
+    for (let k = 0; k < 14; k++) cases.push({ name: `${name}:tamper ${k}`, request: { op: "runArtifact", maxSteps: 200, artifact: `${header}\n${JSON.stringify(tamper(module, prng(i * 1009 + k)))}\n`, ...around } });
+    if (i % 6 !== 0) return;
+    for (const text of ["", header, `${header}\n`, `Y3BC 3\n${body}`, `Y3BC x\n${body}`, `${header}\n${body.slice(0, -2)}`, `${header}\nnull`, built.artifact]) cases.push({ name: `${name}:text`, request: { op: "runArtifact", maxSteps: 200, artifact: text, ...around } });
+    const r = prng(i);
+    for (let k = 0; k < 4; k++) {
+      const at = 2 * r.int(built.wasm.length / 2);
+      cases.push({ name: `${name}:wasm ${k}`, request: { op: "runArtifact", maxSteps: 200, wasm: k === 0 ? built.wasm : `${built.wasm.slice(0, at)}${r.int(256).toString(16).padStart(2, "0")}${built.wasm.slice(at + 2)}`, ...around } });
+    }
+  });
   return cases;
 }
 

@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
 import { encode, handle } from "./oracle";
-import { effectCases, ffiCases, gather, goldenFixtures, libraryCases, runCases, semanticsCases, spaceCases, syntaxCases, type Case } from "./corpus";
+import { compilerCases, effectCases, ffiCases, gather, goldenFixtures, libraryCases, runCases, semanticsCases, spaceCases, syntaxCases, tamperCases, type Case } from "./corpus";
 
 const args = process.argv.slice(2);
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
@@ -14,8 +14,10 @@ const only = flag("--only");
 const show = Number(flag("--show") ?? 5);
 
 const corpus = gather();
-let cases: Case[] = [...syntaxCases(corpus), ...spaceCases(corpus), ...semanticsCases(corpus), ...runCases(corpus), ...ffiCases(), ...effectCases(), ...libraryCases()];
+const match = flag("--match");
+let cases: Case[] = [...syntaxCases(corpus), ...spaceCases(corpus), ...semanticsCases(corpus), ...runCases(corpus), ...ffiCases(), ...effectCases(), ...libraryCases(), ...compilerCases(corpus), ...tamperCases(corpus, (r) => { const a = (handle(r as never) as { result?: { artifact: string; wasm: string } }).result; return a?.artifact ? a : null; })];
 if (only) cases = cases.filter((c) => c.request.op === only);
+if (match) cases = cases.filter((c) => c.name.includes(match));
 
 const engine = spawn(binary, ["serve"], { stdio: ["pipe", "pipe", "inherit"] });
 const answers = createInterface({ input: engine.stdout });
@@ -41,7 +43,25 @@ const normalize = (v: unknown): unknown => {
   return o;
 };
 
+// The TypeScript loader trusts the shape of an artifact's JSON: a broken one crashes it, or
+// runs with nonsense in its trace. The OCaml loader refuses it. Only a refusal for shape
+// counts, and only in that direction: accepting what TypeScript refuses is a failure.
+const SHAPE = /malformed|not valid UTF-8|missing table|no code|a bad step limit|a bad integer operand|a bad ordering|is not a noun|unknown opcode|unknown body|expected |header and body disagree|call types say|never now/u;
+type Answer = { error?: string; result?: { refused?: string; broken?: string } };
+const hardened = (want: Answer, got: Answer): string | null => {
+  const refused = got.result?.refused;
+  if (refused !== undefined && refused !== want.result?.refused && SHAPE.test(refused)) return refused;
+  return want.error !== undefined && got.result?.broken !== undefined ? got.result.broken : null;
+};
+
+// Where two answers first differ, for the report.
+const difference = (a: unknown, b: unknown, path = ""): string => {
+  if (typeof a === "object" && typeof b === "object" && a !== null && b !== null) for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (!same((a as never)[k], (b as never)[k])) return difference((a as never)[k], (b as never)[k], `${path}.${k}`);
+  return `${path}: ${JSON.stringify(a)?.slice(0, 200)} ≠ ${JSON.stringify(b)?.slice(0, 200)}`;
+};
+
 const byOp = new Map<string, { total: number; failed: number }>();
+const stricter = new Map<string, string>();
 const failures: { c: Case; want: string; got: string }[] = [];
 const t0 = performance.now();
 let tsMs = 0;
@@ -52,7 +72,9 @@ for (const c of cases) {
   const got = await ask(c.request);
   const stat = byOp.get(c.request.op) ?? { total: 0, failed: 0 };
   stat.total++;
-  if (!same(normalize(JSON.parse(want)), normalize(JSON.parse(got)))) {
+  const refusal = hardened(JSON.parse(want), JSON.parse(got));
+  if (refusal !== null) stricter.set(refusal.replace(/\d+/gu, "N"), c.name);
+  else if (!same(normalize(JSON.parse(want)), normalize(JSON.parse(got)))) {
     stat.failed++;
     failures.push({ c, want, got });
   }
@@ -61,21 +83,24 @@ for (const c of cases) {
 // The conformance fixtures, checked against their golden files.
 let golden = 0;
 const wrong: string[] = [];
-for (const { fixture, request, trace } of only ? [] : goldenFixtures()) {
+for (const { fixture, request, trace, ir } of only ? [] : goldenFixtures()) {
   const { result: r } = JSON.parse(await ask(request));
   golden++;
   const errors = r.diagnostics.filter((d: { severity: string }) => d.severity === "error").map((d: { code: string }) => d.code);
   const right = fixture.status === "REJECTED"
     ? r.result === null && same(errors, fixture.codes)
     : r.result !== null && r.result.outcome.status === fixture.status && same(r.result.output, fixture.output) && r.result.outcome.steps === fixture.steps && (trace === null || r.trace === trace);
-  if (!right) wrong.push(fixture.path);
+  const built = ir === null ? null : JSON.parse(await ask({ ...request, op: "compileArtifact" })).result.ir;
+  if (!right || built !== ir) wrong.push(fixture.path);
 }
 engine.stdin.end();
 for (const f of failures.slice(0, show)) {
-  console.log(`\n✗ ${f.c.name}\n  request: ${encode(f.c.request).slice(0, 400)}\n  ts:    ${f.want.slice(0, 1200)}\n  ocaml: ${f.got.slice(0, 1200)}`);
+  console.log(`\n✗ ${f.c.name}\n  request: ${encode(f.c.request).slice(0, 400)}\n  ts:    ${f.want.slice(0, 1200)}\n  ocaml: ${f.got.slice(0, 1200)}\n  first: ${difference(normalize(JSON.parse(f.want)), normalize(JSON.parse(f.got)))}`);
 }
 console.log("");
 for (const [op, s] of byOp) console.log(`${s.failed === 0 ? "ok  " : "FAIL"} ${op.padEnd(22)} ${String(s.total - s.failed).padStart(6)}/${s.total}`);
+if (stricter.size > 0) console.log(`${stricter.size} kinds of malformed artifact that TypeScript crashes on or runs are refused here`);
+if (args.includes("--stricter")) for (const [m, name] of stricter) console.log(`  ${m}  (${name})`);
 console.log(`${cases.length} cases, ${failures.length} differ · ${Math.round(performance.now() - t0)} ms (oracle ${Math.round(tsMs)} ms)`);
 if (golden > 0) console.log(`${golden} conformance fixtures against their golden files, ${wrong.length} wrong${wrong.map((p) => `\n  ${p}`).join("")}`);
 process.exit(failures.length + wrong.length === 0 ? 0 : 1);

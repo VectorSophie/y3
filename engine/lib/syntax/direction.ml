@@ -9,3 +9,7 @@ let turn_name = function Right -> "right" | Left -> "left" | Around -> "around" 
 
 let relative_name = function
   | Forward -> "forward" | Back -> "back" | Rightward -> "right" | Leftward -> "left" | Upward -> "up" | Downward -> "down"
+
+let compass : compass list = [ East; West; South; North ]
+let turns : turn list = [ Right; Left; Around; Up; Down ]
+let relatives : relative list = [ Forward; Back; Rightward; Leftward; Upward; Downward ]

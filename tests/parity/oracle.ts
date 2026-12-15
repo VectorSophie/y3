@@ -13,10 +13,20 @@ import { extractPlane, inlinePlane } from "../../src/format/refactor";
 import { displayWidth } from "../../src/format/width";
 import { formatFloat } from "../../src/semantics/values";
 import { compileSource } from "../../src/semantics/program";
-import { ReplayDivergence, runProgram, type RunOptions } from "../../src/runtime/interpreter";
+import { ReplayDivergence, runProgram, type ProgramResult, type RunOptions } from "../../src/runtime/interpreter";
+import { runExecutable, VmError } from "../../src/runtime/vm";
+import { runWasm } from "../../src/runtime/wasm-host";
+import { compileToMir } from "../../src/compiler/compile";
+import { CfgError, formatCfg } from "../../src/compiler/cfg";
+import { formatMir } from "../../src/compiler/mir";
+import { optimizeMir } from "../../src/compiler/optimize";
+import { BytecodeError, encodeBytecode, moduleOf, writeArtifact } from "../../src/compiler/bytecode";
+import { compileWasm, loadWasmArtifact, WasmArtifactError } from "../../src/compiler/wasm";
+import { formatCompiledIr } from "../../src/ir/print";
+import type { CompiledProgram } from "../../src/ir/program";
 import { PROGRAM_EXIT_CODES } from "../../src/runtime/program-outcome";
 import { formatProgramTrace } from "../../src/runtime/program-trace";
-import { interpretManifest } from "../../src/space/manifest";
+import { interpretManifest, type Manifest } from "../../src/space/manifest";
 import { memoryHost, type Capability } from "../../src/stdlib/host";
 import { posix } from "node:path";
 import { ALL_ORIENTATIONS, COMPASS, RELATIVES, TURNS, face, orientationLabel, rightOf, turn, worldDirection } from "../../src/space/orientation";
@@ -45,18 +55,20 @@ function compileOptions(r: Request) {
 }
 const compile = (r: Request) => compileSource(r.source as string, compileOptions(r));
 
-// runSource: compiles, then runs with the HIR interpreter on an in-memory host: stdin,
-// files (path → text), now (milliseconds), deny (capabilities), maxSteps.
-function run(r: Request) {
-  const options = compileOptions(r);
-  const { program, diagnostics } = compileSource(r.source as string, options);
-  if (!program) return { diagnostics, result: null, stdout: "" };
-  const parsed = parseDocument(r.source as string);
+const manifestOf = (source: string): Manifest => {
+  const parsed = parseDocument(source);
   const front = parsed.ok ? parsed.ast.frontMatter : null;
-  const manifest = interpretManifest(front?.text ?? null, front?.span).manifest ?? interpretManifest(null).manifest;
+  return (interpretManifest(front?.text ?? null, front?.span).manifest ?? interpretManifest(null).manifest) as Manifest;
+};
+
+// Runs on an in-memory host: stdin, files (path → text), now (milliseconds), deny
+// (capabilities), maxSteps. With `replay`, runs again from the recorded events on a host
+// with nothing in it: "same", or with the nth event dropped ("drop:n") or its result
+// forged ("forge:n").
+function execute(r: Request, diagnostics: unknown[], engine: (options: RunOptions) => ProgramResult) {
   const steps = r.maxSteps !== undefined ? { maxSteps: r.maxSteps as number } : {};
   const attempt = (memory: ReturnType<typeof memoryHost>, options: RunOptions) => {
-    const result = runProgram(program, manifest!, options);
+    const result = engine({ ...options, ...steps });
     return { diagnostics, result, stdout: memory.stdout.join(""), trace: formatProgramTrace(result), exitCode: PROGRAM_EXIT_CODES[result.outcome.status] };
   };
   const memory = memoryHost({
@@ -65,17 +77,80 @@ function run(r: Request) {
     now: BigInt((r.now as string | undefined) ?? "0"),
     deny: (r.deny ?? []) as Capability[],
   });
-  const recorded = attempt(memory, { host: { ...memory, loadLibrary: options.libraries }, ...steps });
+  const recorded = attempt(memory, { host: { ...memory, loadLibrary: compileOptions(r).libraries } });
   if (r.replay === undefined) return recorded;
-  // replay: run again from the recorded events, on a host with nothing in it: "same", or
-  // with the nth event dropped ("drop:n") or its result forged ("forge:n").
   const [how, n] = (r.replay as string).split(":");
   const events = recorded.result.events.flatMap((e, i) => (i !== Number(n) ? [e] : how === "drop" ? [] : how === "forge" ? [{ ...e, payload: { text: "forged" } }] : [e]));
   const empty = memoryHost();
   try {
-    return attempt(empty, { host: empty, replay: events, ...steps });
+    return attempt(empty, { host: empty, replay: events });
   } catch (e) {
     if (e instanceof ReplayDivergence) return { diverged: e.message };
+    throw e;
+  }
+}
+
+// A program too large for the compiler is a resource limit, not an error in the program.
+function withinLimits<T>(f: () => T) {
+  try {
+    return f();
+  } catch (e) {
+    if (e instanceof CfgError) return { limit: e.message };
+    throw e;
+  }
+}
+
+const artifactOf = (program: CompiledProgram, manifest: Manifest) => {
+  const { mir, nodes } = compileToMir(program, manifest.start);
+  return writeArtifact(encodeBytecode(optimizeMir(mir).mir, nodes, program, { module: manifest.name ?? "main", maxSteps: manifest.maxSteps, start: manifest.start }));
+};
+
+// runSource: compiles, then runs with `engine`: "hir" (the reference interpreter), "vm" or "wasm".
+function run(r: Request) {
+  const { program, diagnostics } = compileSource(r.source as string, compileOptions(r));
+  if (!program) return { diagnostics, result: null, stdout: "" };
+  const manifest = manifestOf(r.source as string);
+  return withinLimits(() => {
+    if ((r.engine ?? "hir") === "hir") return execute(r, diagnostics, (options) => runProgram(program, manifest, options));
+    const artifact = artifactOf(program, manifest);
+    const loaded = moduleOf(artifact);
+    if (r.engine === "vm") return execute(r, diagnostics, (options) => runExecutable(loaded.executable, loaded.program, manifest, options));
+    const { module } = loadWasmArtifact(compileWasm(loaded, artifact));
+    return execute(r, diagnostics, (options) => runWasm(module, loaded, manifest, options));
+  });
+}
+
+// compileArtifact: every stage of a build, as text, and the artifacts' exact bytes.
+function compileArtifact(r: Request) {
+  const { program, diagnostics } = compileSource(r.source as string, compileOptions(r));
+  if (!program) return { diagnostics };
+  const manifest = manifestOf(r.source as string);
+  return withinLimits(() => {
+    const { cfg, mir, nodes } = compileToMir(program, manifest.start);
+    const describe = (n: { id: number }) => (nodes[n.id]?.sentence ? `[${nodes[n.id]?.sentence}]` : "[ ]");
+    const { mir: optimized, stats } = optimizeMir(mir);
+    const artifact = artifactOf(program, manifest);
+    return {
+      diagnostics, ir: formatCompiledIr(program), cfg: formatCfg(cfg), mir: formatMir(mir, describe), optimized: formatMir(optimized, describe),
+      stats: [stats.folded, stats.neutral, stats.copies, stats.dead], artifact, wasm: Buffer.from(compileWasm(moduleOf(artifact), artifact)).toString("hex"),
+    };
+  });
+}
+
+// runArtifact: loads bytecode (`artifact`, text) or WebAssembly (`wasm`, hex) and runs it,
+// or says why it is refused. An executable that breaks the VM's own invariants is `broken`.
+function runArtifact(r: Request) {
+  const manifest = interpretManifest(null).manifest as Manifest;
+  try {
+    if (r.wasm !== undefined) {
+      const { module, loaded } = loadWasmArtifact(new Uint8Array(Buffer.from(r.wasm as string, "hex")));
+      return execute(r, [], (options) => runWasm(module, loaded, { ...manifest, maxSteps: loaded.maxSteps }, options));
+    }
+    const loaded = moduleOf(r.artifact as string);
+    return execute(r, [], (options) => runExecutable(loaded.executable, loaded.program, { ...manifest, maxSteps: loaded.maxSteps }, options));
+  } catch (e) {
+    if (e instanceof BytecodeError || e instanceof WasmArtifactError) return { refused: e.message };
+    if (e instanceof VmError) return { broken: e.message };
     throw e;
   }
 }
@@ -83,6 +158,8 @@ function run(r: Request) {
 const handlers: Record<string, (r: Request) => unknown> = {
   compileSource: compile,
   runSource: run,
+  compileArtifact,
+  runArtifact,
   parseDocument: (r) => parseDocument(r.source as string),
   parseSentence: (r) => parseSentence(r.text as string),
   normalizeCellText: (r) => normalizeCellText(r.raw as string),

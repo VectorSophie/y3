@@ -42,6 +42,8 @@ engine/
   lib/temporal  y3.temporal: symbolic terms, the exact linear solver, the store, the graph
   lib/runtime   y3.runtime: the spatial machine, the runtime core, the HIR interpreter,
                 replay payloads, foreign libraries (opam `wasm`)
+  lib/json      y3.json: the engine's structures as JSON, and JSON text as ECMAScript writes it
+  lib/compiler  y3.compiler: spatial CFG, MIR, optimiser, Y3BC, verifier, VM, wasm backend
   lib/api       y3.api: the engine protocol
   bin           y3-engine (serve)
 ```
@@ -72,17 +74,18 @@ silently: a component that will not move says why.
 | Float text | `semantics/values` `formatFloat` | `text/number_text` | done | 1,642 values, both widths |
 | Values, numeric types, faults | `semantics/values`, `numeric`, `fault` | `semantics/value`, `numeric`, `fault` | done | every run; arithmetic and conversions at each type's boundaries |
 | Elaboration, programs, modules | `semantics/elaborate`, `program` | `semantics/elaborate`, `program` | done | `compileSource`, 5,169 cases: every document, mutations, retyped literals, imports |
-| HIR | `ir/hir`, `ir/program` | `semantics/hir`, `program` | done | the whole typed HIR is compared in every `compileSource` case |
-| Callables, identities, printing | `ir/callables`, `identity`, `print` | `semantics/stdlib` | partial | resolution and signatures done; identities and printing with the editor |
+| HIR and its listing | `ir/hir`, `ir/program`, `ir/print` | `semantics/hir`, `program`, `hir_text` | done | the whole typed HIR in every `compileSource` case; golden IR files |
+| Callables, identities | `ir/callables`, `identity` | `semantics/stdlib`, `syntax/ids` | partial | callables done; identities with the editor |
 | Types and checking | `types/*` | `semantics/types`, `check` | done | 160 mismatches, 61 ranges, kinds, temporal sorts, coverage in `compileSource` |
 | Temporal terms, solver, store, graph | `temporal/*` | `temporal/*` (solver from y3-lab) | done | `runSource`: 81 paradoxes, 566 constraints, 430 resolutions |
 | Spatial machine, effects, outcomes | `runtime/core`, `machine`, `movement`, `outcomes`, `program-outcome` | `runtime/machine`, `core` | done | `runSource`, 7,978 runs: every outcome and every effect kind, compared whole |
 | Trace text, exit codes | `runtime/trace`, `program-trace`, `program-outcome` | `runtime/trace_text` | done | every run; the conformance golden files directly |
 | Interpreter and evaluation | `runtime/interpreter`, `evaluate` | `runtime/interpreter`, `evaluate` | done | `runSource` |
 | Replay | `runtime/core` (replay), `payload` | `runtime/core`, `payload` | done | each foreign and host-effect program replayed: same log, a dropped event, a forged result |
-| CFG, MIR, optimisations, MIR type check | `compiler/cfg`, `mir`, `optimize`, `verify-types` | | todo | |
-| Y3BC bytecode, assembly, VM | `compiler/bytecode`, `compile`, `runtime/vm`, `instructions`, `assembly` | | todo | |
-| WebAssembly backend and host | `compiler/wasm`, `runtime/wasm-binary`, `wasm-host` | `binary/wasm_binary` (reading, encoding) | partial | library interfaces checked in `compileSource` (FFI example) |
+| CFG, MIR, optimisations, MIR type check | `compiler/cfg`, `mir`, `optimize`, `verify-types` | `compiler/cfg`, `mir`, `optimize`, `verify` | done | 2,871 builds: every listing compared as text |
+| Y3BC bytecode, VM | `compiler/bytecode`, `compile`, `runtime/vm` | `compiler/bytecode`, `executable`, `vm` | done | byte-identical artifacts; 5,680 VM runs; 1,922 tampered artifacts |
+| Machine assembly | `runtime/assembly`, `instructions` | | todo | a test notation for the machine alone |
+| WebAssembly backend and host | `compiler/wasm`, `runtime/wasm-binary`, `wasm-host` | `compiler/wasm_backend`, `binary/wasm_binary` | done | byte-identical modules; 1,268 runs |
 | Foreign functions, sandbox | `runtime/ffi` | `semantics/ffi`, `runtime/ffi_runtime` (the WebAssembly reference interpreter) | done | every program of `tests/ffi.test.ts`, plus each kind of trap; bytecode tampering with the VM |
 | Standard library, in-memory host | `stdlib/*` | `semantics/stdlib`, `host`, `callable` | done | 2,235 generated calls to every pure function; every effect, with each capability denied |
 | Editor model, identities, commands, undo, events | `editor/model`, `commands`, `structure`, `events`, `invariants` | | todo | |
@@ -92,13 +95,15 @@ silently: a component that will not move says why.
 | First-language interpreter | `v1/*` | | todo | |
 | npm package API | `index.ts`, `v2.ts` | | todo | decided at the switch |
 | Native IDE integration | `desktop/bridge` (Node) | C library | todo | |
-| Web workbench | `web/*` | browser build | todo | |
+| Web workbench | `web/*` | none | retiring | archived once the native IDE has its own scene, notation and engine |
 | VS Code view | `desktop/vscode` (bridge) | | todo | |
 
-The workbench's building model, massing, routes, face notation and typesetting
-(`src/web/workbench`) are display layers, not language semantics, but the native IDE
-reaches them through the Node bridge today. Removing the bridge needs a home for each:
-see *Open decisions*.
+The browser workbench is no longer a product: the native IDE is the one Y3 application.
+Its building model, massing, routes, face notation and typesetting
+(`src/web/workbench`) still reach the native IDE through the Node bridge, so each moves to
+the shared Rust scene library (typesetting to a native layout engine) before the workbench
+and the bridge are archived. Program structure, meaning, traces and edits come from OCaml;
+Rust only arranges and draws them.
 
 ## Compatibility notes
 
@@ -115,6 +120,11 @@ Deliberate differences, each with its reason:
   file systems) has no Final_Sigma rule, so a word-final Σ folds to σ rather than ς.
 - **Array lengths in type expressions** beyond the native integer range (`[Int; 10^20]`)
   are refused where TypeScript kept an inexact float. No such length is meaningful.
+- **The bytecode loader checks the shape of every field.** The TypeScript loader trusts it,
+  so a malformed artifact could crash it, or run with nonsense in its debug map and trace
+  (missing sentences, positions that are not numbers, an `anchorRead` at `now` that skips
+  the temporal check). The OCaml loader refuses each with a reason. No artifact a compiler
+  wrote is affected, and nothing TypeScript refuses is accepted.
 - **Deep recursion inside a foreign library** faults at 1,000 nested calls, where V8
   allows about ten times that: the reference interpreter walks its whole stack on every
   step. It is also much slower than a JIT. Both matter only to libraries that do heavy
@@ -129,8 +139,3 @@ Behaviour kept for parity, to be fixed after the switch as ordinary changes with
 
 - A foreign library with an export name that is not valid UTF-8 makes TypeScript throw a
   TypeError from its decoder; the OCaml engine reports it as a malformed library.
-
-## Open decisions
-
-- **The workbench display layers in the native IDE** (massing, routes, notation, and
-  MathJax typesetting of the faces) without Node.

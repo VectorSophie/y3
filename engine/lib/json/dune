@@ -1,0 +1,6 @@
+; The engine's structures as JSON, in the shapes of the published TypeScript objects:
+; what the protocol answers, and what a bytecode artifact is made of.
+(library
+ (name y3_json)
+ (public_name y3.json)
+ (libraries y3.text y3.syntax y3.space y3.container y3.semantics y3.temporal y3.runtime yojson zarith))

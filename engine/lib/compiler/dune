@@ -1,0 +1,6 @@
+; HIR to runnable code: the spatial CFG, MIR and its optimisations, Y3BC bytecode and its
+; verifier, the bytecode VM, and the WebAssembly backend.
+(library
+ (name y3_compiler)
+ (public_name y3.compiler)
+ (libraries y3.text y3.syntax y3.space y3.binary y3.semantics y3.runtime y3.json wasm yojson zarith))

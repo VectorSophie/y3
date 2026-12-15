@@ -12,6 +12,7 @@ let directions = [ East; West; South; North; Up; Down ]
 (* How directions are written in Y3 (manifest values and sentences). *)
 let korean = function East -> "동" | West -> "서" | South -> "남" | North -> "북" | Up -> "위" | Down -> "아래"
 let name = function East -> "east" | West -> "west" | South -> "south" | North -> "north" | Up -> "up" | Down -> "down"
+let of_name s = List.find_opt (fun d -> name d = s) directions
 let of_korean s = List.find_opt (fun d -> korean d = s) directions
 let opposite = function East -> West | West -> East | South -> North | North -> South | Up -> Down | Down -> Up
 let vector = function East -> (1, 0, 0) | West -> (-1, 0, 0) | South -> (0, 1, 0) | North -> (0, -1, 0) | Up -> (0, 0, 1) | Down -> (0, 0, -1)

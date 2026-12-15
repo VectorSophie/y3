@@ -146,7 +146,7 @@ let encode_module def =
     @ section 11 (if def.data <> [] then vec (List.map (fun (off, b) -> ([ 0x00; 0x41 ] @ lebi ~signed:true off @ [ 0x0b ]) @ lebi (List.length b) @ b) def.data) else [])
     @ List.concat_map (fun (name, b) -> section 0 (str name @ List.init (String.length b) (fun i -> Char.code b.[i]))) def.custom
   in
-  String.init (List.length bytes) (fun i -> Char.chr (List.nth bytes i))
+  String.of_seq (Seq.map Char.chr (List.to_seq bytes))
 
 (* The contents of a module's custom section, or [None]. *)
 let read_custom_section (bytes : string) name =
