@@ -26,14 +26,25 @@ let name s = if has_hangul s then p "\\text{%s}" s else if U.utf16_length s > 1 
 let operator s = if has_hangul s then p "\\text{%s}" s else p "\\operatorname{%s}" s
 let replace sub by s = String.concat by (U.split_on ~sep:sub s)
 
-(* α1 → α_{1}; works inside any term or equation the runtime formats. *)
+(* α1 → α_{1}; works inside any term or equation the runtime formats. Text in it is quoted,
+   and stays text. *)
 let symbols s =
   let b = Buffer.create (String.length s + 8) in
   let n = String.length s in
   let digit i = i < n && s.[i] >= '0' && s.[i] <= '9' in
+  (* The end of the quoted text opened before [i], if it closes. *)
+  let rec closing i = if i >= n then None else match s.[i] with '"' -> Some i | '\\' -> closing (i + 2) | _ -> closing (i + 1) in
+  let has sub i = i + String.length sub <= n && String.sub s i (String.length sub) = sub in
   let rec go i =
     if i < n then
-      match List.find_opt (fun g -> i + String.length g <= n && String.sub s i (String.length g) = g) [ "α"; "β"; "ε"; "π" ] with
+      match (if s.[i] = '"' then closing (i + 1) else None) with
+      | Some stop ->
+          Buffer.add_string b (words (p "“%s”" (String.sub s (i + 1) (stop - i - 1))));
+          go (stop + 1)
+      | None when has "·" i -> Buffer.add_string b "\\,"; go (i + String.length "·")
+      | None when has "≠" i -> Buffer.add_string b "\\ne "; go (i + String.length "≠")
+      | None ->
+      match List.find_opt (fun g -> has g i) [ "α"; "β"; "ε"; "π" ] with
       | Some g when digit (i + String.length g) ->
           let from = i + String.length g in
           let rec stop j = if digit j then stop (j + 1) else j in
@@ -43,7 +54,7 @@ let symbols s =
       | _ -> Buffer.add_char b s.[i]; go (i + 1)
   in
   go 0;
-  Buffer.contents b |> replace "·" "\\," |> replace "≠" "\\ne "
+  Buffer.contents b
 
 let value : Value.t -> string = function
   | Int z -> Z.to_string z

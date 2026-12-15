@@ -13,8 +13,9 @@ export type Notation = { readonly glyph: string; readonly compact: string; reado
 const HANGUL = /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]/u;
 export const name = (s: string) => (HANGUL.test(s) ? `\\text{${s}}` : s.length > 1 ? `\\mathit{${s}}` : s);
 const fn = (s: string) => (HANGUL.test(s) ? `\\text{${s}}` : `\\operatorname{${s}}`);
-// α1 → α_{1}; works inside any runtime-formatted term or equation.
-export const symbols = (s: string) => s.replace(/([αβεπ])(\d+)/gu, "$1_{$2}").replace(/·/gu, "\\,").replace(/≠/gu, "\\ne ");
+// α1 → α_{1}; works inside any runtime-formatted term or equation. Text in it is quoted,
+// and stays text.
+export const symbols = (s: string) => s.replace(/"((?:[^"\\]|\\.)*)"|([αβεπ])(\d+)|·|≠/gu, (all, text: string | undefined, symbol: string | undefined, n: string) => (text !== undefined ? words(`“${text}”`) : symbol ? `${symbol}_{${n}}` : all === "·" ? "\\," : "\\ne "));
 // Words inside a formula: the characters that would end or escape the group are dropped.
 export const words = (s: string) => `\\text{${s.replace(/[{}\\]/gu, "")}}`;
 export function value(v: ConcreteValue): string {

@@ -1,9 +1,12 @@
 //! The scene as triangles and lines, in display space. Display transforms (exploding the
 //! floors, isolating one, a section that turns what is above it to glass) move and fade
 //! what is drawn; they never touch a cube's lattice coordinates, which stay the program's.
-use crate::bridge::{Cube, Scene, Ts};
-use crate::glyph::Glyphs;
+use crate::math::{Formula, Typesetter};
+use crate::routes::Style;
+use crate::scene::{Cube, Scene};
+use crate::view::PlaneKind;
 use crate::theme::{Theme, mix, rgba};
+use std::sync::{Arc, Mutex};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
@@ -52,7 +55,7 @@ impl Default for Display {
     }
 }
 
-const GAP: f32 = 0.06;
+pub(crate) const GAP: f32 = 0.06;
 const S: f32 = 1.0 - GAP;
 const LIFT: f32 = 0.004; // inscriptions above their face
 
@@ -63,9 +66,11 @@ enum Mode {
     Hidden,
 }
 
-#[derive(Default)]
+/// Builds meshes. The typesetter is shared, so that a scene's formulas can be set (and
+/// its cache filled) away from the window's thread before the scene is shown.
+#[derive(Default, Clone)]
 pub struct Builder {
-    glyphs: Glyphs,
+    pub type_: Arc<Mutex<Typesetter>>,
 }
 
 type V3 = [f32; 3];
@@ -93,13 +98,9 @@ pub(crate) fn norm(a: V3) -> V3 {
 }
 
 impl Builder {
-    /// Call when the scene is replaced: glyph triangles are cached per formula.
-    pub fn scene_changed(&mut self) {
-        self.glyphs.clear();
-    }
-
     /// `ppu`: pixels per lattice unit on screen, for semantic zoom.
-    pub fn build(&mut self, scene: &Scene, theme: &Theme, d: &Display, ppu: f32) -> Mesh {
+    pub fn build(&self, scene: &Scene, theme: &Theme, d: &Display, ppu: f32) -> Mesh {
+        let type_ = &mut *self.type_.lock().unwrap_or_else(|e| e.into_inner());
         let mut m = Mesh { lo: [f32::MAX; 3], hi: [f32::MIN; 3], ..Default::default() };
         let levels = scene.levels.len().max(1);
         let mode = |level: usize| match d.view {
@@ -129,11 +130,11 @@ impl Builder {
             for i in 0..4 {
                 line(&mut m.lines, q[i], q[(i + 1) % 4], rgba(theme.floor_edge.0, theme.floor_edge.1 * if md == Mode::Glass { 0.4 } else { 1.0 }));
             }
-            if let Some(ts) = &f.label {
+            if let Some(ts) = type_.set(&f.label) {
                 // Outside the south-west corner, lying on the plane, reading east.
                 let s = 0.3;
                 let o = [x0 + ts.w * s / 2.0, y, z1 + 0.08 + ts.h * s / 2.0];
-                self.inscribe(&mut m.solid, ts, o, [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0], s, rgba(theme.floor_edge.0, 1.0));
+                inscribe(&mut m.solid, &ts, o, [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0], s, rgba(theme.floor_edge.0, 1.0));
             }
         }
 
@@ -163,7 +164,7 @@ impl Builder {
             let top = add(base, [S, S, S]);
             m.boxes.push((i, base, top));
             grow(&mut m, base, top);
-            let palette = if c.kind == "callable" { theme.call } else if c.visits.is_empty() { theme.quiet } else { theme.ran };
+            let palette = if c.kind == PlaneKind::Callable { theme.call } else if c.visits.is_empty() { theme.quiet } else { theme.ran };
             let alpha = if md == Mode::Glass { theme.glass } else { 1.0 };
             let target = if md == Mode::Glass { &mut m.glass } else { &mut m.solid };
             let [x0, y0, z0] = base;
@@ -194,13 +195,14 @@ impl Builder {
                 line(&mut m.lines, a, b, edge);
             }
             if md == Mode::Solid {
-                self.faces(&mut m.solid, scene, c, theme, d, ppu, base, shown);
+                inscriptions(&mut m.solid, type_, scene, c, theme, d, ppu, base, shown);
             }
         }
 
-        // ---- Routes: bands folded at every corner, the same routes the web draws.
+        // ---- Routes: bands folded at every corner, as card folds.
         for (i, r) in scene.routes.iter().enumerate() {
-            let lv: Vec<usize> = r.points.iter().map(|p| storey(p[1])).collect();
+            let points: Vec<V3> = r.points.iter().map(|p| p.map(|v| v as f32)).collect();
+            let lv: Vec<usize> = points.iter().map(|p| storey(p[1])).collect();
             let md = match d.view {
                 View::Isolate(k) if lv.iter().any(|l| *l != k) => Mode::Hidden,
                 View::Section(k) if lv.iter().any(|l| *l > k) => Mode::Glass,
@@ -209,16 +211,16 @@ impl Builder {
             if md == Mode::Hidden {
                 continue;
             }
-            let pts: Vec<V3> = r.points.iter().zip(&lv).map(|(p, l)| add(*p, [0.0, lift(*l), 0.0])).collect();
-            let (width, thick, (top, side), ghost) = match r.style.as_str() {
-                "time" => (0.42, 0.085, theme.ribbon, 0.14),
-                "move" => (0.11, 0.03, theme.moves, 0.06),
-                _ => (0.08, 0.015, theme.step, 0.06),
+            let pts: Vec<V3> = points.iter().zip(&lv).map(|(p, l)| add(*p, [0.0, lift(*l), 0.0])).collect();
+            let (width, thick, (top, side), ghost) = match r.style {
+                Style::Time => (0.42, 0.085, theme.ribbon, 0.14),
+                Style::Move => (0.11, 0.03, theme.moves, 0.06),
+                Style::Step => (0.08, 0.015, theme.step, 0.06),
             };
             let (top, side) = if d.route == Some(i) { (theme.selection, mix(theme.selection, 0, 0.4)) } else { (top, side) };
             let a = if md == Mode::Glass { theme.glass } else { 1.0 };
             let mut tris = Vec::new();
-            band(&pts, width, thick, rgba(top, a), rgba(side, a), r.head, r.face, &mut tris);
+            band(&pts, width, thick, rgba(top, a), rgba(side, a), r.head, r.face.map(|f| f.map(|v| v as f32)), &mut tris);
             for v in &tris {
                 grow(&mut m, v.pos, v.pos);
             }
@@ -243,102 +245,101 @@ impl Builder {
         let _ = levels;
         m
     }
+}
 
-    // The faces of one cube, each with its own meaning:
-    //   roof   the operation;                    south  what the selected execution did;
-    //   east   where: coordinates, heading;      north  when: moments, temporal relations;
-    //   west   in which context it ran.
-    #[allow(clippy::too_many_arguments)]
-    fn faces(&mut self, out: &mut Vec<Vertex>, scene: &Scene, c: &Cube, theme: &Theme, d: &Display, ppu: f32, base: V3, shown: [bool; 6]) {
-        let mid = add(base, [S / 2.0; 3]);
-        let h = S / 2.0;
-        let now = scene.instance(c, d.t);
-        // Roof axes: text right and text down, turned by quarters so it reads upright.
-        let q = ((d.yaw / std::f32::consts::FRAC_PI_2).round() as i32).rem_euclid(4);
-        let (ru, rv) = match q { 0 => ([1.0, 0.0, 0.0], [0.0, 0.0, 1.0]), 1 => ([0.0, 0.0, -1.0], [1.0, 0.0, 0.0]), 2 => ([-1.0, 0.0, 0.0], [0.0, 0.0, -1.0]), _ => ([0.0, 0.0, 1.0], [-1.0, 0.0, 0.0]) };
-        // Information density by projected size: how many lines a side may carry.
-        let lines = if ppu < 45.0 { 0 } else if ppu < 80.0 { 1 } else if ppu < 140.0 { 2 } else { 4 };
-        if shown[2] {
-            if let Some(r) = &c.roof {
-                // The longest form that is still legible.
-                let pick = [(&r.expanded, 110.0), (&r.compact, 0.0), (&r.glyph, 0.0)];
-                for (ts, need) in pick {
-                    let Some(ts) = ts else { continue };
+// The faces of one cube, each with its own meaning:
+//   roof   the operation;                    south  what the selected execution did;
+//   east   where: coordinates, heading;      north  when: moments, temporal relations;
+//   west   in which context it ran.
+#[allow(clippy::too_many_arguments)]
+fn inscriptions(out: &mut Vec<Vertex>, type_: &mut Typesetter, scene: &Scene, c: &Cube, theme: &Theme, d: &Display, ppu: f32, base: V3, shown: [bool; 6]) {
+    let mid = add(base, [S / 2.0; 3]);
+    let h = S / 2.0;
+    let now = scene.instance(c, d.t);
+    // Roof axes: text right and text down, turned by quarters so it reads upright.
+    let q = ((d.yaw / std::f32::consts::FRAC_PI_2).round() as i32).rem_euclid(4);
+    let (ru, rv) = match q { 0 => ([1.0, 0.0, 0.0], [0.0, 0.0, 1.0]), 1 => ([0.0, 0.0, -1.0], [1.0, 0.0, 0.0]), 2 => ([-1.0, 0.0, 0.0], [0.0, 0.0, -1.0]), _ => ([0.0, 0.0, 1.0], [-1.0, 0.0, 0.0]) };
+    // Information density by projected size: how many lines a side may carry.
+    let lines = if ppu < 45.0 { 0 } else if ppu < 80.0 { 1 } else if ppu < 140.0 { 2 } else { 4 };
+    if shown[2] {
+        if let Some(r) = &c.math {
+            // The longest form that is still legible.
+            let pick = [(&r.expanded, 110.0), (&r.compact, 0.0), (&r.glyph, 0.0)];
+            for (ts, need) in pick {
                     if ppu < need {
-                        continue;
-                    }
-                    if self.face(out, &[ts], add(mid, [0.0, h, 0.0]), ru, rv, [0.0, 1.0, 0.0], 0.26, ppu, rgba(theme.maths, 1.0)) {
-                        break;
-                    }
+                    continue;
+                }
+                if face(out, type_, &[ts], add(mid, [0.0, h, 0.0]), ru, rv, [0.0, 1.0, 0.0], 0.26, ppu, rgba(theme.maths, 1.0)) {
+                    break;
                 }
             }
         }
-        if lines == 0 {
-            return;
-        }
-        let down = [0.0, -1.0, 0.0];
-        if shown[4] {
-            if let Some(s) = now {
-                let ls: Vec<&Ts> = s.instance.iter().take(lines).collect();
-                self.face(out, &ls, add(mid, [0.0, 0.0, h]), [1.0, 0.0, 0.0], down, [0.0, 0.0, 1.0], 0.16, ppu, rgba(theme.instance, 1.0));
-            }
-        }
-        if shown[0] {
-            let mut ls: Vec<&Ts> = c.space.iter().collect();
-            if let Some(hd) = now.and_then(|s| s.heading.as_ref()) {
-                ls.insert(1.min(ls.len()), hd);
-            }
-            ls.truncate(lines);
-            self.face(out, &ls, add(mid, [h, 0.0, 0.0]), [0.0, 0.0, -1.0], down, [1.0, 0.0, 0.0], 0.16, ppu, rgba(theme.space, 1.0));
-        }
-        if shown[5] {
-            let ls: Vec<&Ts> = c.time.iter().take(lines).collect();
-            self.face(out, &ls, add(mid, [0.0, 0.0, -h]), [-1.0, 0.0, 0.0], down, [0.0, 0.0, -1.0], 0.16, ppu, rgba(theme.time, 1.0));
-        }
-        if shown[1] {
-            if let Some(s) = now {
-                let ls: Vec<&Ts> = s.context.iter().take(lines).collect();
-                self.face(out, &ls, add(mid, [-h, 0.0, 0.0]), [0.0, 0.0, 1.0], down, [-1.0, 0.0, 0.0], 0.16, ppu, rgba(theme.context, 1.0));
-            }
+    }
+    if lines == 0 {
+        return;
+    }
+    let down = [0.0, -1.0, 0.0];
+    if shown[4] {
+        if let Some(s) = now {
+            let ls: Vec<&String> = s.instance.iter().take(lines).collect();
+            face(out, type_, &ls, add(mid, [0.0, 0.0, h]), [1.0, 0.0, 0.0], down, [0.0, 0.0, 1.0], 0.16, ppu, rgba(theme.instance, 1.0));
         }
     }
-
-    /// Lines of mathematics on one face: stacked, each centred, the block centred and
-    /// padded, scaled to fit (so nothing crosses the face's edge). Lines that would be
-    /// too small to read are dropped from the end; false if none is legible.
-    #[allow(clippy::too_many_arguments)]
-    fn face(&mut self, out: &mut Vec<Vertex>, lines: &[&Ts], centre: V3, u: V3, v: V3, n: V3, cap: f32, ppu: f32, col: [f32; 4]) -> bool {
-        const AVAIL: f32 = S - 0.16;
-        const LEAD: f32 = 0.3; // between lines, in em
-        const LEGIBLE: f32 = 7.5; // pixels per em
-        let mut k = lines.len();
-        while k > 0 {
-            let w = lines[..k].iter().map(|t| t.w).fold(0.0, f32::max);
-            let hh: f32 = lines[..k].iter().map(|t| t.h).sum::<f32>() + LEAD * (k - 1) as f32;
-            let s = (AVAIL / w.max(1e-3)).min(AVAIL / hh.max(1e-3)).min(cap);
-            if s * ppu >= LEGIBLE {
-                let mut y = -hh / 2.0;
-                for t in &lines[..k] {
-                    let o = add(add(centre, mul(v, (y + t.h / 2.0) * s)), mul(n, LIFT));
-                    self.inscribe(out, t, o, u, v, n, s, col);
-                    y += t.h + LEAD;
-                }
-                return true;
-            }
-            k -= 1;
+    if shown[0] {
+        let mut ls: Vec<&String> = c.space.iter().collect();
+        if let Some(hd) = now.map(|s| &s.heading) {
+            ls.insert(1.min(ls.len()), hd);
         }
-        false
+        ls.truncate(lines);
+        face(out, type_, &ls, add(mid, [h, 0.0, 0.0]), [0.0, 0.0, -1.0], down, [1.0, 0.0, 0.0], 0.16, ppu, rgba(theme.space, 1.0));
     }
-
-    /// One formula laid on a plane: centred at `o`, em axes `u` (right) and `v` (down).
-    #[allow(clippy::too_many_arguments)]
-    fn inscribe(&mut self, out: &mut Vec<Vertex>, t: &Ts, o: V3, u: V3, v: V3, n: V3, s: f32, col: [f32; 4]) {
-        let tris = self.glyphs.get(t);
-        let o = add(o, mul(n, LIFT));
-        for p in tris.iter() {
-            let pos = add(add(o, mul(u, (p[0] - t.w / 2.0) * s)), mul(v, (p[1] - t.h / 2.0) * s));
-            out.push(Vertex { pos, col });
+    if shown[5] {
+        let ls: Vec<&String> = c.time.iter().take(lines).collect();
+        face(out, type_, &ls, add(mid, [0.0, 0.0, -h]), [-1.0, 0.0, 0.0], down, [0.0, 0.0, -1.0], 0.16, ppu, rgba(theme.time, 1.0));
+    }
+    if shown[1] {
+        if let Some(s) = now {
+            let ls: Vec<&String> = s.context.iter().take(lines).collect();
+            face(out, type_, &ls, add(mid, [-h, 0.0, 0.0]), [0.0, 0.0, 1.0], down, [-1.0, 0.0, 0.0], 0.16, ppu, rgba(theme.context, 1.0));
         }
+    }
+}
+
+/// Lines of mathematics on one face: stacked, each centred, the block centred and
+/// padded, scaled to fit (so nothing crosses the face's edge). Lines that would be
+/// too small to read are dropped from the end; false if none is legible.
+#[allow(clippy::too_many_arguments)]
+fn face(out: &mut Vec<Vertex>, type_: &mut Typesetter, lines: &[&String], centre: V3, u: V3, v: V3, n: V3, cap: f32, ppu: f32, col: [f32; 4]) -> bool {
+    const AVAIL: f32 = S - 0.16;
+    const LEAD: f32 = 0.3; // between lines, in em
+    const LEGIBLE: f32 = 7.5; // pixels per em
+    let lines: Vec<Arc<Formula>> = lines.iter().filter_map(|t| type_.set(t)).collect();
+    let mut k = lines.len();
+    while k > 0 {
+        let w = lines[..k].iter().map(|t| t.w).fold(0.0, f32::max);
+        let hh: f32 = lines[..k].iter().map(|t| t.h).sum::<f32>() + LEAD * (k - 1) as f32;
+        let s = (AVAIL / w.max(1e-3)).min(AVAIL / hh.max(1e-3)).min(cap);
+        if s * ppu >= LEGIBLE {
+            let mut y = -hh / 2.0;
+            for t in &lines[..k] {
+                let o = add(add(centre, mul(v, (y + t.h / 2.0) * s)), mul(n, LIFT));
+                inscribe(out, t, o, u, v, n, s, col);
+                y += t.h + LEAD;
+            }
+            return true;
+        }
+        k -= 1;
+    }
+    false
+}
+
+/// One formula laid on a plane: centred at `o`, em axes `u` (right) and `v` (down).
+#[allow(clippy::too_many_arguments)]
+fn inscribe(out: &mut Vec<Vertex>, t: &Formula, o: V3, u: V3, v: V3, n: V3, s: f32, col: [f32; 4]) {
+    let o = add(o, mul(n, LIFT));
+    for p in &t.tris {
+        let pos = add(add(o, mul(u, (p[0] - t.w / 2.0) * s)), mul(v, (p[1] - t.h / 2.0) * s));
+        out.push(Vertex { pos, col });
     }
 }
 
@@ -418,7 +419,7 @@ fn clean(points: &[V3]) -> Vec<V3> {
     out
 }
 
-/// A route as a solid band (bands.ts, ported): a flat strip of constant width swept along
+/// A route as a solid band : a flat strip of constant width swept along
 /// straight runs, folded like card at every corner about its width, thickened, ended with
 /// a wide head. Broad faces light, edges dark.
 #[allow(clippy::too_many_arguments)]
