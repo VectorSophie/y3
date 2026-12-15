@@ -139,7 +139,7 @@ let resolve_word m document cell word previous =
   let of_stem stem =
     let first options = List.find_map (fun f -> f ()) options in
     first
-      [ (fun () -> Option.bind previous (fun ns -> match Stdlib.resolve ns stem with Found c -> Some (Builtin { id = c.id; name = stem }) | _ -> None));
+      [ (fun () -> Option.bind previous (fun ns -> match Standard_library.resolve ns stem with Found c -> Some (Builtin { id = c.id; name = stem }) | _ -> None));
         (fun () -> Option.bind stmt (fun s -> if List.mem stem (locals_of s) then Some (Local { document; cell; name = stem }) else None));
         (fun () ->
           match (where, stmt) with
@@ -352,7 +352,7 @@ let hover m document line column =
 
 type completion = { label : string; kind : string; detail : string }
 
-let namespaces = Y3_runtime.Core.dedup (List.map (fun (c : Callable.t) -> c.namespace) Stdlib.all)
+let namespaces = Y3_runtime.Core.dedup (List.map (fun (c : Callable.t) -> c.namespace) Standard_library.all)
 
 let completion m document line column =
   let d = M.doc m document in
@@ -370,7 +370,7 @@ let completion m document line column =
     List.stable_sort (fun a b -> match U.compare_utf16 a.kind b.kind with 0 -> U.compare_utf16 a.label b.label | c -> c) (List.rev distinct)
   in
   (* After a namespace: its callables. *)
-  match List.filter (fun (c : Callable.t) -> Some c.namespace = previous) Stdlib.all with
+  match List.filter (fun (c : Callable.t) -> Some c.namespace = previous) Standard_library.all with
   | _ :: _ as inside -> finish (List.map (fun (c : Callable.t) -> item "callable" c.name c.id) inside)
   | [] -> (
       let types = program_types m document in

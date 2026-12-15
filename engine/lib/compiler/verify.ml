@@ -158,7 +158,7 @@ let types ctx =
   (* A built-in's signature against the instantiated call types: every type parameter is
      bound once, consistently, and satisfies its bound. *)
   let match_call where callee args (call : Callable.types) =
-    let s = (Stdlib.find callee).signature in
+    let s = (Standard_library.find callee).signature in
     if call.args <> args then error where "'%s' is called with %s, but its call types say %s" callee (shows args) (shows call.args);
     let subst = Hashtbl.create 4 in
     let rec bind (s : Types.t) (a : Types.t) =

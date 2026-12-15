@@ -9,6 +9,7 @@ bug-reports: "https://github.com/VectorSophie/y3/issues"
 depends: [
   "ocaml" {>= "5.4"}
   "dune" {>= "3.17" & >= "3.17"}
+  "cmdliner" {>= "1.3"}
   "zarith" {>= "1.14"}
   "sedlex" {>= "3.8"}
   "yojson" {>= "3.0"}

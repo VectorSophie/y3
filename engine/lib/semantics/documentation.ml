@@ -81,4 +81,4 @@ let standard_library =
     { namespace = c.namespace; name = c.name; id = c.id; kind = (match c.body with Pure _ -> "pure" | Output _ -> "output" | Effect _ -> "effect");
       signature = Printf.sprintf "%s(%s) → %s" generic (String.concat ", " params) (Types.format s.result) }
   in
-  List.map entry Stdlib.all
+  List.map entry Standard_library.all

@@ -45,8 +45,10 @@ engine/
   lib/json      y3.json: the engine's structures as JSON, and JSON text as ECMAScript writes it
   lib/compiler  y3.compiler: spatial CFG, MIR, optimiser, Y3BC, verifier, VM, wasm backend
   lib/editor    y3.editor: documents with identities, transactions, undo, language services
+  lib/toolchain y3.toolchain: the real host, package resolution and the lock, replay logs
+  lib/legacy    y3.legacy: the first language
   lib/api       y3.api: the engine protocol
-  bin           y3-engine (serve)
+  bin           y3 (the command line) and y3-engine (the protocol alone, for the tests)
 ```
 
 Further libraries follow the dependency order of `src/` (computed from its imports; its two
@@ -76,7 +78,7 @@ silently: a component that will not move says why.
 | Values, numeric types, faults | `semantics/values`, `numeric`, `fault` | `semantics/value`, `numeric`, `fault` | done | every run; arithmetic and conversions at each type's boundaries |
 | Elaboration, programs, modules | `semantics/elaborate`, `program` | `semantics/elaborate`, `program` | done | `compileSource`, 5,169 cases: every document, mutations, retyped literals, imports |
 | HIR and its listing | `ir/hir`, `ir/program`, `ir/print` | `semantics/hir`, `program`, `hir_text` | done | the whole typed HIR in every `compileSource` case; golden IR files |
-| Callables, identities | `ir/callables`, `identity` | `semantics/stdlib`, `syntax/ids` | done | every call and every session |
+| Callables, identities | `ir/callables`, `identity` | `semantics/standard_library`, `syntax/ids` | done | every call and every session |
 | Types and checking | `types/*` | `semantics/types`, `check` | done | 160 mismatches, 61 ranges, kinds, temporal sorts, coverage in `compileSource` |
 | Temporal terms, solver, store, graph | `temporal/*` | `temporal/*` (solver from y3-lab) | done | `runSource`: 81 paradoxes, 566 constraints, 430 resolutions |
 | Spatial machine, effects, outcomes | `runtime/core`, `machine`, `movement`, `outcomes`, `program-outcome` | `runtime/machine`, `core` | done | `runSource`, 7,978 runs: every outcome and every effect kind, compared whole |
@@ -85,16 +87,16 @@ silently: a component that will not move says why.
 | Replay | `runtime/core` (replay), `payload` | `runtime/core`, `payload` | done | each foreign and host-effect program replayed: same log, a dropped event, a forged result |
 | CFG, MIR, optimisations, MIR type check | `compiler/cfg`, `mir`, `optimize`, `verify-types` | `compiler/cfg`, `mir`, `optimize`, `verify` | done | 2,871 builds: every listing compared as text |
 | Y3BC bytecode, VM | `compiler/bytecode`, `compile`, `runtime/vm` | `compiler/bytecode`, `executable`, `vm` | done | byte-identical artifacts; 5,680 VM runs; 1,922 tampered artifacts |
-| Machine assembly | `runtime/assembly`, `instructions` | | todo | a test notation for the machine alone |
+| Machine assembly | `runtime/assembly`, `instructions` | none | not moved | a notation only `tests/machine.test.ts` used; the machine is checked by every run |
 | WebAssembly backend and host | `compiler/wasm`, `runtime/wasm-binary`, `wasm-host` | `compiler/wasm_backend`, `binary/wasm_binary` | done | byte-identical modules; 1,268 runs |
 | Foreign functions, sandbox | `runtime/ffi` | `semantics/ffi`, `runtime/ffi_runtime` (the WebAssembly reference interpreter) | done | every program of `tests/ffi.test.ts`, plus each kind of trap; bytecode tampering with the VM |
-| Standard library, in-memory host | `stdlib/*` | `semantics/stdlib`, `host`, `callable` | done | 2,235 generated calls to every pure function; every effect, with each capability denied |
+| Standard library, in-memory host | `stdlib/*` | `semantics/standard_library`, `host`, `callable` | done | 2,235 generated calls to every pure function; every effect, with each capability denied |
 | Editor model, identities, commands, undo, events, sidecar | `editor/model`, `commands`, `structure`, `events`, `invariants` | `editor/*` | done | 822 editing sessions, the whole model compared after every step |
 | Semantic services | `editor/services` | `editor/services` | done | symbols, definitions, references, hover, completion, tokens and renames in the sessions |
 | Tools: doc, sha256 | `tools/doc`, `sha256` | `semantics/documentation`, `binary/sha256` | done | 822 modules; library hashes |
-| Replay logs | `tools/replay` | | todo | |
-| CLI, packages, y3.lock | `cli.ts`, `cli/*` | | todo | |
-| First-language interpreter | `v1/*` | | todo | |
+| Replay logs | `tools/replay` | `toolchain/replay` | done | recorded, replayed and refused through both command lines |
+| CLI, packages, y3.lock | `cli.ts`, `cli/*` | `bin/y3`, `toolchain/*` | done | 362 commands through both (`tests/parity/cli.ts`); git packages by the engine's own tests |
+| First-language interpreter | `v1/*` | `legacy/legacy` | done | 3,732 programs: examples, tests, random and mutated |
 | npm package API | `index.ts`, `v2.ts` | | todo | decided at the switch |
 | Native IDE integration | `desktop/bridge` (Node) | C library | todo | |
 | Web workbench | `web/*` | none | retiring | archived once the native IDE has its own scene, notation and engine |
@@ -127,6 +129,10 @@ Deliberate differences, each with its reason:
   (missing sentences, positions that are not numbers, an `anchorRead` at `now` that skips
   the temporal check). The OCaml loader refuses each with a reason. No artifact a compiler
   wrote is affected, and nothing TypeScript refuses is accepted.
+- **File errors are worded by the host.** An `FsError` has the same kind; its text quotes the
+  path the program gave, where Node quoted an absolute one on Windows, or none at all.
+- **Command-line usage errors** (an unknown option, a missing file) are worded by each
+  argument parser, with exit status 1 in both. `y3 serve` is new: the engine protocol.
 - **Deep recursion inside a foreign library** faults at 1,000 nested calls, where V8
   allows about ten times that: the reference interpreter walks its whole stack on every
   step. It is also much slower than a JIT. Both matter only to libraries that do heavy

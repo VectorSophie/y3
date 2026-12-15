@@ -155,10 +155,23 @@ let run_artifact r =
   | B.Error m | Wasm_backend.Error m -> `Assoc [ ("refused", `String m) ]
   | Y3_compiler.Vm.Error m -> `Assoc [ ("broken", `String m) ]
 
+(* runLegacy: a program of the first language, with its trace. *)
+let run_legacy r =
+  let module L = Y3_legacy.Legacy in
+  let input = match Json.field "input" r with Some (`List l) -> List.map (function `Int i -> float_of_int i | `Float f -> f | _ -> 0.) l | _ -> [] in
+  match L.parse (Json.get_string "source" r) with
+  | exception L.Parse_error e -> `Assoc [ ("parseError", `Assoc [ ("line", `Int e.line); ("text", `String e.text); ("reason", `String e.reason) ]) ]
+  | program -> (
+      match L.run ~max_steps:(get_int "maxSteps" r) ~input program with
+      | exception L.Runtime_error m -> `Assoc [ ("runtimeError", `String m) ]
+      | done_ ->
+          `Assoc [ ("cells", `Int (Hashtbl.length program.cells)); ("output", `String done_.output); ("steps", `Int done_.steps); ("trace", `List (List.map (fun s -> `String (L.format_step s)) done_.trace)) ])
+
 let handlers : (string * (Json.t -> Json.t)) list =
   [ ("compileSource", compile);
     ("runSource", run);
     ("session", Session.run);
+    ("runLegacy", run_legacy);
     ("documentModule", fun r -> with_document r (fun ast -> `String (Y3_semantics.Documentation.format (Y3_semantics.Documentation.of_module ast ~fallback:"main"))));
     ("compileArtifact", compile_artifact);
     ("runArtifact", run_artifact);

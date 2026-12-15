@@ -1,4 +1,5 @@
-(executable
- (name y3_engine)
- (public_name y3-engine)
- (libraries y3.api))
+; y3, the command line, and y3-engine, the bare protocol server the differential tests use.
+(executables
+ (names y3 y3_engine)
+ (public_names y3 y3-engine)
+ (libraries y3.api y3.text y3.syntax y3.space y3.format y3.container y3.semantics y3.runtime y3.json y3.compiler y3.editor y3.toolchain y3.legacy cmdliner zarith))

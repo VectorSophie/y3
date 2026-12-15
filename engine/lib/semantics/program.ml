@@ -260,7 +260,7 @@ let compile_program ?(options = no_options) (ast : A.document) (space : Volume.t
       List.iter
         (fun (alias, path) ->
           if (not (U.is_name alias)) || Sentence_parser.is_reserved alias || List.mem alias std_namespaces || List.mem_assoc alias m.scope.imports
-             || (match Stdlib.resolve alias "" with Stdlib.No_namespace _ -> false | _ -> true)
+             || (match Standard_library.resolve alias "" with Standard_library.No_namespace _ -> false | _ -> true)
           then error m bad_alias front_span (Printf.sprintf "'%s' cannot name a foreign library: it is reserved, or already names a module or namespace" alias)
           else
             match Option.bind options.libraries (fun load -> load path) with

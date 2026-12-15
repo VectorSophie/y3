@@ -114,7 +114,7 @@ let elaborate ?(warn = fun (_ : string) (_ : string) -> ()) (sentence : S.senten
   (* Whether a callee names something here, under its namespace if it has one. *)
   let known namespace =
     namespace = array_namespace || List.mem_assoc namespace scope.imports || List.mem_assoc namespace scope.foreign
-    || (match Stdlib.resolve namespace "" with Stdlib.No_namespace _ -> false | _ -> true)
+    || (match Standard_library.resolve namespace "" with Standard_library.No_namespace _ -> false | _ -> true)
   in
   let resolves = function
     | [ name ] -> List.mem_assoc name scope.planes || constructor_in scope name <> None || name = array_namespace
@@ -126,7 +126,7 @@ let elaborate ?(warn = fun (_ : string) (_ : string) -> ()) (sentence : S.senten
           | None -> (
               match List.assoc_opt name scope.foreign with
               | Some library -> List.mem_assoc second library
-              | None -> ( match Stdlib.resolve name second with Stdlib.Found _ -> true | _ -> false)))
+              | None -> ( match Standard_library.resolve name second with Standard_library.Found _ -> true | _ -> false)))
     | _ -> false
   in
   (* Which reading of a call head to take. The namespaced reading wins when it resolves; when
@@ -199,15 +199,15 @@ let elaborate ?(warn = fun (_ : string) (_ : string) -> ()) (sentence : S.senten
                   | None ->
                       unknown (Printf.sprintf "foreign library '%s' has no 외부 declaration '%s'; it has %s" namespace second (String.concat ", " (List.map fst library))))
               | None -> (
-                  match Stdlib.resolve namespace second with
-                  | Stdlib.No_namespace known ->
+                  match Standard_library.resolve namespace second with
+                  | Standard_library.No_namespace known ->
                       raise
                         (Error
                            ( unknown_callable,
                              Printf.sprintf "unknown namespace '%s'; known namespaces: %s" namespace
                                (String.concat ", " (known @ [ array_namespace ] @ List.map fst scope.imports)) ))
-                  | Stdlib.No_name known -> raise (Error (unknown_callable, Printf.sprintf "'%s' has no callable '%s'; it has %s" namespace second (String.concat ", " known)))
-                  | Stdlib.Found callable -> `Expr (typed (Call { callee = callable.id; args = args () })))))
+                  | Standard_library.No_name known -> raise (Error (unknown_callable, Printf.sprintf "'%s' has no callable '%s'; it has %s" namespace second (String.concat ", " known)))
+                  | Standard_library.Found callable -> `Expr (typed (Call { callee = callable.id; args = args () })))))
     | _ -> failwith "a callee is one or two words"
   in
   let rec pattern (p : S.pattern) bound : pattern =
@@ -284,7 +284,7 @@ let elaborate ?(warn = fun (_ : string) (_ : string) -> ()) (sentence : S.senten
         let amount = expr e in
         let op = match a with S.Add _ -> Numeric.Add | S.Subtract _ -> Sub | S.Multiply _ -> Mul | _ -> Div in
         store p (fun current -> typed (Arith (op, current, amount)))
-    | S.Say v -> stmt_ (Eval (typed (Call { callee = Stdlib.println; args = [ expr v ] })))
+    | S.Say v -> stmt_ (Eval (typed (Call { callee = Standard_library.println; args = [ expr v ] })))
     | S.Receive n -> stmt_ (Temporal_receive (noun n))
     | S.Send n -> stmt_ (Temporal_send (noun n))
     | S.Turn t -> stmt_ (Turn { turn = Some t; compass = None })

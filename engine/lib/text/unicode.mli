@@ -38,6 +38,7 @@ val starts_with : prefix:string -> string -> bool
 val ends_with : suffix:string -> string -> bool
 val chop_suffix : suffix:string -> string -> string
 val chop_prefix : prefix:string -> string -> string
+(** The string without the affix, or as it is when it does not have it. *)
 val contains : sub:string -> string -> bool
 val index_of : sub:string -> ?from:int -> string -> int option
 (** Byte index of the first occurrence. *)

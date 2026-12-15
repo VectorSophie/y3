@@ -19,6 +19,7 @@ import { modelViolations } from "../../src/editor/invariants";
 import { documentModule, formatDoc } from "../../src/tools/doc";
 import type { DocumentId } from "../../src/ir/identity";
 import type { Projection } from "../../src/format/projection";
+import * as Legacy from "../../src/v1/core";
 import { compileSource } from "../../src/semantics/program";
 import { ReplayDivergence, runProgram, type ProgramResult, type RunOptions } from "../../src/runtime/interpreter";
 import { runExecutable, VmError } from "../../src/runtime/vm";
@@ -214,10 +215,29 @@ function session(r: Request) {
   });
 }
 
+// runLegacy: a program of the first language, with its trace.
+function runLegacy(r: Request) {
+  let program: Legacy.Program;
+  try {
+    program = Legacy.parseProgram(r.source as string);
+  } catch (e) {
+    if (e instanceof Legacy.Y3ParseError) return { parseError: { line: e.line, text: e.text, reason: e.explanation } };
+    throw e;
+  }
+  try {
+    const { finalState, trace } = Legacy.runProgramWithTrace(program, Legacy.createInitialState({ input: r.input as number[] }), { maxSteps: r.maxSteps as number });
+    return { cells: program.cells.size, output: finalState.output, steps: finalState.stepCount, trace: trace.map(Legacy.formatTraceEntry) };
+  } catch (e) {
+    if (e instanceof Legacy.Y3RuntimeError) return { runtimeError: e.message };
+    throw e;
+  }
+}
+
 const handlers: Record<string, (r: Request) => unknown> = {
   compileSource: compile,
   runSource: run,
   session,
+  runLegacy,
   documentModule: (r) => withDocument(r, (ast) => formatDoc(documentModule(ast, "main"))),
   compileArtifact,
   runArtifact,

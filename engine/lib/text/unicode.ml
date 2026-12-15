@@ -58,8 +58,8 @@ let collapse_spaces s =
 
 let starts_with ~prefix s = String.starts_with ~prefix s
 let ends_with ~suffix s = String.ends_with ~suffix s
-let chop_suffix ~suffix s = String.sub s 0 (String.length s - String.length suffix)
-let chop_prefix ~prefix s = String.sub s (String.length prefix) (String.length s - String.length prefix)
+let chop_suffix ~suffix s = if ends_with ~suffix s then String.sub s 0 (String.length s - String.length suffix) else s
+let chop_prefix ~prefix s = if starts_with ~prefix s then String.sub s (String.length prefix) (String.length s - String.length prefix) else s
 
 let index_of ~sub ?(from = 0) s =
   let n = String.length sub and m = String.length s in

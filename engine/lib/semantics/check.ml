@@ -234,7 +234,7 @@ and sequence ?(lists = false) c e at what =
       None
 
 and call c e callee args =
-  let target = Stdlib.find callee in
+  let target = Standard_library.find callee in
   let label = Printf.sprintf "'%s %s'" target.namespace target.name in
   let s = target.signature in
   let params = U.instantiate c.u s.type_params in
@@ -261,7 +261,7 @@ and call c e callee args =
   (* A literal template is checked here; any other when it runs. *)
   (match (callee, args) with
   | "std.io.format", { node = Literal { value = Text tpl; _ }; _ } :: _ -> (
-      match Stdlib.template_parts tpl with
+      match Standard_library.template_parts tpl with
       | None -> report c arity e.at "a template's lone '{' or '}' must be doubled ('{{', '}}')"
       | Some parts ->
           if List.length parts - 1 <> na - 1 then

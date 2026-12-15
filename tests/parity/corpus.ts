@@ -393,6 +393,19 @@ export function sessionCases({ docs }: Corpus): Case[] {
   });
 }
 
+// Programs of the first language: the examples, its tests' programs, random ones, mutations.
+export function legacyCases(): Case[] {
+  const directions = ["위로", "아래로", "왼쪽으로", "오른쪽으로", "앞으로", "뒤로"];
+  const lines = ["값은 0이다", "값은 1이다", "값은 7이다", "값은 9007199254740993이다", "입력은 값이다", "값을 더한다", "값을 뺀다", "값을 버린다", "값을 곱한다", "값을 나눈다", "값의 나머지를 구한다", "방향을 오른쪽으로 회전한다", "방향을  왼쪽으로 회전한다", "방향을 위로 회전한다", "방향을 아래로 회전한다", "이동은 (0,1,0)로", "이동은 (-1,0,0)로", "칸을 오른쪽으로 이동한다", "칸을 왼쪽으로 이동한다", "칸 값을 하나 늘린다", "칸 값을 하나 줄인다", "칸 값을 가져온다", "칸 값으로 넣는다", '출력은 "가"이다', '출력은 "😀"이다', "출력은 값이다", "@use two", "@use three", "@lane 1", "@lane 0", "@layer 1", "@layer 0 [a-b]", "@layer x", "@topology wrap", "@topology halt", "@topology x", "@repeat 3=값은 {i}이다", "@repeat 0=값은 1이다", "@macro two =  값은 2이다", "@macro 1x=값은 1이다", "", "값은 하나이다", "조건이면 하늘로"];
+  const sources = [...files(join(root, "examples/legacy"), /\.y3$/u).map((p) => readFileSync(p, "utf8")), ...files(join(root, "tests/legacy"), /\.ts$/u).flatMap((p) => literals(readFileSync(p, "utf8"))).filter((x) => x.includes("@layer"))];
+  for (let seed = 1; seed <= 1200; seed++) {
+    const r = prng(seed);
+    const line = () => (r.int(4) === 0 ? `${r.pick(["조건이면", "아니다", "값이 크면", "값이 같으면", "칸 값이 0이면"])} ${r.pick(directions)}` : r.int(3) > 0 ? lines[r.int(10)]! : r.pick(lines));
+    sources.push(["@macro two=값은 2이다", r.int(3) === 0 ? "@topology wrap" : "", "@layer 0", ...Array.from({ length: 2 + r.int(14) }, line)].join(r.int(9) === 0 ? "\r\n" : "\n"));
+  }
+  return sources.flatMap((source, i) => [source, mutate(source, i), mutate(source, i + 5000)].map((text, m) => ({ name: `legacy#${i}~${m}`, request: { op: "runLegacy", source: text, input: [3, -4, 5], maxSteps: 60 } })));
+}
+
 export function documents(): { name: string; source: string }[] {
   const docs = files(root, /\.y3$/u).filter((p) => !/node_modules|[\\/]dist|web-dist|desktop[\\/]target/u.test(p));
   const out = docs.map((p) => ({ name: relative(root, p).replace(/\\/gu, "/"), source: readFileSync(p, "utf8") }));

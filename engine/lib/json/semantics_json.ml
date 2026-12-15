@@ -132,3 +132,19 @@ let program (p : Program.t) =
   obj (body p.main @ [ ("procedures", map procedure p.procedures); ("types", list type_def p.types); ("foreign", map decl p.foreign); ("libraries", map library p.libraries) ])
 
 let compiled (p, diagnostics) = obj [ ("program", opt program p); ("diagnostics", list Syntax_json.diagnostic diagnostics) ]
+
+(* A module's documentation, as `y3 doc --json` prints it. *)
+let documentation (m : Documentation.t) =
+  let pair first second (a, b) = obj [ (first, str a); (second, str b) ] in
+  let type_ (t : Documentation.type_) =
+    let kind, fields, variants = match t.shape with Record fields -> ("record", fields, []) | Sum variants -> ("sum", [], variants) | Unparsed -> ("unparsed", [], []) in
+    obj
+      [ ("name", str t.tname); ("params", list str t.tparams); ("kind", str kind); ("fields", list (pair "name" "type") fields);
+        ("variants", list (fun (name, fields) -> obj [ ("name", str name); ("fields", list str fields) ]) variants); ("doc", str t.tdoc); ("source", str t.source) ]
+  in
+  let callable (c : Documentation.callable) =
+    obj [ ("name", str c.cname); ("signature", str c.signature); ("params", list (pair "name" "type") c.params); ("results", list str c.results); ("doc", str c.cdoc) ]
+  in
+  obj
+    [ ("module", str m.module_); ("imports", list (pair "alias" "from") m.imports); ("types", list type_ m.types); ("callables", list callable m.callables);
+      ("foreign", list (fun (name, source, doc) -> obj [ ("name", str name); ("source", str source); ("doc", str doc) ]) m.foreign); ("planes", list (pair "name" "doc") m.planes); ("volume", int m.floors) ]

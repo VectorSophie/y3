@@ -550,7 +550,7 @@ let load (m : J.t) =
           let o = operation fail name (List.map2 operand kinds rest) in
           (match o with
           | Builtin { callee; args; _ } -> (
-              match Hashtbl.find_opt Stdlib.by_id callee with
+              match Hashtbl.find_opt Standard_library.by_id callee with
               | None -> error where "no built-in '%s'" callee
               | Some c ->
                   let want = List.length c.signature.params and more = c.signature.rest <> None and n = List.length args in

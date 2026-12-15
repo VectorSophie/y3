@@ -83,7 +83,7 @@ let match_pattern pattern value bound =
 (* A built-in call, once its arguments are evaluated: output takes its value as it is (it may
    be symbolic); everything else needs every argument now, in order. *)
 let call_builtin rt callee args (types : Callable.types) =
-  let target = Stdlib.find callee in
+  let target = Standard_library.find callee in
   match target.body with
   | Output newline -> C.output rt (List.hd args) newline; C.Concrete Value.Unit
   | Pure apply -> let values = List.map (fun a -> C.now_value rt a (Printf.sprintf "'%s %s'" target.namespace target.name)) args in C.Concrete (apply values types)

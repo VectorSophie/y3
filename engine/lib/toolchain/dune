@@ -1,0 +1,6 @@
+; What the command line needs beside the language: the real host, packages, replay logs.
+(library
+ (name y3_toolchain)
+ (public_name y3.toolchain)
+ (foreign_stubs (language c) (names console_stubs))
+ (libraries y3.text y3.syntax y3.space y3.binary y3.semantics y3.runtime y3.json y3.compiler unix yojson zarith))
