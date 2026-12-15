@@ -1,0 +1,6 @@
+; Running programs: the spatial machine, the runtime core every engine shares, the HIR
+; interpreter, replay payloads and the foreign-function runtime.
+(library
+ (name y3_runtime)
+ (public_name y3.runtime)
+ (libraries y3.text y3.syntax y3.space y3.binary y3.semantics y3.temporal yojson zarith))

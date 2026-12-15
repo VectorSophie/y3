@@ -39,6 +39,9 @@ engine/
   lib/binary    y3.binary: SHA-256, the WebAssembly binary format
   lib/semantics y3.semantics: values, numeric types, types and checking, HIR, the
                 standard library, elaboration, foreign declarations, compiled programs
+  lib/temporal  y3.temporal: symbolic terms, the exact linear solver, the store, the graph
+  lib/runtime   y3.runtime: the spatial machine, the runtime core, the HIR interpreter,
+                replay payloads
   lib/api       y3.api: the engine protocol
   bin           y3-engine (serve)
 ```
@@ -72,13 +75,15 @@ silently: a component that will not move says why.
 | HIR | `ir/hir`, `ir/program` | `semantics/hir`, `program` | done | the whole typed HIR is compared in every `compileSource` case |
 | Callables, identities, printing | `ir/callables`, `identity`, `print` | `semantics/stdlib` | partial | resolution and signatures done; identities and printing with the editor |
 | Types and checking | `types/*` | `semantics/types`, `check` | done | 160 mismatches, 61 ranges, kinds, temporal sorts, coverage in `compileSource` |
-| Temporal terms, solver, store, graph | `temporal/*` | prototype in y3-lab | todo | |
-| Spatial machine, effects, outcomes, traces | `runtime/core`, `machine`, `movement`, `outcomes`, `trace`, `program-trace`, `program-outcome` | prototype in y3-lab | todo | |
-| Interpreter and evaluation | `runtime/interpreter`, `evaluate` | | todo | |
+| Temporal terms, solver, store, graph | `temporal/*` | `temporal/*` (solver from y3-lab) | done | `runSource`: 81 paradoxes, 566 constraints, 430 resolutions |
+| Spatial machine, effects, outcomes | `runtime/core`, `machine`, `movement`, `outcomes`, `program-outcome` | `runtime/machine`, `core` | done | `runSource`, 5,169 runs: every outcome and every effect kind, compared whole |
+| Trace text | `runtime/trace`, `program-trace` | | todo | |
+| Interpreter and evaluation | `runtime/interpreter`, `evaluate` | `runtime/interpreter`, `evaluate` | done | `runSource` |
+| Replay | `runtime/core` (replay), `payload` | `runtime/core`, `payload` | partial | written; replay runs not yet in the corpus |
 | CFG, MIR, optimisations, MIR type check | `compiler/cfg`, `mir`, `optimize`, `verify-types` | | todo | |
 | Y3BC bytecode, assembly, VM | `compiler/bytecode`, `compile`, `runtime/vm`, `instructions`, `assembly` | | todo | |
 | WebAssembly backend and host | `compiler/wasm`, `runtime/wasm-binary`, `wasm-host` | `binary/wasm_binary` (reading, encoding) | partial | library interfaces checked in `compileSource` (FFI example) |
-| Foreign functions, payloads, sandbox | `runtime/ffi`, `payload` | `semantics/ffi` (declarations) | partial | declaration and library checks in `compileSource` |
+| Foreign functions, sandbox | `runtime/ffi` | `semantics/ffi` (declarations) | partial | declarations in `compileSource`; calls need a wasm runtime (the one `runSource` difference) |
 | Standard library and host | `stdlib/*` | `semantics/stdlib`, `host`, `callable` | partial | signatures in every checked call; bodies with the runtime |
 | Editor model, identities, commands, undo, events | `editor/model`, `commands`, `structure`, `events`, `invariants` | | todo | |
 | Semantic services | `editor/services` | | todo | |

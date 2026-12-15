@@ -1,0 +1,5 @@
+; Temporal terms, the exact linear solver, the temporal store and the constraint graph.
+(library
+ (name y3_temporal)
+ (public_name y3.temporal)
+ (libraries y3.semantics zarith))

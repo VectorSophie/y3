@@ -89,6 +89,20 @@ export function semanticsCases({ docs }: Corpus): Case[] {
   return cases;
 }
 
+// Every document and mutant that compiles, run: with stdin for programs that read it, and
+// with a smaller step limit so runaway loops stay cheap.
+export function runCases({ docs }: Corpus): Case[] {
+  const cases: Case[] = [];
+  for (const d of docs) {
+    const around = neighbours(d.name, d.source);
+    const add = (suffix: string, source: string) => cases.push({ name: `${d.name}${suffix}`, request: { op: "runSource", source, path: d.name, stdin: "3\n4\n가나다 라\n", maxSteps: 2000, ...around } });
+    add("", d.source);
+    d.mutants.forEach((source, m) => add(`~${m}`, source));
+    if (parseDocument(d.source).ok) for (let m = 0; m < 8; m++) add(`~type${m}`, retype(d.source, m * 104729 + d.name.length));
+  }
+  return cases;
+}
+
 export function documents(): { name: string; source: string }[] {
   const docs = files(root, /\.y3$/u).filter((p) => !/node_modules|[\\/]dist|web-dist|desktop[\\/]target/u.test(p));
   const out = docs.map((p) => ({ name: relative(root, p).replace(/\\/gu, "/"), source: readFileSync(p, "utf8") }));

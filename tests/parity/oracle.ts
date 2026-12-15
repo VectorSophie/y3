@@ -13,6 +13,9 @@ import { extractPlane, inlinePlane } from "../../src/format/refactor";
 import { displayWidth } from "../../src/format/width";
 import { formatFloat } from "../../src/semantics/values";
 import { compileSource } from "../../src/semantics/program";
+import { runProgram } from "../../src/runtime/interpreter";
+import { interpretManifest } from "../../src/space/manifest";
+import { memoryHost, type Capability } from "../../src/stdlib/host";
 import { posix } from "node:path";
 import { ALL_ORIENTATIONS, COMPASS, RELATIVES, TURNS, face, orientationLabel, rightOf, turn, worldDirection } from "../../src/space/orientation";
 
@@ -21,25 +24,48 @@ type Request = { op: string } & Record<string, unknown>;
 // compileSource: modules from the request's `modules` (path → source), libraries from its
 // `libraries` (path → hex bytes), keyed by paths relative to the repository.
 const beside = (from: string | undefined, path: string) => posix.normalize(posix.join(posix.dirname(from ?? "."), path));
-function compile(r: Request) {
+function compileOptions(r: Request) {
   const path = r.path as string | undefined;
   const modules = (r.modules ?? {}) as Record<string, string>;
   const libraries = (r.libraries ?? {}) as Record<string, string>;
-  return compileSource(r.source as string, {
+  const library = (lib: string) => {
+    const hex = libraries[beside(path, lib)];
+    return hex === undefined ? null : new Uint8Array(Buffer.from(hex, "hex"));
+  };
+  return {
     ...(path !== undefined ? { path } : {}),
-    resolve: (p, from) => {
+    resolve: (p: string, from: string | null) => {
       const key = beside(from ?? undefined, p);
       return key in modules ? { path: key, source: modules[key] as string } : null;
     },
-    libraries: (lib) => {
-      const hex = libraries[beside(path, lib)];
-      return hex === undefined ? null : new Uint8Array(Buffer.from(hex, "hex"));
-    },
+    libraries: library,
+  };
+}
+const compile = (r: Request) => compileSource(r.source as string, compileOptions(r));
+
+// runSource: compiles, then runs with the HIR interpreter on an in-memory host: stdin,
+// files (path → text), now (milliseconds), deny (capabilities), maxSteps.
+function run(r: Request) {
+  const options = compileOptions(r);
+  const { program, diagnostics } = compileSource(r.source as string, options);
+  if (!program) return { diagnostics, result: null, stdout: "" };
+  const parsed = parseDocument(r.source as string);
+  const front = parsed.ok ? parsed.ast.frontMatter : null;
+  const manifest = interpretManifest(front?.text ?? null, front?.span).manifest ?? interpretManifest(null).manifest;
+  const memory = memoryHost({
+    ...(r.stdin !== undefined ? { stdin: r.stdin as string } : {}),
+    files: (r.files ?? {}) as Record<string, string>,
+    now: BigInt((r.now as string | undefined) ?? "0"),
+    deny: (r.deny ?? []) as Capability[],
   });
+  const host = { ...memory, loadLibrary: options.libraries };
+  const result = runProgram(program, manifest!, { host, ...(r.maxSteps !== undefined ? { maxSteps: r.maxSteps as number } : {}) });
+  return { diagnostics, result, stdout: memory.stdout.join("") };
 }
 
 const handlers: Record<string, (r: Request) => unknown> = {
   compileSource: compile,
+  runSource: run,
   parseDocument: (r) => parseDocument(r.source as string),
   parseSentence: (r) => parseSentence(r.text as string),
   normalizeCellText: (r) => normalizeCellText(r.raw as string),

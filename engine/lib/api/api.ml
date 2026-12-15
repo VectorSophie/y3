@@ -51,7 +51,7 @@ let unhex h = String.init (String.length h / 2) (fun i -> Char.chr (int_of_strin
 
 (* compileSource: modules come from the request's [modules] (path → source), libraries from
    its [libraries] (path → hex bytes), both keyed by paths relative to the repository. *)
-let compile r =
+let compile_options r =
   let path = get_opt "path" r in
   let modules = table "modules" r and libraries = table "libraries" r in
   let resolve import from =
@@ -59,10 +59,35 @@ let compile r =
     Option.map (fun source -> { Y3_semantics.Program.path = key; source; ast = None }) (List.assoc_opt key modules)
   in
   let load lib = Option.map unhex (List.assoc_opt (beside path lib) libraries) in
-  Semantics_json.compiled (Y3_semantics.Program.compile_source ~options:{ resolve = Some resolve; path; libraries = Some load } (Json.get_string "source" r))
+  ({ Y3_semantics.Program.resolve = Some resolve; path; libraries = Some load } : Y3_semantics.Program.options)
+
+let compile r = Semantics_json.compiled (Y3_semantics.Program.compile_source ~options:(compile_options r) (Json.get_string "source" r))
+
+(* runSource: compiles, then runs with the HIR interpreter on an in-memory host: [stdin],
+   [files] (path → text), [now] (milliseconds), [deny] (capabilities), [maxSteps]. *)
+let run r =
+  let source = Json.get_string "source" r in
+  let options = compile_options r in
+  match Y3_semantics.Program.compile_source ~options source with
+  | None, diagnostics -> `Assoc [ ("diagnostics", Json.list Syntax_json.diagnostic diagnostics); ("result", `Null); ("stdout", `String "") ]
+  | Some program, diagnostics ->
+      let front = match Document_parser.parse source with Ok ast -> ast.front_matter | Error _ -> None in
+      let manifest =
+        match Y3_space.Manifest.interpret ?span:(Option.map (fun (f : Ast.front_matter) -> f.span) front) (Option.map (fun (f : Ast.front_matter) -> f.text) front) with
+        | Some m, _ -> m
+        | None, _ -> Y3_space.Manifest.default
+      in
+      let deny = match Json.field "deny" r with Some (`List l) -> List.filter_map (function `String c -> List.find_opt (fun x -> Y3_semantics.Host.capability_name x = c) Y3_semantics.Host.capabilities | _ -> None) l | _ -> [] in
+      let now = match get_opt "now" r with Some n -> Z.of_string n | None -> Z.zero in
+      let memory = Y3_semantics.Host.memory ?stdin:(get_opt "stdin" r) ~files:(table "files" r) ~now ~deny () in
+      let host = { memory.host with load_library = Some (fun lib -> Option.map unhex (List.assoc_opt (beside options.path lib) (table "libraries" r))) } in
+      let max_steps = match Json.field "maxSteps" r with Some (`Int n) -> Some n | _ -> None in
+      let result = Y3_runtime.Interpreter.run ?max_steps ~host program manifest in
+      `Assoc [ ("diagnostics", Json.list Syntax_json.diagnostic diagnostics); ("result", Runtime_json.result result); ("stdout", `String (Buffer.contents memory.stdout)) ]
 
 let handlers : (string * (Json.t -> Json.t)) list =
   [ ("compileSource", compile);
+    ("runSource", run);
     ("parseDocument", fun r -> Syntax_json.parse_result (Document_parser.parse (Json.get_string "source" r)));
     ("parseSentence", fun r -> Syntax_json.sentence_result (Sentence_parser.parse (Json.get_string "text" r)));
     ("normalizeCellText", fun r -> Json.opt Json.str (Document_parser.normalize_cell_text (Json.get_string "raw" r)));
