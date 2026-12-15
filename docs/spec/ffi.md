@@ -22,8 +22,8 @@ choice. This document is the reference.
 외부 씨 더하기 (a: i32, b: i32) → i32 = add 순수
 ```
 
-`examples/v2/ffi/ffi.y3` is a complete program: scalars, Text, an out-buffer and a
-pointer with its free. It runs on all three engines (`y3 test examples/v2/ffi`).
+`examples/ffi/ffi.y3` is a complete program: scalars, Text, an out-buffer and a
+pointer with its free. It runs on all three engines (`y3 test examples/ffi`).
 
 ## Declarations: the unsafe boundary
 

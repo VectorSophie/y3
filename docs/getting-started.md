@@ -54,10 +54,10 @@ and when each symbol was resolved.
 A sentence can turn the pointer (`동쪽을 본다`, east) or move it between floors
 (`위층으로 간다`, upstairs). `여기가 처음이다` names a point and `끝은 처음이다` returns to
 it, conditionally with `…이면`. Several planes in one document are floors stacked in z.
-The tower climbs one floor per value (`examples/v2/space/tower.y3`):
+The tower climbs one floor per value (`examples/space/tower.y3`):
 
 ```console
-$ npm run y3:dev -- run examples/v2/space/tower.y3
+$ npm run y3:dev -- run examples/space/tower.y3
 6
 ```
 
@@ -80,7 +80,7 @@ When they cannot be solved the run says why instead of guessing:
 
 ## Next
 
-- The programs in `examples/v2/`, each runnable as above.
+- The programs in `examples/`, each runnable as above.
 - [The toolchain](toolchain.md): every `y3` command.
 - [The language](spec/space-and-time.md): the design, then each layer in `spec/`.
 - [The IDE](ide.md): see the program as a building and edit it there.

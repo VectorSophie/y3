@@ -12,7 +12,7 @@ Build, tests and conventions: [docs/development.md](docs/development.md).
   and non-canonical spellings are lint, not errors.
 - **The IDE:** display transformations never change an executable coordinate, and the
   desktop never re-implements what the TypeScript core already decides. Check visual
-  changes in the running application against `reference/`.
+  changes in the running application, not only by tests.
 - **Claims:** documentation states what was run or measured, and what was not.
 
 Contributions are under the MIT License.

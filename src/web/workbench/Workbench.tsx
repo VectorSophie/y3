@@ -11,9 +11,9 @@ import { ensure, MONO } from "../fonts/fonts";
 
 (self as unknown as { MonacoEnvironment: monaco.Environment }).MonacoEnvironment = { getWorker: () => new editorWorker() };
 
-// The examples are ordinary files, by their paths under examples/v2.
+// The examples are ordinary files, by their paths under examples/ (the legacy grid programs aside).
 const EXAMPLES: Record<string, string> = Object.fromEntries(
-  Object.entries(import.meta.glob("../../../examples/v2/**/*.y3", { query: "?raw", import: "default", eager: true }) as Record<string, string>).map(([k, v]) => [k.replace(/^.*examples\/v2\//u, ""), v]),
+  Object.entries(import.meta.glob(["../../../examples/**/*.y3", "!../../../examples/legacy/**"], { query: "?raw", import: "default", eager: true }) as Record<string, string>).map(([k, v]) => [k.replace(/^.*examples\//u, ""), v]),
 );
 const dirOf = (path: string) => path.split("/").slice(0, -1).join("/");
 // A file's imports are its neighbours.

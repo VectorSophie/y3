@@ -1,4 +1,4 @@
-//! Regenerates the icons from the canonical logo (`reference/y3-logo.svg`):
+//! Regenerates the icons from the canonical logo (`ide/assets/y3-logo.svg`):
 //! `cargo run -p y3-ide --example icons` (from desktop/). The logo's shapes are used as they
 //! are, centred by their drawn extent, on a dark tile so its gold and pale blue read on
 //! light taskbars and Porcelain.
@@ -30,7 +30,7 @@ fn png(svg: &str, size: u32) -> Vec<u8> {
 
 fn main() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let logo = std::fs::read_to_string(root.join("reference/y3-logo.svg")).expect("reference/y3-logo.svg");
+    let logo = std::fs::read_to_string(root.join("desktop/ide/assets/y3-logo.svg")).expect("y3-logo.svg");
     // Small sizes give the mark more of the tile, so its strokes survive.
     let at = |size: u32| match size {
         ..=16 => tiled(&logo, 0.94, 60.0),

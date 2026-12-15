@@ -43,7 +43,3 @@ One canvas: the structure fills the window, the source is a card on the left (th
 document as text), and the run is a tick rule along the foot with the vermilion playhead
 and the threads. Files and commands are in a palette; the timetable and symbols are
 cards. Three arrangements, text, composition and space, share the canvas.
-
-The target images are in `reference/`: `canvas-workspace.png` for the layout,
-`habitat67-composition.png` and `volumetric-arrows.png` for massing and bands, and
-`native-lighthouse-porcelain.png` for the native IDE.

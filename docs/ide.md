@@ -13,7 +13,7 @@ is pinned in `desktop/rust-toolchain.toml`, and rustup fetches it on first build
 ```sh
 npm ci
 npm run desktop                  # the bridge, then cargo build --release
-desktop/target/release/y3-ide examples/v2/space/lighthouse.y3
+desktop/target/release/y3-ide examples/space/lighthouse.y3
 ```
 
 The window holds the source on the left and the building on the right. The bridge, a

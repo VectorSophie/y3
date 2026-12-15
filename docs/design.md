@@ -47,11 +47,11 @@ Built and tested, not yet settled.
 
 | Change | Where | Check |
 |---|---|---|
-| Verse notation: sentences per line, `·` blank, `⟦ 이름` labels, `※` head lines, stanza breaks, `fmt -n verse\|cells` | `language/document-parser.ts`, `format/formatter.ts` | `tests/v2/verse.test.ts`: 300 random programs round-trip with identical cells and runs |
+| Verse notation: sentences per line, `·` blank, `⟦ 이름` labels, `※` head lines, stanza breaks, `fmt -n verse\|cells` | `language/document-parser.ts`, `format/formatter.ts` | `tests/verse.test.ts`: 300 random programs round-trip with identical cells and runs |
 | Call cells canonically drop their optional full stop | `format/canonical.ts` | needed for the round trip |
-| Spoken arithmetic in copula values (더하기 빼기 곱하기 나누기, now reserved words) | `language/sentence-parser.ts`, `semantics/elaborate.ts` | `tests/v2/spoken-arithmetic.test.ts`, all three engines |
+| Spoken arithmetic in copula values (더하기 빼기 곱하기 나누기, now reserved words) | `language/sentence-parser.ts`, `semantics/elaborate.ts` | `tests/spoken-arithmetic.test.ts`, all three engines |
 | A symbol times a known integer is linear | `temporal/terms.ts`, `runtime/core.ts` | the runtime-model test pins the boundary: × symbol and ÷ stay `UNRESOLVED` |
-| The building in the workbench and the IDE: cubes, bands, floors, faces | `web/workbench/`, `desktop/` | `tests/v2/workbench-model.test.ts`, `tests/v2/workbench-pack.test.ts`; screenshots against `reference/` |
+| The building in the workbench and the IDE: cubes, bands, floors, faces | `web/workbench/`, `desktop/` | `tests/workbench-model.test.ts`, `tests/workbench-pack.test.ts`; checked in the running IDE |
 
 ## Open proposals
 
@@ -77,8 +77,7 @@ Recommendations first; none of these is built beyond the table above.
    continue only when exactly one is consistent, and otherwise end `AMBIGUOUS` or
    `PARADOX`.
 9. **Identity across calls and visits.** So far: ancestry naming, frame ids and visit
-   counts. The RO and OCPRI references should inform the next step; no source material
-   for them is in the repository yet.
+   counts.
 
 ## Limits found by probing
 

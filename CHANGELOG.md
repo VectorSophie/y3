@@ -22,8 +22,8 @@ The second language, written in Korean sentences and run in space and time.
 
 ## 0.1.0 (2026-04-17)
 
-The first language, v1: one line per cell in a 3D grid, with a CLI to validate, run and
-trace programs, packaged for npm. Its documents are in `docs/history/v1/`.
+The first language: one line per cell in a 3D grid, with a CLI to validate, run and
+trace programs, packaged for npm. Its documents are in `docs/history/first-language/`.
 
 ## 0.0.0 (2026-04-17)
 

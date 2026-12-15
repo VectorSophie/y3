@@ -78,7 +78,7 @@ replays on `program.wasm`.
 
 ## Differential testing
 
-`tests/v2/wasm.test.ts`:
+`tests/wasm.test.ts`:
 
 - every fixture: HIR = WASM on everything observable (outcome, output, events, values,
   symbols, versions, trace, temporal graph);
@@ -88,7 +88,7 @@ replays on `program.wasm`.
   `-0.0`, movement, a loop under a tilted pose (`up` = east), loops, recursion, data,
   collections, temporal unknowns, RETRO, SELF_CAUSED, PARADOX, the effect barrier, stdin
   and clock, the step limit;
-- the FFI suite runs every program on all three engines (`tests/v2/ffi.test.ts`).
+- the FFI suite runs every program on all three engines (`tests/ffi.test.ts`).
 
 ## Performance
 

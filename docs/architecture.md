@@ -48,7 +48,7 @@ flowchart TB
 | `src/editor` | the program model an editor works on: identities, structural commands, undo, source maps, services |
 | `src/cli`, `src/tools` | the `y3` command, packages and `y3.lock`, `y3 doc`, replay |
 | `src/web` | the web workbench, and the notation the native IDE shares through the bridge: the building's model, massing, routes, face notation and typesetting |
-| `src/v1` | the v1 interpreter, for v1 programs |
+| `src/v1` | the interpreter of the first language, for `examples/legacy/` |
 | `desktop/bridge` | the TypeScript runtime as a process: one JSON request per line in, one reply out |
 | `desktop/scene` | `y3-scene`: meshes, face inscriptions, routes, camera, picking and a wgpu renderer; no UI toolkit |
 | `desktop/ide` | `y3-ide`: the GPUI application, gpui-kit's editor, the viewport as a DirectComposition visual |

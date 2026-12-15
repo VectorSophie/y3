@@ -22,7 +22,7 @@ From the repository root, with Node and rustup (the toolchain is pinned in
 
     npm ci
     npm run desktop                 # bridge.mjs, then cargo build --release
-    desktop/target/release/y3-ide examples/v2/space/lighthouse.y3
+    desktop/target/release/y3-ide examples/space/lighthouse.y3
 
 `cargo build --locked` reproduces the dependency set in `Cargo.lock`; gpui-kit is pinned
 to a commit. Stills without a window: `cargo run --release -p y3-scene --example still`.

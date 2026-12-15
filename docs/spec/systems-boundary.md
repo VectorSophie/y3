@@ -189,7 +189,7 @@ declaration no foreign code runs. With one, calls are type-checked against the d
 signature (`check.ts`, `ForeignCall`); every value crossing is a copy; results are inside
 their declared type or the call FAULTs (`ffi.ts`, `fromWasm`); pointers are opaque handles;
 effects keep their order (`core.ts`, `external`); the library cannot reach the host (no
-imports, `checkLibrary`). Tests: `tests/v2/ffi.test.ts`.
+imports, `checkLibrary`). Tests: `tests/ffi.test.ts`.
 
 **2. What does unsafe permit?** Trusting a declaration: that the symbol computes what it
 claims, that `순수` is really pure, that `해제` really frees, and that the library keeps its

@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="reference/native-lighthouse-porcelain.png" width="760" alt="The lighthouse program in the native IDE: the source on the left, three floors of cubes on the right, the stair in blue and the promise of the first sentence in vermilion">
+  <img src="docs/images/lighthouse.png" width="760" alt="The lighthouse program in the native IDE: the source on the left, three floors of cubes on the right, the stair in blue and the promise of the first sentence in vermilion">
 </p>
 
 Every sentence is a cell, every plane of cells a floor. A pointer walks through the floors
@@ -36,7 +36,7 @@ the run is solved as a whole, so a later sentence can decide what an earlier one
 
 ## Try it
 
-Two statements, neither enough alone (`examples/v2/verse/simultaneous.y3`):
+Two statements, neither enough alone (`examples/verse/simultaneous.y3`):
 
 ```
 ⟦ 연립
@@ -52,7 +52,7 @@ Two statements, neither enough alone (`examples/v2/verse/simultaneous.y3`):
 ⟧
 ```
 
-The output of `npm run y3:dev -- trace examples/v2/verse/simultaneous.y3`, one line per
+The output of `npm run y3:dev -- trace examples/verse/simultaneous.y3`, one line per
 step with its position, heading and sentence:
 
 ```console
@@ -79,7 +79,7 @@ step with its position, heading and sentence:
 statements are solved together: α₁ = α₂ + 1 and α₂ = 2α₁ − 4 leave exactly one answer.
 No sentence runs backwards; the constraints fix values the run already carried as symbols.
 
-The lighthouse in the picture (`examples/v2/space/lighthouse.y3`) promises how bright it
+The lighthouse in the picture (`examples/space/lighthouse.y3`) promises how bright it
 will be before the stair is climbed:
 
 ```
@@ -97,10 +97,10 @@ Two more floors hold the stair. It prints `30` before the first lap and `30` aga
 the lamp is lit: 1² + 2² + 3² + 4². In the IDE the vermilion ribbon is that promise,
 running from the moment it comes true back to the sentence that relied on it.
 
-A contradiction is reported, not guessed around (`examples/v2/verse/paradox.y3`):
+A contradiction is reported, not guessed around (`examples/verse/paradox.y3`):
 
 ```console
-$ npm run y3:dev -- run examples/v2/verse/paradox.y3
+$ npm run y3:dev -- run examples/verse/paradox.y3
 ?
 진단: 역설 (PARADOX) · 4보 · (0,3,0): [수를 전으로 보낸다.] cannot hold: β1 = β1 + 1 has no solution
 ```
@@ -149,9 +149,9 @@ Node 20 or later:
 ```sh
 npm ci
 npm test                                                  # the language suite
-npm run y3:dev -- run examples/v2/space/lighthouse.y3     # 30, 30
-npm run y3:dev -- trace examples/v2/space/tower.y3        # every step and its effects
-npm run y3:dev -- check examples/v2/space/lighthouse.y3   # structure, sentences, types
+npm run y3:dev -- run examples/space/lighthouse.y3     # 30, 30
+npm run y3:dev -- trace examples/space/tower.y3        # every step and its effects
+npm run y3:dev -- check examples/space/lighthouse.y3   # structure, sentences, types
 ```
 
 The `y3` command also formats, builds bytecode or WebAssembly, runs the tests written in
@@ -162,7 +162,7 @@ a program's manifest, records and replays runs, and prints the typed IR, CFG and
 
 ```sh
 npm run desktop
-desktop/target/release/y3-ide examples/v2/space/lighthouse.y3
+desktop/target/release/y3-ide examples/space/lighthouse.y3
 ```
 
 `t` theme · `e` explode · `i` isolate a floor · `s` section · `[` `]` playhead · `f` fit ·
@@ -170,7 +170,7 @@ drag a cube to move its sentence · `F1` about. The full guide is [docs/ide.md](
 
 **Web workbench:** `npm run dev`, the same language and notation in the browser.
 
-More programs in `examples/v2/`: `space/` (tower, twin towers, helix, hailstone, balance),
+More programs in `examples/`: `space/` (tower, twin towers, helix, hailstone, balance),
 `time/` (settlements and a market solved across a run, the thirteen children), `verse/`
 (paradox, ouroboros, 오감도) and `ffi/`.
 
@@ -200,7 +200,7 @@ mirrored text, unspaced lines. The 箱 of his pen name means *box*. Y3 takes him
 literally: a program is a blueprint that runs. 「삼차각설계도」, his design for a
 third-degree angle, imagined outrunning light to look back at the past; in Y3 the angle
 beyond the three axes is time. The thirteen children of 「오감도」 run in
-`examples/v2/time/thirteen.y3`.
+`examples/time/thirteen.y3`.
 
 ## License
 

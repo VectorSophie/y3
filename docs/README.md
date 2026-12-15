@@ -52,15 +52,13 @@ one layer of it, as built.
 
 - [Reference models](research/reference-models.md): Esterel, Lustre, the Tardis monad,
   Oz, constraint logic programming, closed timelike curves, 아희.
-- [IDE composition](../reference/ide-design.md) and [technical references](../reference/ide-quality.md):
-  the briefs behind the building, with the images in [`reference/`](../reference/).
 
 ## History
 
-- [`history/v1/`](history/v1/): the first language, one line per cell. `y3 run` still
-  runs v1 programs (`examples/v1/`). Its `language-spec-v2.md` is a v1 revision, not
-  today's language.
-- [The design review](history/design-review-v2.md) and
-  [삼차각설계도](history/v2-samchagak.md): the two proposals that led to today's language.
+- [`history/first-language/`](history/first-language/): the first language, one line per cell. `y3 run` still
+  runs its programs (`examples/legacy/`). Its `language-spec-v2.md` is a revision of that
+  language, not today's.
+- [The design review](history/design-review.md) and
+  [삼차각설계도](history/samchagak.md): the two proposals that led to today's language.
 - Archived code is on branches: `archive/desktop-experiments` (the Floem host and the
   earlier desktop viewers) and `archive/serpent` (a shelved rendering of the run).

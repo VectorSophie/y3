@@ -1,10 +1,10 @@
-# Y3 v2 — 공간에서는 움직이고, 시간에서는 진술한다
+# Y3 — 공간에서는 움직이고, 시간에서는 진술한다
 
 > In space, Y3 moves. In time, Y3 states.
 
 Status: **accepted design**, implemented. The layers are specified in the other documents
 of `docs/spec/` and `docs/internals/` (index: `docs/README.md`). It supersedes the language
-model in `../history/v2-samchagak.md`; §12 lists what carries over.
+model in `../history/samchagak.md`; §12 lists what carries over.
 
 Every program in this document was traced by hand against the rules stated here, and
 each is a conformance test (`tests/conformance/`) with its expected outcome.
@@ -136,7 +136,7 @@ src/
   temporal/   symbols, versions, constraints, solver
   format/     formatter, projections, plane refactors
   container/  document I/O, pack / unpack
-  v1/         the v1 interpreter
+  v1/         the first language's interpreter
 ```
 
 ```
@@ -147,8 +147,8 @@ source ──parse──▶ AST ──resolve──▶ semantic model (Space) �
 The parser produces data, never closures or behaviour. The runtime consumes the
 semantic model only.
 
-The `y3` command is described in `../toolchain.md`. v1's `validate | run | trace` keep
-working on v1 files.
+The `y3` command is described in `../toolchain.md`. `validate | run | trace` keep
+working on programs in the first language.
 
 ---
 
@@ -822,7 +822,7 @@ This is search, which is why it stays outside core.
 
 | Tier | Contents |
 |---|---|
-| **v2 core** | Text `.y3` document, `⟦ ⟧`/`[ ]`/`:ref:`/`※`, rectangular planes, VOID edges, formatter projections, `pack`/`unpack`; 24 orientations, `본다`/`간다`/`층`; anchor cycles (`여기가 처음이다`, `끝은 처음이다`, `끝이다`); nouns, particles, frames, orthography lint; `bigint`; tense (`이다`, `미정이다`, `였다`, `일 것이다`), `처음의`/`끝의`, `처음은 끝이었다`; channels; linear solver; provenance; seven outcomes with 진단 reports. |
+| **Core** | Text `.y3` document, `⟦ ⟧`/`[ ]`/`:ref:`/`※`, rectangular planes, VOID edges, formatter projections, `pack`/`unpack`; 24 orientations, `본다`/`간다`/`층`; anchor cycles (`여기가 처음이다`, `끝은 처음이다`, `끝이다`); nouns, particles, frames, orthography lint; `bigint`; tense (`이다`, `미정이다`, `였다`, `일 것이다`), `처음의`/`끝의`, `처음은 끝이었다`; channels; linear solver; provenance; seven outcomes with 진단 reports. |
 | **Experimental** (manifest flags) | Future conditional `일 것이라면`; Novikov selection for ambiguous bootstraps; past-tense verbs as transition assertions; counterfactual `이었다면`; inequalities in past/future statements. |
 | **Future ideas** | Explicit wrapped/toroidal topology; IDE projections (orthographic/top/side/exploded) and a time-scrubber; `.y4` recorded runs (space × time); **거울**, the 24 improper orientations as the left-handed mirror self; **13인의아해**, concurrent pointers; a Rust solver behind the same interface, for native and WebAssembly. |
 
@@ -830,9 +830,9 @@ This is search, which is why it stays outside core.
 
 ## 12. Relation to earlier proposals
 
-- **From `../history/design-review-v2.md`:** the bug list, the shift-versus-flight fix (now `층`),
+- **From `../history/design-review.md`:** the bug list, the shift-versus-flight fix (now `층`),
   and static checking carry over. Label jumps do not, because cycles replace them.
-- **From `../history/v2-samchagak.md`:** Yi Sang naming, 진단 reports, and citing the poems carry
+- **From `../history/samchagak.md`:** Yi Sang naming, 진단 reports, and citing the poems carry
   over. The glyph register, value stack, wings, and `光` rewind are dropped. The mirror
   and the children are future ideas.
 

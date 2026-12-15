@@ -104,6 +104,6 @@ never falls back to the real host.
 | replay | inside `external` and `commit` | consumes events in the order they were committed |
 
 There is one ordering implementation, and backends cannot reach the host except through
-it. Tests: `tests/v2/replay.test.ts` (order across stdout, stdin, clock and files; replay
-on another engine), `tests/v2/ffi.test.ts` (barrier), `tests/v2/runtime-stdlib.test.ts`
+it. Tests: `tests/replay.test.ts` (order across stdout, stdin, clock and files; replay
+on another engine), `tests/ffi.test.ts` (barrier), `tests/runtime-stdlib.test.ts`
 (the output barrier).

@@ -28,11 +28,11 @@ Y3BC 4
 | `callTypes` | the instantiated argument and result types of built-in calls (checked arithmetic and conversions need them) |
 | `edges` | CFG edges: kind, the machine instruction a trace reports, next pose, target |
 | `entries` | where each body starts |
-| `nodes` | **the debug map**: per CFG node, its body, full pose, sentence, plane and source span; (v3) `ids`, the stable identities of its cell when an editor model built it (`docs/internals/source-mapping.md`) |
+| `nodes` | **the debug map**: per CFG node, its body, full pose, sentence, plane and source span; (format 3) `ids`, the stable identities of its cell when an editor model built it (`docs/internals/source-mapping.md`) |
 | `blocks` | per block, its node, whether the node's step starts there, `code` (instructions) and `end` (terminator) |
-| `libraries` | (v2) foreign libraries: alias, project-relative path, **sha256** (`docs/spec/ffi.md`) |
-| `foreign` | (v2) 외부 declarations: id, library, name, symbol, FFI parameter and result types, `pure`, `frees` |
-| `revision` | (v3) the editor model's `ProgramRevision` the artifact was built from, or `null` |
+| `libraries` | (format 2) foreign libraries: alias, project-relative path, **sha256** (`docs/spec/ffi.md`) |
+| `foreign` | (format 2) 외부 declarations: id, library, name, symbol, FFI parameter and result types, `pure`, `frees` |
+| `revision` | (format 3) the editor model's `ProgramRevision` the artifact was built from, or `null` |
 
 An instruction is `[opcode, operand…]`. Opcodes and operand kinds come from a single
 table, `OPS` in `compiler/bytecode.ts`: 36 opcodes, from `0 const` to `34 end`, and
@@ -70,7 +70,7 @@ compiler wrote the module. It refuses:
   about `끝`;
 - **a register read before it is written** on some path through the step (a dataflow
   pass over the step's blocks);
-- (v2) a `foreign` instruction calling a function the `foreign` table does not declare;
+- (format 2) a `foreign` instruction calling a function the `foreign` table does not declare;
   a malformed library or declaration entry, field by field; a library path outside the
   project or a hash that is not 64 hex digits; a declaration naming an unpinned library,
   declared twice, or breaking the FFI rules (`checkDecl`: a pure function with pointers,
