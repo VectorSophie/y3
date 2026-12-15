@@ -1,0 +1,11 @@
+[package]
+name = "y3-engine"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+description = "The Y3 language engine for native hosts: the OCaml library, on a thread of its own."
+
+[dependencies]
+libloading = "0.8"
+serde_json = "1"

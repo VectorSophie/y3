@@ -1,0 +1,25 @@
+; The engine as a C library, for the native IDE and any other host (y3_engine.h).
+(executable
+ (name y3_native)
+ (modes (native shared_object))
+ (foreign_stubs (language c) (names native_stubs) (extra_deps y3_engine.h))
+ (libraries y3.api y3.semantics y3.json))
+
+(rule
+ (targets y3_engine.dll)
+ (deps y3_native%{ext_dll})
+ (action (copy y3_native%{ext_dll} y3_engine.dll)))
+
+(alias (name default) (deps y3_engine.dll))
+
+; On Windows the library needs GMP beside it (LGPL: kept as its own file).
+(rule
+ (enabled_if (= %{os_type} Win32))
+ (targets libgmp-10.dll)
+ (action (bash "cp \"$(type -P libgmp-10.dll)\" libgmp-10.dll")))
+
+(rule
+ (alias default)
+ (enabled_if (= %{os_type} Win32))
+ (deps libgmp-10.dll)
+ (action (progn)))
