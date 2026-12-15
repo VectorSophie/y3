@@ -4,7 +4,8 @@
 ;   Y3_BLESS=1 dune exec tests/cli.exe _build/default/engine/bin/y3.exe tests/cli.jsonl
 (executables
  (names replay behaviour cli)
- (libraries y3.api y3.json y3.text y3.semantics y3.syntax y3.container y3.runtime y3.toolchain y3.binary yojson unix))
+ (modules replay behaviour cli)
+ (libraries y3.api y3.json y3.text y3.semantics y3.syntax y3.container y3.runtime y3.toolchain y3.binary y3.temporal yojson unix zarith))
 
 (rule
  (alias runtest)
@@ -20,3 +21,9 @@
  (alias runtest)
  (deps %{exe:../engine/bin/y3.exe} cli.jsonl (source_tree cli) (source_tree conformance) (source_tree ../examples))
  (action (chdir %{workspace_root} (run tests/cli.exe %{exe:../engine/bin/y3.exe} tests/cli.jsonl))))
+
+; How long things take (not a test): dune exec tests/bench.exe
+(executable
+ (name bench)
+ (modules bench)
+ (libraries y3.api y3.text y3.syntax y3.container y3.semantics y3.runtime y3.compiler yojson unix))

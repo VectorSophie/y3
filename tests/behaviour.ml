@@ -109,6 +109,95 @@ let workspaces () =
   same "closed" `Null (step "close" []);
   check "and gone" (match Y3_api.Api.handle (`Assoc [ ("op", `String "workspace.undo"); workspace ]) with `Assoc [ ("error", _) ] -> true | _ -> false)
 
+(* ---- The integer solver, against another method: for each equation, the Hermite form of the
+   whole system. *)
+
+module Solver = Y3_temporal.Solver
+module Term = Y3_temporal.Term
+module IM = Term.IM
+
+let integer_solvable (equations : Term.linear list) =
+  let ids = List.sort_uniq compare (List.concat_map (fun (e : Term.linear) -> List.map fst (IM.bindings e.cs)) equations) in
+  let n = List.length ids in
+  let a = Array.of_list (List.map (fun (e : Term.linear) -> Array.of_list (List.map (fun id -> Option.value (IM.find_opt id e.cs) ~default:Z.zero) ids)) equations) in
+  let b = Array.of_list (List.map (fun (e : Term.linear) -> Z.neg e.k) equations) in
+  let swap i j = Array.iter (fun row -> let t = row.(i) in row.(i) <- row.(j); row.(j) <- t) a in
+  let subtract target source f = Array.iter (fun row -> row.(target) <- Z.sub row.(target) (Z.mul f row.(source))) a in
+  let pivots = Array.make (Array.length a) None in
+  let next = ref 0 in
+  Array.iteri
+    (fun i row ->
+      let rec reduce () =
+        let smallest = ref (-1) in
+        for j = !next to n - 1 do
+          if (not (Z.equal row.(j) Z.zero)) && (!smallest < 0 || Z.lt (Z.abs row.(j)) (Z.abs row.(!smallest))) then smallest := j
+        done;
+        if !smallest >= 0 then begin
+          swap !next !smallest;
+          let reduced = ref true in
+          for j = !next + 1 to n - 1 do
+            if not (Z.equal row.(j) Z.zero) then begin
+              subtract j !next (Z.div row.(j) row.(!next));
+              if not (Z.equal row.(j) Z.zero) then reduced := false
+            end
+          done;
+          if !reduced then begin
+            pivots.(i) <- Some !next;
+            incr next
+          end
+          else reduce ()
+        end
+      in
+      reduce ())
+    a;
+  let y = Array.make n Z.zero in
+  let ok = ref true in
+  Array.iteri
+    (fun i row ->
+      if !ok then begin
+        let limit = match pivots.(i) with Some p -> p | None -> !next in
+        let rest = ref b.(i) in
+        for j = 0 to limit - 1 do
+          rest := Z.sub !rest (Z.mul row.(j) y.(j))
+        done;
+        match pivots.(i) with
+        | None -> if not (Z.equal !rest Z.zero) then ok := false
+        | Some p -> if Z.equal (Z.rem !rest row.(p)) Z.zero then y.(p) <- Z.div !rest row.(p) else ok := false
+      end)
+    a;
+  !ok
+
+let solver () =
+  Random.init 20261215;
+  let some n = Random.int ((2 * n) + 1) - n in
+  let counts = Array.make 4 0 in
+  for _ = 1 to 6000 do
+    let symbols = 1 + Random.int 7 and size = [| 2; 5; 40 |].(Random.int 3) in
+    let s = Solver.create () and kept = ref [] in
+    for _ = 1 to 1 + Random.int 9 do
+      let cs = List.fold_left (fun m id -> match some size with 0 -> m | c -> IM.add id (Z.of_int c) m) IM.empty (List.init (1 + Random.int symbols) (fun _ -> Random.int symbols)) in
+      let l : Term.linear = { k = Z.of_int (some (size * 3)); cs } in
+      let possible = integer_solvable (List.rev (l :: !kept)) in
+      match Solver.add s l with
+      | Ok known ->
+          check "accepted what has no solution" possible;
+          counts.(0) <- counts.(0) + 1;
+          kept := l :: !kept;
+          (* What it says is known follows: no other value is possible, and that one is. *)
+          let at v : Term.linear = { k = Z.neg v; cs = IM.singleton (fst (List.hd known)) Z.one } in
+          if known <> [] then begin
+            let v = snd (List.hd known) in
+            check "a value that is not one" (integer_solvable (List.rev (at v :: !kept)));
+            check "a value that is not the only one" (not (integer_solvable (List.rev (at (Z.succ v) :: !kept))))
+          end
+      | Error reason ->
+          check "refused what has a solution" (not possible);
+          let i = match reason with Solver.No_solution -> 1 | No_integer_solution -> 2 | No_integer_solution_together -> 3 in
+          counts.(i) <- counts.(i) + 1
+    done
+  done;
+  Array.iter (fun n -> check "every verdict was met" (n > 300)) counts
+
 (* ---- Giving up, and requests that are not ones. *)
 
 let cancellation () =
@@ -174,6 +263,6 @@ let packages () =
 
 let () =
   (match Json.read (read "tests/conformance/expected.json") |> Json.field "fixtures" with Some (`List l) -> List.iter fixture l | _ -> failwith "expected.json");
-  List.iter (fun (name, f) -> test name f) [ ("open documents", workspaces); ("cancellation", cancellation); ("faults", faults); ("JSON", json); ("packages", packages) ];
+  List.iter (fun (name, f) -> test name f) [ ("open documents", workspaces); ("the integer solver", solver); ("cancellation", cancellation); ("faults", faults); ("JSON", json); ("packages", packages) ];
   Printf.printf "conformance and behaviour: %s\n" (if !failed = 0 then "as expected" else Printf.sprintf "%d failed" !failed);
   if !failed > 0 then exit 1
