@@ -1,8 +1,18 @@
 // The TypeScript engine behind the engine protocol (engine/lib/api): the same requests
 // by name, answered in the same JSON. The OCaml engine is checked against these answers.
+import type { DocumentAst } from "../../src/language/ast";
 import { parseDocument, normalizeCellText } from "../../src/language/document-parser";
 import { parseSentence } from "../../src/language/sentence-parser";
 import { DeclarationError, parseForeignDeclaration, parseSignature, parseType, parseTypeDeclaration } from "../../src/language/declarations";
+
+import { loadDocument } from "../../src/container/document";
+import { packDocument, unpackDocument } from "../../src/container/pack";
+import { canonicalCell, canonicalDeclaration, canonicalSignature, renameTypeIn } from "../../src/format/canonical";
+import { formatDocument, type FormatOptions } from "../../src/format/formatter";
+import { extractPlane, inlinePlane } from "../../src/format/refactor";
+import { displayWidth } from "../../src/format/width";
+import { formatFloat } from "../../src/semantics/values";
+import { ALL_ORIENTATIONS, COMPASS, RELATIVES, TURNS, face, orientationLabel, rightOf, turn, worldDirection } from "../../src/space/orientation";
 
 type Request = { op: string } & Record<string, unknown>;
 
@@ -14,7 +24,47 @@ const handlers: Record<string, (r: Request) => unknown> = {
   parseSignature: (r) => attempt(parseSignature, r.text),
   parseTypeDeclaration: (r) => attempt(parseTypeDeclaration, r.text),
   parseForeignDeclaration: (r) => attempt(parseForeignDeclaration, r.text),
+  loadDocument: (r) => loadDocument(r.source as string),
+  orientations: () => ({
+    orientations: ALL_ORIENTATIONS.map((o) => ({
+      orientation: o,
+      label: orientationLabel(o),
+      right: rightOf(o),
+      turns: Object.fromEntries(TURNS.map((t) => [t, turn(o, t)])),
+      world: Object.fromEntries(RELATIVES.map((rel) => [rel, worldDirection(o, rel)])),
+    })),
+    faces: Object.fromEntries(COMPASS.map((c) => [c, face(c)])),
+  }),
+  displayWidth: (r) => displayWidth(r.text as string),
+  formatFloat: (r) => formatFloat(r.value as number, r.width as 32 | 64),
+  canonicalCell: (r) => canonicalCell(r.text as string),
+  canonicalDeclaration: (r) => canonicalDeclaration(r.text as string),
+  canonicalSignature: (r) => canonicalSignature(r.text as string),
+  renameTypeIn: (r) => renameTypeIn(r.text as string, r.kind as "declaration" | "signature", r.from as string, r.to as string),
+  formatDocument: (r) => withDocument(r, (ast) => formatDocument(ast, { projection: r.projection, notation: r.notation } as FormatOptions)),
+  extractPlane: (r) => withDocument(r, (ast) => thrown(() => extractPlane(ast, r.z as number, r.name as string))),
+  inlinePlane: (r) => withDocument(r, (ast) => thrown(() => inlinePlane(ast, r.z as number))),
+  unpackDocument: (r) => thrown(() => unpackDocument(r.source as string)),
+  packDocument: (r) => thrown(() => packDocument(new Map(r.files as [string, string][]))),
 };
+
+const withDocument = (r: Request, f: (ast: DocumentAst) => unknown) => {
+  const parsed = parseDocument(r.source as string);
+  return parsed.ok ? f(parsed.ast) : null;
+};
+
+// Errors the API throws as part of its contract, as { thrown: { name, message } }.
+function thrown(f: () => unknown) {
+  try {
+    return f();
+  } catch (e) {
+    if (e instanceof Error && (e.name === "Y3RefactorError" || e.name === "Y3DocumentError")) {
+      const diagnostics = (e as { diagnostics?: unknown[] }).diagnostics;
+      return { thrown: { name: e.name, message: e.message, ...(diagnostics ? { diagnostics } : {}) } };
+    }
+    throw e;
+  }
+}
 
 // A parse that may refuse: { ok, value } or { ok: false, message }.
 function attempt<T>(parse: (text: string) => T, text: unknown) {
@@ -42,6 +92,7 @@ export function handle(request: Request): { result: unknown } | { error: string 
 export function encode(value: unknown): string {
   return JSON.stringify(value, (_key, v) => {
     if (typeof v === "bigint") return { $bigint: v.toString() };
+    if (v instanceof Map) return { $map: [...v.entries()] };
     if (typeof v === "number" && (!Number.isFinite(v) || Object.is(v, -0))) return { $number: Object.is(v, -0) ? "-0" : String(v) };
     return v;
   });

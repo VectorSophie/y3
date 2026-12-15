@@ -5,6 +5,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { prng, randomCallee, randomGrid, renderProgram, ORIENTATIONS } from "../program-generator";
 import { parseDocument } from "../../src/language/document-parser";
+import { unpackDocument } from "../../src/container/pack";
 
 const root = join(import.meta.dirname, "..", "..");
 
@@ -65,13 +66,12 @@ export function documents(): { name: string; source: string }[] {
   return out;
 }
 
-export function syntaxCases(): Case[] {
-  const docs = documents();
-  const cases: Case[] = [];
+export type Corpus = { docs: { name: string; source: string; mutants: string[] }[]; sentences: string[]; declarations: string[] };
+
+export function gather(): Corpus {
+  const docs = documents().map((d) => ({ ...d, mutants: Array.from({ length: 6 }, (_, m) => mutate(d.source, m * 7919 + d.name.length)) }));
   const sentences = new Set<string>();
   for (const d of docs) {
-    cases.push({ name: d.name, request: { op: "parseDocument", source: d.source } });
-    for (let m = 0; m < 6; m++) cases.push({ name: `${d.name}~${m}`, request: { op: "parseDocument", source: mutate(d.source, m * 7919 + d.name.length) } });
     const parsed = parseDocument(d.source);
     if (parsed.ok) {
       const ast = parsed.ast;
@@ -80,7 +80,7 @@ export function syntaxCases(): Case[] {
     }
   }
   for (const t of files(join(root, "tests"), /\.ts$/u).filter((p) => !p.includes("parity"))) for (const s of literals(readFileSync(t, "utf8"))) if (s.length < 300 && !s.includes("\n")) sentences.add(s);
-  // The ※ section: every declaration and signature written anywhere, and mutations.
+  // The ※ section: every declaration and signature written anywhere.
   const declarations = new Set<string>();
   for (const d of docs) {
     const parsed = parseDocument(d.source);
@@ -89,6 +89,17 @@ export function syntaxCases(): Case[] {
     for (const x of parsed.ast.appendix.definitions) if (x.signature) declarations.add(x.signature);
   }
   for (const s of sentences) if (/^(자료|외부)\s|^\(|→|->|<|\[\s*\]/u.test(s)) declarations.add(s);
+  return { docs, sentences: [...sentences], declarations: [...declarations] };
+}
+
+export { mutate };
+
+export function syntaxCases({ docs, sentences, declarations }: Corpus): Case[] {
+  const cases: Case[] = [];
+  for (const d of docs) {
+    cases.push({ name: d.name, request: { op: "parseDocument", source: d.source } });
+    d.mutants.forEach((source, m) => cases.push({ name: `${d.name}~${m}`, request: { op: "parseDocument", source } }));
+  }
   let k = 0;
   for (const text of declarations) {
     for (let m = -1; m < 4; m++) {
@@ -106,5 +117,81 @@ export function syntaxCases(): Case[] {
     cases.push({ name: `cell#${i}`, request: { op: "normalizeCellText", raw: `  ${s.replace(/ /gu, "  \t")} ` } });
     i++;
   }
+  return cases;
+}
+
+// Manifests the documents do not cover: every key, type and shape the reader checks.
+const MANIFESTS = [
+  'name = "a"', "name = 1", '[y3]\nname = "b"', "plane = 1", "[start]\nplane = 1.0\ncell = [0, 0]", "[start]\nplane = 1.5", "[start]\nplane = -1",
+  "[start]\ncell = [1]", "[start]\ncell = [1, -1]", "[start]\ncell = [1.0, 2]", '[start]\ncell = ["1", 2]', '[start]\nfacing = "동"\nup = "남"', '[start]\nfacing = "동"\nup = "서"',
+  '[start]\nfacing = "east"', "[start]\nfacing = 1", "start = 1", '[start]\nwhere = "x"', "[limits]\nsteps = 0", "[limits]\nsteps = 5.0", "[limits]\nsteps = 2.5",
+  "[limits]\nsteps = 99999999999999999999", "[limits]\nsteps = 9007199254740993", "[limits]\nsteps = inf", "[limits]\nsteps = nan", "limits = []", "[limits]\nfuture-forks = 2\nother = 1",
+  '[imports]\na = "a.y3"\nb = { git = "https://example.org/r.git", ref = "v 1/2", path = "lib.y3" }', '[imports]\nb = { git = "u", path = "p" }', '[imports]\nb = { git = "u" }',
+  '[imports]\nb = { git = "u", path = "p", ref = 1 }', "imports = 1", '[imports]\n1 = "x"\n0 = "y"\nz = "w"', '[foreign]\nm = "libs/m.wasm"', '[foreign]\nm = "../m.wasm"',
+  '[foreign]\nm = "C:/m.wasm"', '[foreign]\nm = "/m.wasm"', '[foreign]\nm = "m.so"', "[foreign]\nm = 1", '[test]\noutput = ["1", "2"]\nstatus = "HALT"\nstdin = "x"', "[test]\noutput = [1]",
+  "[test]\nstatus = 1", "[test]\nstdin = 1", "[test]", "test = 1", "[[test]]\noutput = []", "when = 1979-05-27", "[start]\nplane = 1979-05-27", '"2" = 1\n"10" = 2\n"01" = 3\nb = 4',
+  "a = ", "[start", "x = 1\nx = 2",
+  // TOML 1.0's rules for defining tables
+  "[a.b.c]\nz=9\n[a]\nb.c.t=1", "[a.b.c]\nz=9\n[a]\nb.d=1", "[a]\nb.c=1\n[a.b]", "[a]\nb.c=1\n[a.b.d]", "a.b=1\n[a]", "a.b=1\n[a.c]", "a={b=1}\n[a.c]",
+  "[[a]]\nb=1\n[a.c]\nd=1", "a=[]\n[[a]]", "[a]\n[a.b]\n[a]", "[a.b]\n[a]", "[a.b]\n[a]\nb.c=1", "a.b.c=1\na.b.d=2", "[a]\nb={c=1}\n[a.b.d]", "x=1\n[x.y]",
+  "[[a]]\n[[a.b]]\n[a.b.c]", "[a]\n[[a]]", "[[a]]\n[a]", '"a".b=1\n[a]', "a={b=1, b.c=2}", "a={b.c=1, b.d=2}", "[[a]]\nb.c=1\n[a.b]", "a = [{b=1}]\n[a.c]",
+  "a = 0xFFFFFFFFFFFFFFFF", "a = 0x1FFFFFFFFFFFFF", "a = 0b11", "a = 0o17", "a = +5", "a = -inf", "a = +nan", "a = 1_0.5_0", "a = 1e3", "a = 07", "a = 1__0", 'a = "\\u00e9"', "a = 0x10\nb = 1_000\nc = +inf", "a = [1, 'x']", "a = { b = 1 }\na.c = 2", "[a]\n[a]",
+];
+
+export function spaceCases({ docs, sentences, declarations }: Corpus): Case[] {
+  const cases: Case[] = [{ name: "orientations", request: { op: "orientations" } }];
+  const add = (name: string, request: Case["request"]) => cases.push({ name, request });
+  MANIFESTS.forEach((m, i) => {
+    add(`manifest#${i}`, { op: "loadDocument", source: `+++\n${m}\n+++\n⟦\n[끝이다.]\n⟧\n` });
+    add(`manifest#${i}-start`, { op: "loadDocument", source: `+++\n${m}\n[start]\ncell = [3, 0]\n+++\n⟦\n[끝이다.]\n⟧\n` });
+  });
+  for (const d of docs) {
+    for (const [tag, source] of [["", d.source], ...d.mutants.map((s, m) => [`~${m}`, s])] as [string, string][]) {
+      add(`${d.name}${tag}`, { op: "loadDocument", source });
+      add(`${d.name}${tag}`, { op: "unpackDocument", source });
+      add(`${d.name}${tag}`, { op: "formatDocument", source });
+    }
+    const front = d.source.match(/^\+\+\+\n([\s\S]*?)\n\+\+\+/u);
+    if (front) for (let m = 0; m < 4; m++) add(`${d.name}+manifest~${m}`, { op: "loadDocument", source: d.source.replace(front[1] as string, mutate(front[1] as string, m)) });
+    const parsed = parseDocument(d.source);
+    if (!parsed.ok) continue;
+    for (const projection of ["flat", "perspective", "strong"]) for (const notation of [undefined, "verse", "cells"]) add(d.name, { op: "formatDocument", source: d.source, projection, notation });
+    const layers = parsed.ast.volume.length;
+    const existing = parsed.ast.appendix?.definitions[0]?.name ?? "판";
+    for (let z = -1; z <= layers; z++) {
+      for (const name of ["새판", "1x", existing]) add(`${d.name}@${z}`, { op: "extractPlane", source: d.source, z, name });
+      add(`${d.name}@${z}`, { op: "inlinePlane", source: d.source, z });
+    }
+    try {
+      const files = [...unpackDocument(d.source)];
+      add(d.name, { op: "packDocument", files });
+      add(`${d.name}+extra`, { op: "packDocument", files: [...files, ["notes.txt", "x"]] });
+      add(`${d.name}-main`, { op: "packDocument", files: files.filter(([p]) => p !== "space/main.y3s") });
+      files.forEach(([path, content], i) => add(`${d.name}~${path}`, { op: "packDocument", files: files.map((f, j) => (j === i ? [path, mutate(content, i)] : f)) }));
+    } catch {
+      // not unpackable: the unpackDocument cases cover it
+    }
+  }
+  sentences.forEach((s, i) => {
+    add(`cell#${i}`, { op: "canonicalCell", text: s });
+    add(`cell#${i}~`, { op: "canonicalCell", text: mutate(s, i).replace(/\s+/gu, " ").trim() });
+    add(`width#${i}`, { op: "displayWidth", text: s });
+  });
+  declarations.forEach((text, i) => {
+    for (const t of [text, mutate(text, i)]) {
+      add(`declaration#${i}`, { op: "canonicalDeclaration", text: t });
+      add(`declaration#${i}`, { op: "canonicalSignature", text: t });
+      for (const from of new Set(t.match(/[\p{L}_][\p{L}\p{N}_]*/gu) ?? [])) {
+        for (const kind of ["declaration", "signature"]) add(`declaration#${i}/${from}`, { op: "renameTypeIn", text: t, kind, from, to: "새이름" });
+      }
+    }
+  });
+  const r = prng(42);
+  const floats = [0, -0, 1, -1, 0.1, 0.5, 1 / 3, 2 / 3, 1e21, 1e-7, 123456789012345680000, 5e-324, 1.7976931348623157e308, Number.NaN, Infinity, -Infinity, 100, 1e6, 0.000001, 1.5e-6, 3.14159];
+  for (let k = 0; k < 400; k++) floats.push((r.next() - 0.5) * 10 ** (r.int(60) - 30), new Float64Array(new BigUint64Array([BigInt(Math.floor(r.next() * 2 ** 32)) * 2n ** 32n + BigInt(Math.floor(r.next() * 2 ** 32))]).buffer)[0] as number);
+  floats.forEach((value, i) => {
+    add(`float#${i}`, { op: "formatFloat", value, width: 64 });
+    add(`float#${i}`, { op: "formatFloat", value: Math.fround(value), width: 32 });
+  });
   return cases;
 }

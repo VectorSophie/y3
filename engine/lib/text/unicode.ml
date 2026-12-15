@@ -93,3 +93,22 @@ let name_prefix s =
   end
 
 let is_digits s = s <> "" && String.for_all (fun c -> c >= '0' && c <= '9') s
+
+let compare_utf16 a b =
+  (* Code point order, except that a surrogate pair (astral) sorts below U+E000–U+FFFF. *)
+  let key u = let c = Uchar.to_int u in if c >= 0x10000 then 0xD800 + ((c - 0x10000) lsr 10) else c in
+  let a = decode a and b = decode b in
+  let rec go i =
+    if i >= Array.length a || i >= Array.length b then compare (Array.length a) (Array.length b)
+    else
+      let c = compare (key a.(i)) (key b.(i)) in
+      if c <> 0 then c else let c = compare a.(i) b.(i) in if c <> 0 then c else go (i + 1)
+  in
+  go 0
+
+(* ponytail: no Final_Sigma context (a word-final Σ lowers to σ, not ς as in ECMAScript);
+   add it if Greek plane names ever need to fold exactly *)
+let lowercase s =
+  let b = Buffer.create (String.length s) in
+  Array.iter (fun u -> match Uucp.Case.Map.to_lower u with `Self -> Buffer.add_utf_8_uchar b u | `Uchars us -> List.iter (Buffer.add_utf_8_uchar b) us) (decode s);
+  Buffer.contents b

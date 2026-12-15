@@ -54,3 +54,10 @@ val name_prefix : string -> int
 
 val is_digits : string -> bool
 (** [^\d+$] (ASCII digits). *)
+
+val compare_utf16 : string -> string -> int
+(** ECMAScript string order ([<]): by UTF-16 code units, which puts astral characters
+    before U+E000–U+FFFF. *)
+
+val lowercase : string -> string
+(** ECMAScript [toLowerCase]: full Unicode lowercase mapping. *)

@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
 import { encode, handle } from "./oracle";
-import { syntaxCases, type Case } from "./corpus";
+import { gather, spaceCases, syntaxCases, type Case } from "./corpus";
 
 const args = process.argv.slice(2);
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
@@ -13,7 +13,8 @@ const binary = args[0] && !args[0].startsWith("--") ? args[0] : join(import.meta
 const only = flag("--only");
 const show = Number(flag("--show") ?? 5);
 
-let cases: Case[] = syntaxCases();
+const corpus = gather();
+let cases: Case[] = [...syntaxCases(corpus), ...spaceCases(corpus)];
 if (only) cases = cases.filter((c) => c.request.op === only);
 
 const engine = spawn(binary, ["serve"], { stdio: ["pipe", "pipe", "inherit"] });
@@ -30,6 +31,16 @@ const same = (a: unknown, b: unknown): boolean => {
   return ka.length === kb.length && ka.every((k) => k in b && same((a as never)[k], (b as never)[k]));
 };
 
+// Documented differences (docs/internals/engine-migration.md): the TOML reader's own
+// error text.
+const normalize = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(normalize);
+  if (typeof v !== "object" || v === null) return v;
+  const o = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, normalize(x)]));
+  if (o.code === "Y3M001") o.message = "manifest is not valid TOML";
+  return o;
+};
+
 const byOp = new Map<string, { total: number; failed: number }>();
 const failures: { c: Case; want: string; got: string }[] = [];
 const t0 = performance.now();
@@ -41,7 +52,7 @@ for (const c of cases) {
   const got = await ask(c.request);
   const stat = byOp.get(c.request.op) ?? { total: 0, failed: 0 };
   stat.total++;
-  if (!same(JSON.parse(want), JSON.parse(got))) {
+  if (!same(normalize(JSON.parse(want)), normalize(JSON.parse(got)))) {
     stat.failed++;
     failures.push({ c, want, got });
   }

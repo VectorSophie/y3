@@ -31,6 +31,9 @@ loads, the browser build and the CLI all speak it, so every front end sees one s
 engine/
   lib/text      y3.text: Unicode classes as ECMAScript reads them, UTF-16 positions, Korean
   lib/syntax    y3.syntax: document and sentence grammars, declarations, diagnostics
+  lib/space     y3.space: orientations, planes and the volume, the manifest (TOML 1.0)
+  lib/format    y3.format: display width, projections, canonical text, the formatter, refactors
+  lib/container y3.container: loading documents, pack and unpack
   lib/api       y3.api: the engine protocol
   bin           y3-engine (serve)
 ```
@@ -51,9 +54,14 @@ silently: a component that will not move says why.
 | Document AST and parser | `language/ast`, `document-parser` | `syntax/ast`, `document_parser` | done | 2,681 documents incl. mutations |
 | Sentence AST and parser | `language/sentence-ast`, `sentence-parser` | `syntax/sentence_ast`, `sentence_parser` | done | 7,392 sentences incl. mutations |
 | ※ declarations | `language/declarations` | `syntax/declarations` | done | 2,061 cases |
-| Planes, volume, orientation, manifest | `space/*` | | todo | |
-| Formatter, projection, canonical form, refactors, width | `format/*` | | todo | |
-| Documents and packs | `container/*` | | todo | |
+| Orientations | `space/orientation` | `space/orientation` | done | all 24, every turn and relative direction |
+| Planes and volume | `space/plane`, `volume` | `space/volume` | done | `loadDocument`, 3,757 cases |
+| Manifest | `space/manifest` (smol-toml) | `space/manifest`, `space/toml` (otoml grammar) | done | 110 manifest probes, front-matter mutations |
+| Formatter, projections, width | `format/formatter`, `projection`, `width` | `format/*` | done | 5,480 formats in every projection and notation |
+| Canonical cells, declarations, renames | `format/canonical` | `format/canonical` | done | 5,722 cases |
+| Plane refactors | `format/refactor` | `format/refactor` | done | 4,616 extract and inline cases |
+| Documents, pack and unpack | `container/*` | `container/*` | done | 4,242 cases |
+| Float text | `semantics/values` `formatFloat` | `text/number_text` | done | 1,642 values, both widths |
 | Values, numeric types, faults | `semantics/values`, `numeric`, `fault` | | todo | |
 | Elaboration, programs, modules | `semantics/elaborate`, `program` | | todo | |
 | HIR, callables, identities, printing | `ir/*` | | todo | |
@@ -90,8 +98,19 @@ Deliberate differences, each with its reason:
   cell was expected) quotes half of a surrogate pair and points into the middle of it. The
   OCaml engine quotes the whole character and points at its end. Positions everywhere else
   are UTF-16 columns, as before.
+- **TOML error messages.** The manifest's Y3M001 diagnostic quotes the TOML reader's own
+  explanation, which differs between readers; which manifests are invalid does not.
+- **Lowercasing plane names** (pack's check for names that collide on case-insensitive
+  file systems) has no Final_Sigma rule, so a word-final Σ folds to σ rather than ς.
 - **Array lengths in type expressions** beyond the native integer range (`[Int; 10^20]`)
   are refused where TypeScript kept an inexact float. No such length is meaningful.
+
+## Found while porting
+
+Behaviour kept for parity, to be fixed after the switch as ordinary changes with tests:
+
+- `inlinePlane` removes the ※ section when its last definition goes, dropping any 자료
+  declarations in it.
 
 ## Open decisions
 

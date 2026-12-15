@@ -1,0 +1,4 @@
+(library
+ (name y3_format)
+ (public_name y3.format)
+ (libraries y3.text y3.syntax zarith))
