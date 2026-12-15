@@ -158,6 +158,8 @@ let run_artifact r =
 let handlers : (string * (Json.t -> Json.t)) list =
   [ ("compileSource", compile);
     ("runSource", run);
+    ("session", Session.run);
+    ("documentModule", fun r -> with_document r (fun ast -> `String (Y3_semantics.Documentation.format (Y3_semantics.Documentation.of_module ast ~fallback:"main"))));
     ("compileArtifact", compile_artifact);
     ("runArtifact", run_artifact);
     ("parseDocument", fun r -> Syntax_json.parse_result (Document_parser.parse (Json.get_string "source" r)));
@@ -199,7 +201,13 @@ let handle (request : Json.t) : Json.t =
   match Json.field "op" request with
   | Some (`String op) -> (
       match List.assoc_opt op handlers with
-      | Some h -> (try `Assoc [ ("result", h request) ] with e -> `Assoc [ ("error", `String (Printexc.to_string e)) ])
+      | Some h -> (
+          (* An exception that gets this far is a fault in the engine, not in the request: with
+             OCAMLRUNPARAM=b its origin goes to stderr. *)
+          try `Assoc [ ("result", h request) ]
+          with e ->
+            if Printexc.backtrace_status () then prerr_string (Printexc.get_backtrace ());
+            `Assoc [ ("error", `String (Printexc.to_string e)) ])
       | None -> `Assoc [ ("error", `String ("unknown op " ^ op)) ])
   | _ -> `Assoc [ ("error", `String "a request names its op") ]
 

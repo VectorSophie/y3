@@ -6,6 +6,8 @@ import { join, relative } from "node:path";
 import { prng, randomCallee, randomGrid, renderProgram, ORIENTATIONS } from "../program-generator";
 import { parseDocument } from "../../src/language/document-parser";
 import { unpackDocument } from "../../src/container/pack";
+import { ProgramModel, type Command } from "../../src/editor";
+import { handle, sessionStep } from "./oracle";
 import { CALLABLES } from "../../src/ir/callables";
 import { formatType, type Type } from "../../src/types/types";
 import { encodeModule, I } from "../../src/v2";
@@ -307,6 +309,88 @@ export function tamperCases(corpus: Corpus, artifact: (request: Case["request"])
     }
   });
   return cases;
+}
+
+// Editing sessions: random steps on real documents. The steps are chosen against a live
+// TypeScript model, so that they name real cells and planes; both engines then replay them.
+const EDIT_SENTENCES = ["x는 1이다.", "x에 2를 더한다.", "x를 말한다.", "y는 x이다.", "끝이다.", "앞으로 간다.", "동쪽을 본다.", "z는 미정이다.", "z는 3이었다.", "x가 3이면 끝이다.", '"a]b"를 말한다.', "말이 안 된다", "", "x를 말한다.\ny를 말한다.", " x를   말한다. "];
+const NAMES = ["층", "새층", "바닥", "y", "새이름", "값", "Some", "끝", "a b", "1x", "물", "x"];
+
+type Session = { model: ProgramModel; steps: Record<string, unknown>[] };
+function randomStep(r: ReturnType<typeof prng>, m: ProgramModel, sources: string[], asking: boolean): Record<string, unknown> {
+  const document = r.pick(m.documents());
+  const doc = m.getDocument(document);
+  const lines = doc.text.split("\n");
+  const at = () => { const line = 1 + r.int(lines.length); return { line, column: 1 + r.int((lines[line - 1] as string).length + 1) }; };
+  // A word of the document, so that queries and renames usually find something.
+  const word = () => { const words = [...doc.text.matchAll(/[\p{L}\p{N}_]+/gu)]; if (words.length === 0) return at(); const w = r.pick(words); const before = doc.text.slice(0, (w.index ?? 0) + r.int(w[0].length)); return { line: before.split("\n").length, column: before.length - before.lastIndexOf("\n") }; };
+  const kind = asking ? r.int(6) : r.int(20);
+  if (kind < 4) return { do: "query", document, ...(r.int(5) === 0 ? at() : word()) };
+  if (kind < 6) return { do: "rename", document, ...word(), to: r.pick(NAMES) };
+  if (kind === 6) return { do: r.int(3) === 0 ? "redo" : "undo" };
+  if (kind === 7) return { do: "redo" };
+  if (kind === 8) return { do: "run", document };
+  if (kind === 9) return { do: "nodes", document };
+  if (kind === 10) return { do: "format", document, projection: r.pick(["flat", "perspective", "strong"]) };
+  if (kind < 14) {
+    // A raw text edit: lines swapped, dropped, doubled, or characters changed.
+    const next = [...lines];
+    const [a, b] = [r.int(next.length), r.int(next.length)];
+    const how = r.int(5);
+    if (how === 0) [next[a], next[b]] = [next[b] as string, next[a] as string];
+    else if (how === 1) next.splice(a, 1);
+    else if (how === 2) next.splice(a, 0, next[b] as string);
+    else if (how === 3) return { do: r.int(3) === 0 ? "reopen" : "setText", document, text: mutate(doc.text, r.int(1e6)) };
+    else return { do: "setText", document, text: r.pick(sources) };
+    return { do: r.int(4) === 0 ? "reopen" : "setText", document, text: next.join("\n") };
+  }
+  const planes = doc.planes;
+  const cells = planes.flatMap((p) => m.getPlane(p).cells.flat());
+  if (cells.length === 0) return { do: "undo" };
+  const [cell, other, plane] = [r.pick(cells), r.pick(cells), r.pick(planes)];
+  const v = m.getPlane(plane);
+  const c = m.getCell(cell);
+  const home = m.getPlane(c.plane);
+  const z = r.int(doc.floors.length + 2) - (r.int(8) === 0 ? 1 : 0);
+  const named = doc.floors.findIndex((p) => p !== null && m.getPlane(p).name !== null);
+  const declaration = /"node":"(n:[^"]*)","name":/u.exec(m.sidecar(document).split('"declarations":')[1] ?? "")?.[1] ?? "n:none";
+  const options: Command[][] = [
+    [{ kind: "EditSentence", cell, sentence: r.pick(EDIT_SENTENCES) }], [{ kind: "MakeBlank", cell }], [{ kind: "SwapCells", a: cell, b: other }], [{ kind: "InsertRow", plane, y: r.int(v.height + 2) }],
+    [{ kind: "DeleteRow", plane, y: r.int(v.height + 1) }], [{ kind: "InsertColumn", plane, x: r.int(v.width + 2) }], [{ kind: "DeleteColumn", plane, x: r.int(v.width + 1) }],
+    [{ kind: "InsertColumn", plane: c.plane, x: home.width }, { kind: "DeleteCell", cell: home.cells[0]![0]! }, { kind: "MoveCell", cell: home.cells[home.height - 1]![home.width - 1]!, plane: c.plane, x: 0, y: 0 }, { kind: "InsertCell", plane: c.plane, x: home.width - 1, y: home.height - 1, sentence: r.pick([null, "x를 말한다."]) }],
+    [{ kind: "InsertPlane", document, z, width: r.int(3), height: 1 + r.int(2) }], [{ kind: "MoveLayer", document, from: r.int(doc.floors.length + 1), to: z }], [{ kind: "RenamePlane", plane, name: r.pick(NAMES) }],
+    [{ kind: "ExtractNamedPlane", document, z, name: r.pick(NAMES) }], [{ kind: "InlineNamedPlane", document, z: named >= 0 && r.int(4) > 0 ? named : z }], [{ kind: "DeleteCell", cell }], [{ kind: "MakeVoid", cell }], [{ kind: "DeletePlane", plane }],
+    [{ kind: "MovePlane", plane, z }], [{ kind: "CopyCell", cell, plane, x: v.width - r.int(2), y: r.int(v.height + 1) }], [{ kind: "EditSignature", plane, signature: r.pick(["(수: i64)  → i64", "()", "수", "(수: Text) → Text"]) }],
+    [{ kind: "EditDeclaration", node: declaration as never, text: r.pick(["자료 점 = { 가로: i64 }", "자료 새것 = 하나 | 둘(i64)", "외부 씨 더하기 (a: i32) → i32 = add", "x"]) }],
+    [{ kind: "MakeBlank", cell }, { kind: "MakeVoid", cell }, { kind: "InsertCell", plane: c.plane, x: c.x, y: c.y, sentence: r.pick(EDIT_SENTENCES) }],
+    [{ kind: "ExtractNamedPlane", document, z: r.int(doc.floors.length), name: "꺼낸층" }, { kind: "InlineNamedPlane", document, z: r.int(doc.floors.length) }], [{ kind: "ExtractNamedPlane", document, z: 0, name: "바닥층" }],
+    [{ kind: "DeleteCell", cell: "c:nowhere" as never }], [{ kind: "SwapCells", a: cell, b: "c:nowhere" as never }],
+  ];
+  return { do: "apply", commands: r.pick(options) };
+}
+
+export function sessionCases({ docs }: Corpus): Case[] {
+  const small = docs.filter((d) => d.source.length < 1600 && (handle({ op: "compileSource", source: d.source }) as { result: { program: unknown } }).result.program !== null);
+  const sources = small.slice(0, 60).map((d) => d.source);
+  const library = '+++\nname = "기하"\n+++\n\n※\n\n자료 점 = { 가로: i64, 세로: i64 }\n\n:넓이: (가로: i64, 세로: i64) → i64 ⟦\n[r은 가로이다.]\n[r에 세로를 곱한다.]\n[r을 돌려준다.]\n⟧\n';
+  const importer = '+++\n[imports]\n"기" = "lib/geo.y3"\n+++\n⟦\n[a는 기 넓이: 3, 4]\n[p는 기 점: 1, 2]\n[a를 말한다.]\n[끝이다.]\n⟧\n';
+  return [...small, ...small, ...small].flatMap((d, i) => {
+    const r = prng(i * 31 + 7);
+    const session: Session = { model: new ProgramModel({ nonce: "t" }), steps: [] };
+    const take = (step: Record<string, unknown>) => {
+      session.steps.push(step);
+      try { sessionStep(session.model, step as never); } catch { /* a refusal is an answer too */ }
+    };
+    if (i % 5 === 0) { take({ do: "open", text: library, path: "lib/geo.y3" }); take({ do: "open", text: importer, path: "main.y3" }); }
+    else take({ do: "open", text: d.source, path: d.name });
+    const n = 10 + r.int(8);
+    for (let k = 0; k < n && session.model.documents().length > 0; k++) {
+      let step: Record<string, unknown>;
+      try { step = randomStep(r, session.model, sources, k < 4); } catch { break; }
+      take(step);
+    }
+    return [{ name: `session ${i} ${d.name}`, request: { op: "session", nonce: "t", steps: session.steps } }, { name: `doc ${d.name}`, request: { op: "documentModule", source: d.source } }];
+  });
 }
 
 export function documents(): { name: string; source: string }[] {

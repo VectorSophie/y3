@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
 import { encode, handle } from "./oracle";
-import { compilerCases, effectCases, ffiCases, gather, goldenFixtures, libraryCases, runCases, semanticsCases, spaceCases, syntaxCases, tamperCases, type Case } from "./corpus";
+import { compilerCases, effectCases, ffiCases, gather, goldenFixtures, libraryCases, runCases, semanticsCases, sessionCases, spaceCases, syntaxCases, tamperCases, type Case } from "./corpus";
 
 const args = process.argv.slice(2);
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
@@ -15,7 +15,7 @@ const show = Number(flag("--show") ?? 5);
 
 const corpus = gather();
 const match = flag("--match");
-let cases: Case[] = [...syntaxCases(corpus), ...spaceCases(corpus), ...semanticsCases(corpus), ...runCases(corpus), ...ffiCases(), ...effectCases(), ...libraryCases(), ...compilerCases(corpus), ...tamperCases(corpus, (r) => { const a = (handle(r as never) as { result?: { artifact: string; wasm: string } }).result; return a?.artifact ? a : null; })];
+let cases: Case[] = [...syntaxCases(corpus), ...spaceCases(corpus), ...semanticsCases(corpus), ...runCases(corpus), ...ffiCases(), ...effectCases(), ...libraryCases(), ...compilerCases(corpus), ...sessionCases(corpus), ...tamperCases(corpus, (r) => { const a = (handle(r as never) as { result?: { artifact: string; wasm: string } }).result; return a?.artifact ? a : null; })];
 if (only) cases = cases.filter((c) => c.request.op === only);
 if (match) cases = cases.filter((c) => c.name.includes(match));
 

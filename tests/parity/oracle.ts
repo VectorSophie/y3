@@ -12,6 +12,13 @@ import { formatDocument, type FormatOptions } from "../../src/format/formatter";
 import { extractPlane, inlinePlane } from "../../src/format/refactor";
 import { displayWidth } from "../../src/format/width";
 import { formatFloat } from "../../src/semantics/values";
+import { EditError, ModelError, ProgramModel, type Command } from "../../src/editor/model";
+import { EditorServices, RenameError } from "../../src/editor/services";
+import { StructureError } from "../../src/editor/structure";
+import { modelViolations } from "../../src/editor/invariants";
+import { documentModule, formatDoc } from "../../src/tools/doc";
+import type { DocumentId } from "../../src/ir/identity";
+import type { Projection } from "../../src/format/projection";
 import { compileSource } from "../../src/semantics/program";
 import { ReplayDivergence, runProgram, type ProgramResult, type RunOptions } from "../../src/runtime/interpreter";
 import { runExecutable, VmError } from "../../src/runtime/vm";
@@ -155,9 +162,63 @@ function runArtifact(r: Request) {
   }
 }
 
+// An editing session as data: steps applied to one editor model, each answered with what it
+// returned and, after it, everything the model says.
+type Step = { do: string; document?: DocumentId; text?: string; line?: number; column?: number; to?: string; path?: string; sidecar?: string; commands?: Command[]; projection?: Projection };
+export function sessionStep(m: ProgramModel, s: Step): unknown {
+  const services = new EditorServices(m);
+  const d = s.document as DocumentId;
+  const projection = s.projection ? { projection: s.projection } : {};
+  switch (s.do) {
+    case "open": return m.open({ text: s.text as string, ...(s.path ? { path: s.path } : {}), ...(s.sidecar ? { sidecar: s.sidecar } : {}), ...projection });
+    case "close": m.close(d); return null;
+    case "reopen": { const sidecar = m.sidecar(d); m.close(d); return m.open({ text: s.text as string, sidecar }); }
+    case "apply": return m.apply(s.commands as Command[]).created;
+    case "setText": m.setText(d, s.text as string); return null;
+    case "format": m.format(d, s.projection); return null;
+    case "undo": return m.undo();
+    case "redo": return m.redo();
+    case "query": {
+      const [line, column] = [s.line as number, s.column as number];
+      const symbol = services.symbolAt(d, line, column);
+      return {
+        element: m.elementAt(d, line, column), symbol, definition: symbol && services.definition(symbol), references: symbol && services.references(symbol),
+        hover: services.hover(d, line, column), completion: services.completion(d, line, column),
+      };
+    }
+    case "nodes": return [...m.statements(d).keys()].flatMap((cell) => m.hirNodesForCell(cell).map((n) => ({ id: n.id, symbol: services.symbolOfNode(n.id) })));
+    case "rename": { const symbol = services.symbolAt(d, s.line as number, s.column as number); return symbol && services.rename(symbol, s.to as string); }
+    case "run": { const run = m.run(d, { maxSteps: 300 }); return { result: run.result, events: m.traceEvents(run).events }; }
+    default: throw new Error(`unknown step ${s.do}`);
+  }
+}
+const modelState = (m: ProgramModel) => ({
+  revision: m.revision, canUndo: m.canUndo, canRedo: m.canRedo, violations: modelViolations(m),
+  documents: m.documents().map((id) => ({
+    id, text: m.getDocument(id).text, broken: m.getDocument(id).broken, sidecar: m.sidecar(id), diagnostics: m.diagnostics(id), artifact: m.build(id).artifact, instructions: m.instructions(id),
+    nodes: [...m.statements(id).keys()].map((cell) => m.hirNodesForCell(cell)), tokens: new EditorServices(m).semanticTokens(id),
+  })),
+});
+function session(r: Request) {
+  const m = new ProgramModel({ nonce: r.nonce as string });
+  return (r.steps as Step[]).map((s) => {
+    let outcome: object;
+    try {
+      outcome = { value: sessionStep(m, s) ?? null };
+    } catch (e) {
+      const name = e instanceof EditError ? "EditError" : e instanceof ModelError ? "ModelError" : e instanceof RenameError ? "RenameError" : e instanceof StructureError ? "StructureError" : null;
+      if (!name) throw e;
+      outcome = { refused: { name, message: (e as Error).message } };
+    }
+    return { ...outcome, state: modelState(m) };
+  });
+}
+
 const handlers: Record<string, (r: Request) => unknown> = {
   compileSource: compile,
   runSource: run,
+  session,
+  documentModule: (r) => withDocument(r, (ast) => formatDoc(documentModule(ast, "main"))),
   compileArtifact,
   runArtifact,
   parseDocument: (r) => parseDocument(r.source as string),

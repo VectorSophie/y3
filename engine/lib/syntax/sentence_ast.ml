@@ -84,3 +84,10 @@ type sentence = Act of act | Relation of relation | When of condition * act
 let anchor_word = function At_start -> "처음" | At_end -> "끝"
 let spoken_word = function Plus -> "더하기" | Minus -> "빼기" | Times -> "곱하기" | Divided -> "나누기"
 let order_name = function Gt -> "gt" | Lt -> "lt" | Ge -> "ge" | Le -> "le"
+
+(* A sentence without the parser's remarks on its spelling: two sentences are the same when
+   these are equal. *)
+let without_lint sentence =
+  let call c = { c with readings = List.map (fun r -> { r with lint = [] }) c.readings } in
+  let act = function Call c -> Call (call c) | a -> a in
+  match sentence with Act a -> Act (act a) | When (c, a) -> When (c, act a) | Relation _ as r -> r

@@ -84,6 +84,13 @@ let stmt_name s =
   | Temporal_fixed_point -> "TemporalFixedPoint" | Temporal_mark _ -> "TemporalMark" | Temporal_order _ -> "TemporalOrder"
   | Call_plane _ -> "CallPlane" | Return _ -> "Return"
 
+let expr_name e =
+  match e.node with
+  | Literal _ -> "Literal" | Load_noun _ -> "LoadNoun" | Load_local _ -> "LoadLocal" | Arith (op, _, _) -> arith_node op | Compare _ -> "Compare" | Eq _ -> "Eq" | Not _ -> "Not"
+  | Call _ -> "Call" | Foreign_call _ -> "ForeignCall" | Anchor_read _ -> "TemporalAnchorRead" | Moment_read _ -> "TemporalMomentRead" | Construct _ -> "Construct"
+  | Field _ -> "Field" | Match _ -> "Match" | Set_field _ -> "SetField" | Array_literal _ -> "ArrayLiteral" | Index _ -> "Index" | Set_index _ -> "SetIndex"
+  | Slice _ -> "Slice" | Length _ -> "Length"
+
 (* Every expression directly inside a statement or expression. *)
 let stmt_children s =
   match s.s with

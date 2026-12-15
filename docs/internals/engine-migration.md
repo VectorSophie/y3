@@ -44,6 +44,7 @@ engine/
                 replay payloads, foreign libraries (opam `wasm`)
   lib/json      y3.json: the engine's structures as JSON, and JSON text as ECMAScript writes it
   lib/compiler  y3.compiler: spatial CFG, MIR, optimiser, Y3BC, verifier, VM, wasm backend
+  lib/editor    y3.editor: documents with identities, transactions, undo, language services
   lib/api       y3.api: the engine protocol
   bin           y3-engine (serve)
 ```
@@ -75,7 +76,7 @@ silently: a component that will not move says why.
 | Values, numeric types, faults | `semantics/values`, `numeric`, `fault` | `semantics/value`, `numeric`, `fault` | done | every run; arithmetic and conversions at each type's boundaries |
 | Elaboration, programs, modules | `semantics/elaborate`, `program` | `semantics/elaborate`, `program` | done | `compileSource`, 5,169 cases: every document, mutations, retyped literals, imports |
 | HIR and its listing | `ir/hir`, `ir/program`, `ir/print` | `semantics/hir`, `program`, `hir_text` | done | the whole typed HIR in every `compileSource` case; golden IR files |
-| Callables, identities | `ir/callables`, `identity` | `semantics/stdlib`, `syntax/ids` | partial | callables done; identities with the editor |
+| Callables, identities | `ir/callables`, `identity` | `semantics/stdlib`, `syntax/ids` | done | every call and every session |
 | Types and checking | `types/*` | `semantics/types`, `check` | done | 160 mismatches, 61 ranges, kinds, temporal sorts, coverage in `compileSource` |
 | Temporal terms, solver, store, graph | `temporal/*` | `temporal/*` (solver from y3-lab) | done | `runSource`: 81 paradoxes, 566 constraints, 430 resolutions |
 | Spatial machine, effects, outcomes | `runtime/core`, `machine`, `movement`, `outcomes`, `program-outcome` | `runtime/machine`, `core` | done | `runSource`, 7,978 runs: every outcome and every effect kind, compared whole |
@@ -88,9 +89,10 @@ silently: a component that will not move says why.
 | WebAssembly backend and host | `compiler/wasm`, `runtime/wasm-binary`, `wasm-host` | `compiler/wasm_backend`, `binary/wasm_binary` | done | byte-identical modules; 1,268 runs |
 | Foreign functions, sandbox | `runtime/ffi` | `semantics/ffi`, `runtime/ffi_runtime` (the WebAssembly reference interpreter) | done | every program of `tests/ffi.test.ts`, plus each kind of trap; bytecode tampering with the VM |
 | Standard library, in-memory host | `stdlib/*` | `semantics/stdlib`, `host`, `callable` | done | 2,235 generated calls to every pure function; every effect, with each capability denied |
-| Editor model, identities, commands, undo, events | `editor/model`, `commands`, `structure`, `events`, `invariants` | | todo | |
-| Semantic services | `editor/services` | | todo | |
-| Tools: doc, replay, sha256 | `tools/*` | `binary/sha256` | partial | library hashes in `compileSource` |
+| Editor model, identities, commands, undo, events, sidecar | `editor/model`, `commands`, `structure`, `events`, `invariants` | `editor/*` | done | 822 editing sessions, the whole model compared after every step |
+| Semantic services | `editor/services` | `editor/services` | done | symbols, definitions, references, hover, completion, tokens and renames in the sessions |
+| Tools: doc, sha256 | `tools/doc`, `sha256` | `semantics/documentation`, `binary/sha256` | done | 822 modules; library hashes |
+| Replay logs | `tools/replay` | | todo | |
 | CLI, packages, y3.lock | `cli.ts`, `cli/*` | | todo | |
 | First-language interpreter | `v1/*` | | todo | |
 | npm package API | `index.ts`, `v2.ts` | | todo | decided at the switch |
