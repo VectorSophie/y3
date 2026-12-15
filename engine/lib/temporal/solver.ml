@@ -49,6 +49,7 @@ let integer_solvable (equations : Term.linear list) =
   let next = ref 0 in
   Array.iteri
     (fun i row ->
+      Y3_semantics.Cancel.check ();
       let rec reduce () =
         let smallest = ref (-1) in
         for j = !next to n - 1 do

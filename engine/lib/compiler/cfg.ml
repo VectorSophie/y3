@@ -125,6 +125,7 @@ let build (program : Program.t) (start : M.pose) =
   let entries = (main, main_entry) :: List.map (fun (id, _) -> (id, target id Y3_runtime.Core.call_entry [])) program.procedures in
   (* Nodes are numbered in discovery order, and built in that order too. *)
   while not (Queue.is_empty pending) do
+    Cancel.check ();
     let id, body, pose, anchors = Queue.take pending in
     let _, cells = Hashtbl.find bodies body in
     let stmt = Hashtbl.find_opt cells (Program.coordinate_key pose.position) in

@@ -64,7 +64,7 @@ export function edit({ source, path, action }: EditRequest) {
         const there = sentence(b);
         if (there !== null && !action.swap) return { refused: `${describe(action.to)} holds 「${there}」: a move never overwrites (swap instead)`, occupied: there };
         if (b) commands.push({ kind: "SwapCells", a, b });
-        summary = `「${sentence(a)}」 ${describe(action.from)} → ${describe(action.to)}${there !== null ? `, 「${there}」 back` : ""}${commands.length > 1 ? " (the plane grows)" : ""}`;
+        summary = `「${sentence(a)}」 ${describe(action.from)} → ${describe(action.to)}${there !== null ? `, 「${there}」 back` : ""}${x >= p.width || y >= p.height ? " (the plane grows)" : ""}`;
         if (!b) {
           // The place is new: apply the growth, then swap with the blank it made.
           model.apply(commands);

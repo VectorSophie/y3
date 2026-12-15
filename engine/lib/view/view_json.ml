@@ -19,13 +19,14 @@ let of_view v =
   Array.iter (fun s -> let at = (s.plane, s.x, s.y) in Hashtbl.replace visits at (s :: Option.value (Hashtbl.find_opt visits at) ~default:[])) v.steps;
   let visits_to at = List.rev (Option.value (Hashtbl.find_opt visits at) ~default:[]) in
   let cell (plane : plane) y x (c : cell) =
+    let id = some "id" (fun (ids : Ids.cell) -> str ids.cell) c.ids in
     match c.text with
-    | None -> obj [ ("text", null); ("range", opt range c.span) ]
+    | None -> obj ([ ("text", null); ("range", opt range c.span) ] @ id)
     | Some text ->
         let here = visits_to (plane.key, x, y) in
         obj
-          [ ("text", str text); ("range", opt range c.span); ("visits", list (fun s -> int s.step) here); ("math", opt math c.math);
-            ("temporal", bool (Option.fold ~none:false ~some:is_temporal c.math)); ("space", strs (space_face plane x y)); ("time", strs (time_face v here)) ]
+          ([ ("text", str text); ("range", opt range c.span); ("visits", list (fun s -> int s.step) here); ("math", opt math c.math);
+            ("temporal", bool (Option.fold ~none:false ~some:is_temporal c.math)); ("space", strs (space_face plane x y)); ("time", strs (time_face v here)) ] @ id)
   in
   let plane (q : plane) =
     obj

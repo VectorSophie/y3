@@ -18,6 +18,7 @@ type cell = {
   text : string option;  (** None: blank *)
   span : Ast.span option;  (** where the main document writes it; None for an imported module's, which is read-only here *)
   math : N.t option;
+  ids : Ids.cell option;  (** when an editor model built the document *)
 }
 
 type plane = {
@@ -77,8 +78,8 @@ let blank_run modules planes diagnostics = { modules; planes; steps = [||]; thre
 
 (* ---- Planes. *)
 
-let written_cells (plane : Ast.inline_plane) = Array.of_list (List.map (fun (r : Ast.row) -> Array.of_list (List.map (fun (c : Ast.cell) -> { text = c.text; span = Some c.span; math = None }) r.cells)) plane.rows)
-let built_cells (plane : Y3_space.Volume.plane) = Array.map (Array.map (fun (c : Y3_space.Volume.cell) -> { text = c.sentence; span = None; math = None })) plane.rows
+let written_cells (plane : Ast.inline_plane) = Array.of_list (List.map (fun (r : Ast.row) -> Array.of_list (List.map (fun (c : Ast.cell) -> { text = c.text; span = Some c.span; math = None; ids = c.ids }) r.cells)) plane.rows)
+let built_cells (plane : Y3_space.Volume.plane) = Array.map (Array.map (fun (c : Y3_space.Volume.cell) -> { text = c.sentence; span = None; math = None; ids = c.ids })) plane.rows
 let writing (plane : Ast.inline_plane option) = match plane with Some p -> (p.notation = Verse, 0 :: p.breaks) | None -> (false, [ 0 ])
 
 let floors (ast : Ast.document) (space : Y3_space.Volume.t) module_ definition =
@@ -233,9 +234,8 @@ let systems_of (result : C.result) =
 
 let default_steps = 6000
 
-let build ?(max_steps = default_steps) ?(options = Program.no_options) ?host source =
+let of_document ?(max_steps = default_steps) ?(options = Program.no_options) ?host (loaded : Y3_container.Document.t) =
   let path = Option.value options.path ~default:"main.y3" in
-  let loaded = Y3_container.Document.load source in
   match loaded with
   | { ast = Some ast; space = Some space; manifest = Some manifest; _ } ->
       let definitions = match ast.appendix with Some a -> List.map (fun (d : Ast.definition) -> (d.name, d)) a.definitions | None -> [] in
@@ -261,6 +261,8 @@ let build ?(max_steps = default_steps) ?(options = Program.no_options) ?host sou
           { modules; planes; steps; threads = threads_of result; held; systems = systems_of result; result = Some result; diagnostics }
       | _ -> blank_run modules planes diagnostics)
   | _ -> blank_run [] [] loaded.diagnostics
+
+let build ?max_steps ?options ?host source = of_document ?max_steps ?options ?host (Y3_container.Document.load source)
 
 (* ---- The inscriptions of a cell's other faces, and of an execution. *)
 

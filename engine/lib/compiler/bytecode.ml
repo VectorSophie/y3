@@ -636,7 +636,7 @@ let read text =
   let digits = if String.starts_with ~prefix:(magic ^ " ") header then String.sub header 5 (String.length header - 5) else "" in
   if not (Y3_text.Unicode.is_digits digits) then raise (Error "not a Y3 bytecode artifact (no 'Y3BC <version>' header)");
   if int_of_string_opt ("0u" ^ digits) <> Some version then raise (Error (Printf.sprintf "bytecode version %s is not supported: this toolchain reads version %d; rebuild from source" digits version));
-  let module_ = try Yojson.Safe.from_string body with Yojson.Json_error _ | Failure _ -> raise (Error "the artifact's body is not valid JSON") in
+  let module_ = try Y3_json.Json.read body with Y3_json.Json.Malformed -> raise (Error "the artifact's body is not valid JSON") in
   if get "magic" module_ <> Some (`String magic) || get "version" module_ <> Some (`Int version) then raise (Error "the artifact's header and body disagree");
   module_
 

@@ -82,6 +82,7 @@ let run ?max_steps ?host ?replay (program : Program.t) (manifest : Manifest.t) =
   let state = ref (M.create ?max_steps program.main.space manifest) in
   let trace = ref [] in
   while !state.outcome = None && rt.stop = None do
+    Cancel.check ();
     let position = !state.pose.position in
     C.begin_step rt (!state.steps + 1) position (match at_key position with Some s -> s.at.source | None -> "");
     let frame = rt.frame.label in

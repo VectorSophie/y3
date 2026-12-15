@@ -206,7 +206,7 @@ let sidecar m id =
 let read_sidecar text =
   let header, body = match String.index_opt text '\n' with Some i -> (String.sub text 0 i, String.sub text (i + 1) (String.length text - i - 1)) | None -> ("", text) in
   if header <> sidecar_magic ^ " 1" then error "not a version 1 identity sidecar";
-  let raw = try Yojson.Safe.from_string body with Yojson.Json_error _ | Failure _ -> error "the identity sidecar is not valid JSON" in
+  let raw = try Y3_json.Json.read body with Y3_json.Json.Malformed -> error "the identity sidecar is not valid JSON" in
   let bad () = error "a malformed identity sidecar" in
   let get k j = match J.field k j with Some v -> v | None -> bad () in
   let text k j = match get k j with `String s -> s | _ -> bad () in
@@ -324,6 +324,11 @@ let adapt m (d : document) (x : Diagnostic.t) =
     | Some (Reference r) -> { base with plane = r.plane }
     | Some (Declaration node) -> { base with node = Some node }
     | Some (Comment | Manifest) | None -> base
+
+(* A document as the compiler reads it, with the identities of its cells. *)
+let loaded m id : Y3_container.Document.t =
+  let d = doc m id in
+  match d.broken with Some diagnostics -> { ast = None; space = None; manifest = None; diagnostics } | None -> Y3_container.Document.load_parsed d.ast
 
 let build m id =
   match List.find_opt (fun (b : build) -> b.revision = revision m && b.document = id) m.builds with
@@ -519,6 +524,18 @@ let format ?projection m id =
   let old = doc m id in
   if old.broken <> None then refuse "document %s does not parse: it cannot be formatted" id;
   commit m (replace m (serialize { old with projection = Option.value projection ~default:old.projection } old.structure)) ~history:true
+
+(* Writes the current state in another notation: the same cells, so the same revision, and no
+   step of its own in the history. *)
+let restyle m id text =
+  let d = doc m id in
+  match Document_parser.parse text with
+  | Error e -> refuse "the document cannot be written that way: %s" e.message
+  | Ok ast ->
+      let d = try attached d text d.structure ast with S.Error reason -> refuse "%s" reason in
+      m.snapshot <- { m.snapshot with docs = replace m d };
+      m.index <- None;
+      m.builds <- List.filter (fun (b : build) -> b.revision <> revision m) m.builds
 
 let undo m =
   match m.past with

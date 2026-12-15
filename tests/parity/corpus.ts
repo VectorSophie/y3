@@ -300,6 +300,13 @@ export function tamperCases(corpus: Corpus, artifact: (request: Case["request"])
     const [header, body] = built.artifact.split("\n") as [string, string];
     const module = JSON.parse(body);
     for (let k = 0; k < 14; k++) cases.push({ name: `${name}:tamper ${k}`, request: { op: "runArtifact", maxSteps: 200, artifact: `${header}\n${JSON.stringify(tamper(module, prng(i * 1009 + k)))}\n`, ...around } });
+    // Damaged text: one place in the body, with what a reader laxer than JSON would take.
+    const damage = prng(i * 31 + 7);
+    for (let k = 0; k < 6; k++) {
+      const at = damage.int(body.length), cut = damage.int(2);
+      const put = damage.pick(["/* */", "//", "NaN", "-Infinity", "0", "00", "+", ".", "e", "'", '"', "\\", "\\x41", "\\u12", "\t", "\n", "\u0001", ",", ":", "{", "]", " ", "a", "\u00a0", "\ufeff"]);
+      cases.push({ name: `${name}:damage ${k}`, request: { op: "runArtifact", maxSteps: 200, artifact: `${header}\n${body.slice(0, at)}${put}${body.slice(at + cut)}\n`, ...around } });
+    }
     if (i % 6 !== 0) return;
     for (const text of ["", header, `${header}\n`, `Y3BC 3\n${body}`, `Y3BC x\n${body}`, `${header}\n${body.slice(0, -2)}`, `${header}\nnull`, built.artifact]) cases.push({ name: `${name}:text`, request: { op: "runArtifact", maxSteps: 200, artifact: text, ...around } });
     const r = prng(i);
@@ -409,6 +416,22 @@ export function legacyCases(): Case[] {
 // What the native scene draws: every document, its retyped forms, and the library calls.
 export function viewCases(corpus: Corpus): Case[] {
   return [...runCases(corpus).filter((c) => !/~\d$/u.test(c.name)), ...libraryCases()].map((c) => ({ name: `${c.name}:view`, request: { op: "view", source: c.request.source, path: c.name.includes("#") ? "main.y3" : (c.request.path as string | undefined) ?? "main.y3" } }));
+}
+
+// Edits made in space: every kind, in and around the planes of every document.
+export function editCases({ docs }: Corpus): Case[] {
+  return docs.filter((d) => parseDocument(d.source).ok).flatMap((d, i) => {
+    const r = prng(i * 17 + 3), ast = parseDocument(d.source).ast!;
+    const planes = [...ast.volume.map((s, z) => ({ key: `z${z}`, plane: s.plane })), ...(ast.appendix?.definitions ?? []).map((x) => ({ key: `f:${x.name}`, plane: x.plane as typeof x.plane | (typeof ast.volume)[number]["plane"] }))];
+    const where = () => {
+      const p = planes.length ? r.pick(planes) : { key: "z0", plane: null };
+      const rows = p.plane?.kind === "inline" ? p.plane.rows : [];
+      return { plane: r.int(20) === 0 ? r.pick(["z9", "f:없음", "z-1"]) : p.key, x: r.int((rows[0]?.cells.length ?? 1) + 2) - (r.int(12) === 0 ? 1 : 0), y: r.int(rows.length + 2) };
+    };
+    const sentence = () => r.pick(EDIT_SENTENCES);
+    const actions = [{ kind: "move", from: where(), to: where() }, { kind: "move", from: where(), to: where(), swap: true }, { kind: "move", from: where(), to: where(), swap: true }, { kind: "sentence", at: where(), sentence: sentence() }, { kind: "blank", at: where() }, { kind: "void", at: where() }, { kind: "insert", at: where(), sentence: r.pick([null, sentence()]) }, { kind: "floor", from: r.int(3), to: r.int(3) }];
+    return actions.map((action) => ({ name: `edit ${action.kind} ${d.name}`, request: { op: "edit", source: d.source, path: "main.y3", action } }));
+  });
 }
 
 export function documents(): { name: string; source: string }[] {

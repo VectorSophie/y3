@@ -46,7 +46,7 @@ let read ?(force = false) ~artifact text =
   let found = if String.starts_with ~prefix:(magic ^ " ") header then Y3_text.Unicode.chop_prefix ~prefix:(magic ^ " ") header else "" in
   if not (Y3_text.Unicode.is_digits found) then error "not a Y3 replay (no 'Y3REPLAY <version>' header)";
   if found <> string_of_int version then error "replay version %s is not supported: this toolchain reads version %d" found version;
-  let j = try Yojson.Safe.from_string body with Yojson.Json_error _ | Failure _ -> error "the replay is truncated or not valid JSON" in
+  let j = try Y3_json.Json.read body with Y3_json.Json.Malformed -> error "the replay is truncated or not valid JSON" in
   match (J.field "magic" j, J.field "version" j, J.field "events" j, J.field "program" j) with
   | Some (`String m), Some (`Int v), Some (`List events as log), Some (`String program) when m = magic && v = version ->
       if J.field "integrity" j <> Some (`String (hash (J.to_text log))) then error "the replay's events do not match its integrity hash: it was truncated or edited";

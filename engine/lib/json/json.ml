@@ -56,3 +56,60 @@ let to_text ?indent (j : t) =
   in
   go 0 j;
   Buffer.contents b
+
+exception Malformed
+
+(* Reads exactly JSON (RFC 8259, as JSON.parse does). Yojson takes more: comments, bare
+   field names, NaN, control characters in strings. What comes from a file is checked
+   against the grammar first, so a damaged one is refused and not reinterpreted. *)
+let read text : t =
+  let n = String.length text and i = ref 0 in
+  let peek () = if !i < n then text.[!i] else '\000' in
+  let take c = if !i < n && text.[!i] = c then incr i else raise Malformed in
+  let skip p = while !i < n && p text.[!i] do incr i done in
+  let space () = skip (function ' ' | '\t' | '\n' | '\r' -> true | _ -> false) in
+  let digits () =
+    let from = !i in
+    skip (function '0' .. '9' -> true | _ -> false);
+    if !i = from then raise Malformed in
+  let string () =
+    take '"';
+    while !i < n && text.[!i] <> '"' do
+      if text.[!i] < ' ' then raise Malformed;
+      if text.[!i] = '\\' then begin
+        incr i;
+        match peek () with
+        | '"' | '\\' | '/' | 'b' | 'f' | 'n' | 'r' | 't' -> incr i
+        | 'u' -> incr i; for _ = 1 to 4 do (match peek () with '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> incr i | _ -> raise Malformed) done
+        | _ -> raise Malformed
+      end
+      else incr i
+    done;
+    take '"' in
+  let rec value () =
+    space ();
+    (match peek () with
+     | '{' -> items '}' (fun () -> space (); string (); space (); take ':'; value ())
+     | '[' -> items ']' value
+     | '"' -> string ()
+     | 't' -> String.iter take "true"
+     | 'f' -> String.iter take "false"
+     | 'n' -> String.iter take "null"
+     | _ ->
+       if peek () = '-' then incr i;
+       if peek () = '0' then incr i else digits ();
+       if peek () = '.' then (incr i; digits ());
+       if peek () = 'e' || peek () = 'E' then (incr i; (match peek () with '+' | '-' -> incr i | _ -> ()); digits ()));
+    space ()
+  and items close item =
+    incr i;
+    space ();
+    if peek () = close then incr i
+    else begin
+      item ();
+      while peek () = ',' do incr i; item () done;
+      take close
+    end in
+  value ();
+  if !i <> n then raise Malformed;
+  try Yojson.Safe.from_string text with Yojson.Json_error _ | Failure _ -> raise Malformed

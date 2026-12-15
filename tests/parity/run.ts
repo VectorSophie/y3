@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
 import { encode, handle } from "./oracle";
-import { compilerCases, effectCases, ffiCases, gather, goldenFixtures, legacyCases, libraryCases, runCases, semanticsCases, sessionCases, spaceCases, syntaxCases, tamperCases, viewCases, type Case } from "./corpus";
+import { compilerCases, editCases, effectCases, ffiCases, gather, goldenFixtures, legacyCases, libraryCases, runCases, semanticsCases, sessionCases, spaceCases, syntaxCases, tamperCases, viewCases, type Case } from "./corpus";
 
 const args = process.argv.slice(2);
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
@@ -15,7 +15,7 @@ const show = Number(flag("--show") ?? 5);
 
 const corpus = gather();
 const match = flag("--match");
-let cases: Case[] = [...syntaxCases(corpus), ...spaceCases(corpus), ...semanticsCases(corpus), ...runCases(corpus), ...ffiCases(), ...effectCases(), ...libraryCases(), ...compilerCases(corpus), ...sessionCases(corpus), ...legacyCases(), ...viewCases(corpus), ...tamperCases(corpus, (r) => { const a = (handle(r as never) as { result?: { artifact: string; wasm: string } }).result; return a?.artifact ? a : null; })];
+let cases: Case[] = [...syntaxCases(corpus), ...spaceCases(corpus), ...semanticsCases(corpus), ...runCases(corpus), ...ffiCases(), ...effectCases(), ...libraryCases(), ...compilerCases(corpus), ...sessionCases(corpus), ...legacyCases(), ...viewCases(corpus), ...editCases(corpus), ...tamperCases(corpus, (r) => { const a = (handle(r as never) as { result?: { artifact: string; wasm: string } }).result; return a?.artifact ? a : null; })];
 if (only) cases = cases.filter((c) => c.request.op === only);
 if (match) cases = cases.filter((c) => c.name.includes(match));
 
@@ -41,6 +41,8 @@ const normalize = (v: unknown): unknown => {
   const o = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, normalize(x)]));
   // A view's diagnostics: TypeScript's are the errors as "line:column message".
   if ("executions" in o && Array.isArray(o.diagnostics)) o.diagnostics = o.diagnostics.flatMap((d: string | { severity: string; message: string; range: number[] }) => (typeof d === "string" ? [d] : d.severity === "error" ? [`${d.range[0]! + 1}:${d.range[1]! + 1} ${d.message}`] : [])).map((d: string) => (/TOML/u.test(d) ? "TOML" : d));
+  // An edit's refusal can name a plane by its id, which is random outside a session.
+  if (typeof o.refused === "string") o.refused = o.refused.replace(/[cpnd]:[a-z0-9]+\.\d+/gu, "ID");
   if (o.code === "Y3M001") o.message = "manifest is not valid TOML";
   return o;
 };

@@ -25,7 +25,7 @@ let read_lock dir =
   if not (Sys.file_exists file) then []
   else
     let bad () = error "%s is not a version 1 lock file" file in
-    let j = try Yojson.Safe.from_string (Files.read file) with Yojson.Json_error _ | Failure _ -> bad () in
+    let j = try Y3_json.Json.read (Files.read file) with Y3_json.Json.Malformed -> bad () in
     let entry j = match (J.field "git" j, J.field "ref" j, J.field "rev" j) with Some (`String git), Some (`String ref_), Some (`String rev) -> { git; ref_; rev } | _ -> bad () in
     match (J.field "version" j, J.field "packages" j) with Some (`Int 1), Some (`List l) -> List.map entry l | _ -> bad ()
 

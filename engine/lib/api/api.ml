@@ -171,6 +171,16 @@ let handlers : (string * (Json.t -> Json.t)) list =
   [ ("compileSource", compile);
     ("runSource", run);
     ("session", Session.run);
+    ("edit", Workspace.edit);
+    ("workspace.open", Workspace.open_);
+    ("workspace.close", Workspace.close);
+    ("workspace.text", Workspace.set_text);
+    ("workspace.act", Workspace.act);
+    ("workspace.undo", Workspace.step Y3_editor.Model.undo);
+    ("workspace.redo", Workspace.step Y3_editor.Model.redo);
+    ("workspace.query", Workspace.query);
+    ("workspace.rename", Workspace.rename);
+    ("workspace.tokens", Workspace.tokens);
     ("view", fun r -> Y3_view.View_json.of_view (Y3_view.View.build ~options:(compile_options r) (Json.get_string "source" r)));
     ("runLegacy", run_legacy);
     ("documentModule", fun r -> with_document r (fun ast -> `String (Y3_semantics.Documentation.format (Y3_semantics.Documentation.of_module ast ~fallback:"main"))));
@@ -218,8 +228,9 @@ let handle (request : Json.t) : Json.t =
       | Some h -> (
           (* An exception that gets this far is a fault in the engine, not in the request: with
              OCAMLRUNPARAM=b its origin goes to stderr. *)
-          try `Assoc [ ("result", h request) ]
-          with e ->
+          try `Assoc [ ("result", h request) ] with
+          | (Y3_semantics.Cancel.Cancelled | Stack_overflow | Out_of_memory) as e -> raise e
+          | e ->
             if Printexc.backtrace_status () then prerr_string (Printexc.get_backtrace ());
             `Assoc [ ("error", `String (Printexc.to_string e)) ])
       | None -> `Assoc [ ("error", `String ("unknown op " ^ op)) ])

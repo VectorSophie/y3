@@ -3,4 +3,4 @@
 (library
  (name y3_api)
  (public_name y3.api)
- (libraries y3.text y3.syntax y3.space y3.format y3.container y3.semantics y3.runtime y3.json y3.compiler y3.editor y3.legacy y3.view yojson zarith))
+ (libraries y3.text y3.syntax y3.space y3.format y3.container y3.semantics y3.runtime y3.json y3.compiler y3.editor y3.legacy y3.view y3.toolchain yojson zarith))

@@ -142,6 +142,7 @@ let run_with backend ?max_steps ?host ?replay (loaded : Bytecode.loaded) =
   in
   let trace = ref [] in
   let rec go steps (target : Cfg.target) : M.outcome option * int =
+    Cancel.check ();
     if rt.stop <> None then (None, steps)
     else
       match target with

@@ -19,6 +19,7 @@ import { modelViolations } from "../../src/editor/invariants";
 import { documentModule, formatDoc } from "../../src/tools/doc";
 import type { DocumentId } from "../../src/ir/identity";
 import type { Projection } from "../../src/format/projection";
+import { edit } from "../../desktop/bridge/edit";
 import { view } from "../../desktop/bridge/view";
 import * as Legacy from "../../src/v1/core";
 import { compileSource } from "../../src/semantics/program";
@@ -239,6 +240,7 @@ const handlers: Record<string, (r: Request) => unknown> = {
   runSource: run,
   session,
   runLegacy,
+  edit: (r) => edit(r as never),
   // The workbench's diagnostics were lines of text, errors only; the engine's have places.
   view: (r) => { const { model: _, ...v } = view(r.source as string, r.path as string | undefined); return v; },
   documentModule: (r) => withDocument(r, (ast) => formatDoc(documentModule(ast, "main"))),
