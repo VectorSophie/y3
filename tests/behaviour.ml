@@ -198,6 +198,13 @@ let solver () =
   done;
   Array.iter (fun n -> check "every verdict was met" (n > 300)) counts
 
+(* ---- Bringing a named plane inline loses nothing else of the ※ section. *)
+
+let inlining () =
+  let source = "⟦ :밑: ⟧\n\n※\n\n자료 점 = { x: i64 }\n\n:밑: ⟦\n[p는 점: 1]\n[끝이다.]\n⟧\n" in
+  let document = ask "inlinePlane" [ ("source", `String source); ("z", `Int 0) ] in
+  match at [ `F "appendix"; `F "declarations" ] document with `List [ _ ] -> () | j -> failwith (Json.to_text j)
+
 (* ---- Giving up, and requests that are not ones. *)
 
 let cancellation () =
@@ -290,6 +297,6 @@ let packages () =
 
 let () =
   (match Json.read (read "tests/conformance/expected.json") |> Json.field "fixtures" with Some (`List l) -> List.iter fixture l | _ -> failwith "expected.json");
-  List.iter (fun (name, f) -> test name f) [ ("open documents", workspaces); ("the integer solver", solver); ("cancellation", cancellation); ("faults", faults); ("JSON", json); ("libraries", libraries); ("packages", packages) ];
+  List.iter (fun (name, f) -> test name f) [ ("open documents", workspaces); ("the integer solver", solver); ("inlining", inlining); ("cancellation", cancellation); ("faults", faults); ("JSON", json); ("libraries", libraries); ("packages", packages) ];
   Printf.printf "conformance and behaviour: %s\n" (if !failed = 0 then "as expected" else Printf.sprintf "%d failed" !failed);
   if !failed > 0 then exit 1

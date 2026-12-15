@@ -1,4 +1,4 @@
-(* Types, values, HIR and compiled programs, as the TypeScript engine's objects. *)
+(* Types, values, HIR and compiled programs, as JSON. *)
 
 open Y3_syntax
 open Y3_semantics

@@ -2,7 +2,7 @@
 //! `cargo run -p y3-ide --example icons` (from desktop/). The logo's shapes are used as they
 //! are, centred by their drawn extent, on a dark tile so its gold and pale blue read on
 //! light taskbars and Porcelain.
-//! Writes ide/assets/y3.ico, ide/assets/y3-128.png and ../public/y3-icon.svg.
+//! Writes ide/assets/y3.ico, ide/assets/y3-128.png and ../docs/images/y3-icon.svg.
 use std::fmt::Write as _;
 
 const TILE: &str = "#000c18"; // Abyss background
@@ -57,6 +57,6 @@ fn main() {
     std::fs::create_dir_all(&assets).unwrap();
     std::fs::write(assets.join("y3.ico"), ico).unwrap();
     std::fs::write(assets.join("y3-128.png"), png(&at(128), 128)).unwrap();
-    std::fs::write(root.join("public/y3-icon.svg"), at(64)).unwrap();
+    std::fs::write(root.join("docs/images/y3-icon.svg"), at(64)).unwrap();
     println!("icons written for sizes {sizes:?}");
 }

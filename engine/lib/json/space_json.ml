@@ -1,4 +1,4 @@
-(** Spaces, manifests, orientations and loaded documents as JSON, in the TypeScript shapes. *)
+(** Spaces, manifests, orientations and loaded documents as JSON. *)
 
 open Json
 open Y3_space

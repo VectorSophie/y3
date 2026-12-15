@@ -221,7 +221,7 @@ let compile_program ?(options = no_options) (ast : A.document) (space : Volume.t
                 | Some bad -> raise (D.Declaration_error (Printf.sprintf "'%s' cannot name a parameter" bad))
                 | None -> ());
                 let id = m.key ^ "." ^ definition.name in
-                (* The name is in scope before the results resolve, as the TypeScript engine has it. *)
+                (* The name is in scope before the results resolve. *)
                 m.scope.planes <- m.scope.planes @ [ (definition.name, id) ];
                 let dresults = List.map (fun r -> resolve_type m r []) parsed.results in
                 signatures := !signatures @ [ (id, { dname = definition.name; dmodule = m; definition; dparams = params; dresults }) ]

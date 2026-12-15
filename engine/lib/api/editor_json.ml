@@ -1,4 +1,4 @@
-(* The editor model's commands, views and events as JSON, in the shapes of the TypeScript API. *)
+(* The editor model's commands, views and events as JSON. *)
 
 open Y3_json
 open Y3_editor

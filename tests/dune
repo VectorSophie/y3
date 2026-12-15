@@ -17,8 +17,10 @@
  (deps (source_tree conformance) (universe))
  (action (chdir %{workspace_root} (run tests/behaviour.exe))))
 
+; Frozen on Windows, where paths and the system's own messages read differently.
 (rule
  (alias runtest)
+ (enabled_if (= %{os_type} Win32))
  (deps %{exe:../engine/bin/y3.exe} cli.jsonl (source_tree cli) (source_tree conformance) (source_tree ../examples))
  (action (chdir %{workspace_root} (run tests/cli.exe %{exe:../engine/bin/y3.exe} tests/cli.jsonl))))
 

@@ -1,4 +1,4 @@
-(** Requests by name. Each takes and returns JSON in the shapes of the TypeScript API, so
+(** Requests by name. Each takes and returns JSON, so
     that every front end, and the differential tests, see the same answers. *)
 
 open Y3_syntax
@@ -7,7 +7,7 @@ open Y3_format
 open Y3_json
 module C = Y3_container
 
-(* Errors the TypeScript API throws as part of its contract, as {thrown: {name, message}}. *)
+(* Errors that are part of a request's contract, as {thrown: {name, message}}. *)
 let thrown name ?(diagnostics = []) message =
   `Assoc ([ ("thrown", `Assoc ([ ("name", `String name); ("message", `String message) ] @ if diagnostics = [] then [] else [ ("diagnostics", Json.list Syntax_json.diagnostic diagnostics) ])) ])
 

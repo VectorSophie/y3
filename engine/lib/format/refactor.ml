@@ -42,9 +42,7 @@ let inline (ast : A.document) z =
     match ast.appendix with
     | Some a when not still_used ->
         let a = { a with definitions = List.filter (fun (d : A.definition) -> d.name <> name) a.definitions } in
-        (* ponytail: as in the TypeScript engine, this drops 자료 declarations along with the
-           last definition; recorded in docs/internals/engine-migration.md, fixed after parity *)
-        if a.definitions = [] && a.comments = [] then None else Some a
+        if a.definitions = [] && a.comments = [] && a.declarations = [] then None else Some a
     | a -> a
   in
   { ast with volume; appendix }

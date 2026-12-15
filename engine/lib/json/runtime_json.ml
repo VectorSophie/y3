@@ -1,4 +1,4 @@
-(* Program runs (results, traces, effects, the temporal graph), as the TypeScript engine's objects. *)
+(* Program runs (results, traces, effects, the temporal graph), as JSON. *)
 
 open Y3_syntax
 open Y3_runtime

@@ -13,17 +13,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: test · typecheck · build (Node 20)
-    runs-on: ubuntu-latest
+  engine:
+    name: engine (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      Y3_TEST: all
     steps:
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: ocaml/setup-ocaml@v3
         with:
-          node-version: 20
-          cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run typecheck
-      - run: npm run build:package
-      - run: npm run build
+          ocaml-compiler: 5.4
+      - run: opam install . --deps-only
+      - run: opam exec -- dune build
+      - run: opam exec -- dune test
+
+  desktop:
+    name: desktop (windows-latest)
+    runs-on: windows-latest
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: 5.4
+      - run: opam install . --deps-only
+      - run: opam exec -- dune build ./engine
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+      - run: cargo test --locked
+        working-directory: desktop

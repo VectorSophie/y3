@@ -1,4 +1,4 @@
-; The engine's structures as JSON, in the shapes of the published TypeScript objects:
+; The engine's structures as JSON:
 ; what the protocol answers, and what a bytecode artifact is made of.
 (library
  (name y3_json)

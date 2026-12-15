@@ -1,4 +1,4 @@
-(** The syntax tree and diagnostics as JSON, in the shapes of the TypeScript AST. *)
+(** The syntax tree and diagnostics as JSON. *)
 
 open Y3_syntax
 open Json

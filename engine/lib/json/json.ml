@@ -1,6 +1,6 @@
 (** JSON as the engine writes it. Values JSON cannot carry exactly are tagged:
     [{"$bigint": "…"}] for integers, [{"$number": "NaN" | "Infinity" | "-Infinity" | "-0"}]
-    for floats outside JSON. The TypeScript oracle encodes the same way. *)
+    for floats outside JSON. *)
 
 type t = Yojson.Safe.t
 
@@ -21,7 +21,7 @@ let number x : t =
   else if Float.is_integer x && Float.abs x < 1e15 then `Int (int_of_float x)
   else `Float x
 
-(* Optional keys: present only when set, as in the TypeScript objects. *)
+(* Optional keys: present only when set. *)
 let some key f = function Some x -> [ (key, f x) ] | None -> []
 let field key (j : t) = match j with `Assoc l -> List.assoc_opt key l | _ -> None
 
