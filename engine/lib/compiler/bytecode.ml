@@ -452,6 +452,8 @@ let load (m : J.t) =
          (items "procedures"))
   in
   if not (List.mem_assoc Cfg.main bodies) then fail "no main body";
+  let noun_ids = Hashtbl.create 64 in
+  List.iter (fun (body, nouns) -> List.iter (fun (n : Hir.noun) -> Hashtbl.replace noun_ids (body, n.id) ()) nouns) bodies;
   let libraries, foreign = read_foreign m in
   (* Nodes and their first blocks. *)
   let raw_nodes = items "nodes" in
@@ -515,8 +517,7 @@ let load (m : J.t) =
     let fail m = error where "%s" m in
     let node = block_node.(i) in
     let body = nodes.(node).body in
-    let nouns = List.assoc body bodies in
-    let is_noun n = List.exists (fun (x : Hir.noun) -> x.id = n) nouns in
+    let is_noun n = Hashtbl.mem noun_ids (body, n) in
     let reg j = match int_in 0 registers j with Some r -> r | None -> error where "register %s does not exist" (quoted j) in
     let regs what j = match list_of j with Some l -> List.map (fun r -> reg (Some r)) l | None -> fail what in
     let block_ref j =

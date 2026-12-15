@@ -147,3 +147,17 @@ Behaviour kept for parity, to be fixed after the switch as ordinary changes with
 
 - A foreign library with an export name that is not valid UTF-8 makes TypeScript throw a
   TypeError from its decoder; the OCaml engine reports it as a malformed library.
+
+## Where it stands (2026-12-15)
+
+Done on `ocaml-engine`: the engine at parity (79,852 cases, 0 differ; 362 commands); the C
+library (`engine/native`) and its Rust client (`desktop/engine`); the scene in Rust
+(`desktop/scene`: massing and routes equal to the Node bridge's on 5,105 programs,
+mathematics by formel with STIX Two); the IDE on both, with no Node; the VS Code extension
+on `y3 serve`; `dune test` (frozen corpus, fixtures, command line, behaviour).
+
+Left: the extension's test in the real editor (`desktop/vscode/test.js`); benchmarks on an
+idle machine, and Wasmtime against the reference interpreter; packaging, with licences, and
+a run without toolchains; CI for OCaml and Rust; archiving the TypeScript engine, the
+workbench and `desktop/bridge`; the README and the user documentation, which still describe
+them.

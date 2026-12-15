@@ -206,10 +206,11 @@ let types ctx =
     | Variant { type_; variant; fields } -> inside type_ (Some variant) fields
     | Record { type_; fields } -> inside type_ None fields
   in
+  let noun_types = Hashtbl.create 64 in
+  List.iter (fun (body, nouns) -> List.iter (fun (id, t) -> if not (Hashtbl.mem noun_types (body, id)) then Hashtbl.add noun_types (body, id) t) nouns) ctx.noun_types;
   fun node first ->
     let body = ctx.nodes.(node).body in
-    let nouns = Option.value (List.assoc_opt body ctx.noun_types) ~default:[] in
-    let noun where id = match List.assoc_opt id nouns with Some t -> t | None -> error where "noun #%d has no type" id in
+    let noun where id = match Hashtbl.find_opt noun_types (body, id) with Some t -> t | None -> error where "noun #%d has no type" id in
     let seen = Hashtbl.create 16 in
     let pending = Hashtbl.create 4 (* a pattern test's bindings, for the `if` that follows it *) in
     let rec visit id entry =
