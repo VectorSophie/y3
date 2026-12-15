@@ -1,0 +1,6 @@
+# Byte for byte: their digests and sizes are what is tested.
+tests/corpus.txt -text -diff linguist-generated
+tests/cli.jsonl  -text
+tests/cli/**     -text
+tests/conformance/** -text
+examples/**      -text

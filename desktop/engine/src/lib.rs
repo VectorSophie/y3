@@ -87,7 +87,7 @@ pub fn library_path() -> PathBuf {
     match beside {
         Some(path) if path.exists() => path,
         #[cfg(debug_assertions)]
-        _ => Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine/_build/default/native").join(name),
+        _ => Path::new(env!("CARGO_MANIFEST_DIR")).join("../../_build/default/engine/native").join(name),
         #[cfg(not(debug_assertions))]
         Some(path) => path,
         #[cfg(not(debug_assertions))]

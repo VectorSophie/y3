@@ -11,7 +11,7 @@ const ENDLESS: &str = "⟦\n[x는 0i64이다.]\n[여기가 처음이다.]\n[x에
 #[test]
 fn engine() {
     assert!(matches!(Engine::load("nowhere/y3_engine.dll".as_ref()), Err(Error::Load(_))));
-    let engine = Engine::load(&library_path()).expect("build it first: dune build, in engine/");
+    let engine = Engine::load(&library_path()).expect("build it first: dune build, at the top of the repository");
     let ask = |op: &str, fields: Value| engine.ask(op, fields).wait();
 
     // Answers, and Korean across the boundary.

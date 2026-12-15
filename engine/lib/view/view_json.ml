@@ -14,6 +14,9 @@ let jump = function Call -> str "call" | Return -> str "return" | Back -> str "b
 let strs = list str
 let math (m : Notation.t) = obj [ ("glyph", str m.glyph); ("compact", str m.compact); ("expanded", str m.expanded) ]
 
+let diagnostic ~severity ~code ~message ~span ~path =
+  obj [ ("severity", Y3_json.Syntax_json.severity severity); ("code", str code); ("message", str message); ("range", range span); ("path", opt str path) ]
+
 let of_view v =
   let visits = Hashtbl.create 64 in
   Array.iter (fun s -> let at = (s.plane, s.x, s.y) in Hashtbl.replace visits at (s :: Option.value (Hashtbl.find_opt visits at) ~default:[])) v.steps;
@@ -53,13 +56,10 @@ let of_view v =
     let kind = match t.kind with Self -> "self" | Retro -> "retro" | Mutual -> "mutual" | Paradox -> "paradox" in
     obj [ ("kind", str kind); ("from", int t.from); ("to", int t.to_); ("label", str t.label); ("settled", bool t.settled); ("group", int t.group) ]
   in
-  let diagnostic (d : Diagnostic.t) =
-    obj [ ("severity", Y3_json.Syntax_json.severity d.severity); ("code", str d.code); ("message", str d.message); ("range", range d.span); ("path", opt str d.path) ]
-  in
   let steps = Array.to_list v.steps in
   obj
     [ ("modules", strs v.modules); ("planes", list plane v.planes); ("path", list step steps); ("executions", `List (List.filter_map Fun.id (List.mapi execution steps)));
       ("threads", list thread v.threads); ("held", `List (List.map (fun (a, b) : Y3_json.Json.t -> `List [ int a; int b ]) v.held));
       ("systems", list (fun (tex, steps) -> obj [ ("steps", list int steps); ("tex", str tex) ]) v.systems); ("output", strs (match v.result with Some r -> r.output | None -> []));
       ("status", opt (fun (r : C.result) -> let status, _, _ = Y3_editor.Events.status_of (fst r.outcome) in str status) v.result);
-      ("outcome", opt str (Option.bind v.result (fun (r : C.result) -> outcome (fst r.outcome)))); ("diagnostics", list diagnostic v.diagnostics) ]
+      ("outcome", opt str (Option.bind v.result (fun (r : C.result) -> outcome (fst r.outcome)))); ("diagnostics", list (fun (d : Diagnostic.t) -> diagnostic ~severity:d.severity ~code:d.code ~message:d.message ~span:d.span ~path:d.path) v.diagnostics) ]

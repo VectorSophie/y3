@@ -175,6 +175,8 @@ let handlers : (string * (Json.t -> Json.t)) list =
     ("workspace.open", Workspace.open_);
     ("workspace.close", Workspace.close);
     ("workspace.text", Workspace.update);
+    ("workspace.check", Workspace.check);
+    ("workspace.format", Workspace.format);
     ("workspace.act", Workspace.act);
     ("workspace.undo", Workspace.step Y3_editor.Model.undo);
     ("workspace.redo", Workspace.step Y3_editor.Model.redo);
@@ -228,11 +230,14 @@ let handle (request : Json.t) : Json.t =
           (* An exception that gets this far is a fault in the engine, not in the request: with
              OCAMLRUNPARAM=b its origin goes to stderr. *)
           try `Assoc [ ("result", h request) ] with
-          | (Y3_semantics.Cancel.Cancelled | Stack_overflow | Out_of_memory) as e -> raise e
+          | Y3_semantics.Cancel.Cancelled -> `Assoc [ ("cancelled", `Bool true) ]
           | e ->
-            if Printexc.backtrace_status () then prerr_string (Printexc.get_backtrace ());
-            `Assoc [ ("error", `String (Printexc.to_string e)) ])
+              if Printexc.backtrace_status () then prerr_string (Printexc.get_backtrace ());
+              `Assoc [ ("error", `String (Printexc.to_string e)) ])
       | None -> `Assoc [ ("error", `String ("unknown op " ^ op)) ])
   | _ -> `Assoc [ ("error", `String "a request names its op") ]
 
-let handle_string s = Yojson.Safe.to_string (handle (Yojson.Safe.from_string s))
+(* A request as a line of JSON, and its answer: there is always one. *)
+let handle_string s =
+  let answer = match Yojson.Safe.from_string s with request -> handle request | exception Yojson.Json_error _ -> `Assoc [ ("error", `String "a request is a JSON object") ] in
+  Yojson.Safe.to_string answer

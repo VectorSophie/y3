@@ -1,0 +1,8 @@
++++
+[imports]
+"기" = "nope.y3"
+"깃" = { git = "https://example.invalid/x", ref = "main", path = "a.y3" }
++++
+⟦
+[끝이다.]
+⟧

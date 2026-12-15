@@ -28,7 +28,7 @@ fn geometry(s: &Scene) -> Value {
 #[test]
 fn examples() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let engine = y3_engine::Engine::load(&y3_engine::library_path()).expect("build the engine library first: dune build, in engine/");
+    let engine = y3_engine::Engine::load(&y3_engine::library_path()).expect("build the engine library first: dune build, at the top of the repository");
     let mut files = Vec::new();
     programs(&root.join("examples"), &mut files);
     files.sort();

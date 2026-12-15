@@ -9,7 +9,7 @@ import { BAD_ALLOC, BUFFERS, MATH } from "../ffi-libraries";
 
 const root = join(import.meta.dirname, "../..");
 const show = Number(process.argv[process.argv.indexOf("--show") + 1] || 5);
-const native = join(root, "engine/_build/default/bin/y3.exe");
+const native = join(root, "_build/default/engine/bin/y3.exe");
 const node = ["--import", `file://${join(root, "node_modules/tsx/dist/loader.mjs").replace(/\\/gu, "/")}`, join(root, "src/cli.ts")];
 
 const base = mkdtempSync(join(tmpdir(), "y3-cli-"));
@@ -84,6 +84,14 @@ for (const { args, stdin } of commands) {
   failed++;
   if (failed <= show) console.log(`✗ y3 ${args.join(" ")}: ${problems.join("; ")}\n  ts:    ${JSON.stringify(want.stdout.slice(0, 300))} ${JSON.stringify(want.stderr.slice(0, 400))}\n  ocaml: ${JSON.stringify(got.stdout.slice(0, 300))} ${JSON.stringify(got.stderr.slice(0, 400))}`);
   for (const f of files) if (a.has(f)) { mkdirSync(join(folders.ocaml, f, ".."), { recursive: true }); writeFileSync(join(folders.ocaml, f), Buffer.from(a.get(f) as string, "latin1")); } else rmSync(join(folders.ocaml, f)); // start the next command level
+}
+// --freeze: the commands, and the files they need, for the OCaml suite (tests/cli.ml).
+if (process.argv.includes("--freeze") && failed === 0) {
+  const fresh = prepare("fresh"), into = join(root, "tests/cli");
+  cpSync(join(folders.ts, "expects.y3"), join(fresh, "expects.y3"));
+  mkdirSync(into, { recursive: true });
+  for (const e of readdirSync(fresh)) if (!statSync(join(fresh, e)).isDirectory()) cpSync(join(fresh, e), join(into, e));
+  writeFileSync(join(root, "tests/cli.jsonl"), `${commands.map((c) => JSON.stringify(c)).join("\n")}\n`);
 }
 rmSync(base, { recursive: true, force: true });
 console.log(`${commands.length} commands, ${failed} differ`);

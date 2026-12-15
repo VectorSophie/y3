@@ -1,0 +1,6 @@
+; The engine and its tests. The desktop is Cargo's (desktop/).
+(dirs engine examples tests)
+
+(env
+ (_
+  (flags (:standard -w +a-4-9-40-41-42-44-45-70))))

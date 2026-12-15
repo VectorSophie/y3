@@ -53,13 +53,15 @@ let find j =
       e
   | _ -> invalid_arg "no such workspace"
 
+let tokens e = ("tokens", Json.list Editor_json.token (Services.semantic_tokens e.model e.document))
+
 (* Everything a host draws: the text and its tokens, the view (each cell with its identity),
    and whether there is something to undo. *)
 let state e =
   let d = Model.doc e.model e.document in
   let view = Y3_view.View.of_document ~options:e.options (Model.loaded e.model e.document) in
   [ ("source", Json.str d.text); ("revision", Json.str (Model.revision e.model)); ("canUndo", Json.bool (Model.can_undo e.model)); ("canRedo", Json.bool (Model.can_redo e.model));
-    ("tokens", Json.list Editor_json.token (Services.semantic_tokens e.model e.document)); ("view", Y3_view.View_json.of_view view) ]
+    tokens e; ("view", Y3_view.View_json.of_view view) ]
 
 let open_ j =
   let path = optional "path" j in
@@ -84,6 +86,18 @@ let update j = changed (find j)
 let act j =
   let e = find j in
   match edited e.model e.document j with Ok fields -> Json.obj (List.filter (fun (k, _) -> k = "summary") fields @ state e) | Error refusal -> refusal
+
+(* For an editor of text: what is wrong with it and what its words are, without running it. *)
+let check j =
+  let e = find j in
+  let diagnostic (d : Model.diagnostic) = Y3_view.View_json.diagnostic ~severity:d.severity ~code:d.code ~message:d.message ~span:d.span ~path:d.path in
+  Json.obj [ ("diagnostics", Json.list diagnostic (Model.build e.model e.document).diagnostics); tokens e ]
+
+let format j =
+  let e = find j in
+  match Model.format e.model e.document with
+  | () -> Json.obj [ ("source", Json.str (Model.doc e.model e.document).text) ]
+  | exception Commands.Edit_error message -> Json.obj [ ("refused", Json.str message) ]
 
 let step how j = let e = find j in if how e.model then changed e else `Null
 

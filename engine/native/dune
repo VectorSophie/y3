@@ -3,7 +3,7 @@
  (name y3_native)
  (modes (native shared_object))
  (foreign_stubs (language c) (names native_stubs) (extra_deps y3_engine.h))
- (libraries y3.api y3.semantics y3.json))
+ (libraries y3.api y3.semantics))
 
 (rule
  (targets y3_engine.dll)
