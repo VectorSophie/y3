@@ -41,7 +41,7 @@ engine/
                 standard library, elaboration, foreign declarations, compiled programs
   lib/temporal  y3.temporal: symbolic terms, the exact linear solver, the store, the graph
   lib/runtime   y3.runtime: the spatial machine, the runtime core, the HIR interpreter,
-                replay payloads
+                replay payloads, foreign libraries (opam `wasm`)
   lib/api       y3.api: the engine protocol
   bin           y3-engine (serve)
 ```
@@ -70,21 +70,21 @@ silently: a component that will not move says why.
 | Plane refactors | `format/refactor` | `format/refactor` | done | 4,616 extract and inline cases |
 | Documents, pack and unpack | `container/*` | `container/*` | done | 4,242 cases |
 | Float text | `semantics/values` `formatFloat` | `text/number_text` | done | 1,642 values, both widths |
-| Values, numeric types, faults | `semantics/values`, `numeric`, `fault` | `semantics/value`, `numeric`, `fault` | partial | literals and ranges through `compileSource`; arithmetic with the runtime |
+| Values, numeric types, faults | `semantics/values`, `numeric`, `fault` | `semantics/value`, `numeric`, `fault` | done | every run; arithmetic and conversions at each type's boundaries |
 | Elaboration, programs, modules | `semantics/elaborate`, `program` | `semantics/elaborate`, `program` | done | `compileSource`, 5,169 cases: every document, mutations, retyped literals, imports |
 | HIR | `ir/hir`, `ir/program` | `semantics/hir`, `program` | done | the whole typed HIR is compared in every `compileSource` case |
 | Callables, identities, printing | `ir/callables`, `identity`, `print` | `semantics/stdlib` | partial | resolution and signatures done; identities and printing with the editor |
 | Types and checking | `types/*` | `semantics/types`, `check` | done | 160 mismatches, 61 ranges, kinds, temporal sorts, coverage in `compileSource` |
 | Temporal terms, solver, store, graph | `temporal/*` | `temporal/*` (solver from y3-lab) | done | `runSource`: 81 paradoxes, 566 constraints, 430 resolutions |
-| Spatial machine, effects, outcomes | `runtime/core`, `machine`, `movement`, `outcomes`, `program-outcome` | `runtime/machine`, `core` | done | `runSource`, 5,169 runs: every outcome and every effect kind, compared whole |
+| Spatial machine, effects, outcomes | `runtime/core`, `machine`, `movement`, `outcomes`, `program-outcome` | `runtime/machine`, `core` | done | `runSource`, 7,978 runs: every outcome and every effect kind, compared whole |
 | Trace text | `runtime/trace`, `program-trace` | | todo | |
 | Interpreter and evaluation | `runtime/interpreter`, `evaluate` | `runtime/interpreter`, `evaluate` | done | `runSource` |
-| Replay | `runtime/core` (replay), `payload` | `runtime/core`, `payload` | partial | written; replay runs not yet in the corpus |
+| Replay | `runtime/core` (replay), `payload` | `runtime/core`, `payload` | done | each foreign and host-effect program replayed: same log, a dropped event, a forged result |
 | CFG, MIR, optimisations, MIR type check | `compiler/cfg`, `mir`, `optimize`, `verify-types` | | todo | |
 | Y3BC bytecode, assembly, VM | `compiler/bytecode`, `compile`, `runtime/vm`, `instructions`, `assembly` | | todo | |
 | WebAssembly backend and host | `compiler/wasm`, `runtime/wasm-binary`, `wasm-host` | `binary/wasm_binary` (reading, encoding) | partial | library interfaces checked in `compileSource` (FFI example) |
-| Foreign functions, sandbox | `runtime/ffi` | `semantics/ffi` (declarations) | partial | declarations in `compileSource`; calls need a wasm runtime (the one `runSource` difference) |
-| Standard library and host | `stdlib/*` | `semantics/stdlib`, `host`, `callable` | partial | signatures in every checked call; bodies with the runtime |
+| Foreign functions, sandbox | `runtime/ffi` | `semantics/ffi`, `runtime/ffi_runtime` (the WebAssembly reference interpreter) | done | every program of `tests/ffi.test.ts`, plus each kind of trap; bytecode tampering with the VM |
+| Standard library, in-memory host | `stdlib/*` | `semantics/stdlib`, `host`, `callable` | done | 2,235 generated calls to every pure function; every effect, with each capability denied |
 | Editor model, identities, commands, undo, events | `editor/model`, `commands`, `structure`, `events`, `invariants` | | todo | |
 | Semantic services | `editor/services` | | todo | |
 | Tools: doc, replay, sha256 | `tools/*` | `binary/sha256` | partial | library hashes in `compileSource` |
@@ -115,6 +115,10 @@ Deliberate differences, each with its reason:
   file systems) has no Final_Sigma rule, so a word-final Σ folds to σ rather than ς.
 - **Array lengths in type expressions** beyond the native integer range (`[Int; 10^20]`)
   are refused where TypeScript kept an inexact float. No such length is meaningful.
+- **Deep recursion inside a foreign library** faults at 1,000 nested calls, where V8
+  allows about ten times that: the reference interpreter walks its whole stack on every
+  step. It is also much slower than a JIT. Both matter only to libraries that do heavy
+  work; an embedded JIT would lift them.
 
 ## Found while porting
 

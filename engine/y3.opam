@@ -13,7 +13,9 @@ depends: [
   "sedlex" {>= "3.8"}
   "yojson" {>= "3.0"}
   "uucp" {>= "16.0"}
+  "uuseg" {>= "16.0"}
   "otoml" {= "2.0.0"}
+  "wasm" {= "2.0.2"}
   "odoc" {with-doc}
 ]
 build: [

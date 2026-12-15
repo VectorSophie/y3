@@ -79,11 +79,23 @@ let run r =
       in
       let deny = match Json.field "deny" r with Some (`List l) -> List.filter_map (function `String c -> List.find_opt (fun x -> Y3_semantics.Host.capability_name x = c) Y3_semantics.Host.capabilities | _ -> None) l | _ -> [] in
       let now = match get_opt "now" r with Some n -> Z.of_string n | None -> Z.zero in
-      let memory = Y3_semantics.Host.memory ?stdin:(get_opt "stdin" r) ~files:(table "files" r) ~now ~deny () in
-      let host = { memory.host with load_library = Some (fun lib -> Option.map unhex (List.assoc_opt (beside options.path lib) (table "libraries" r))) } in
       let max_steps = match Json.field "maxSteps" r with Some (`Int n) -> Some n | _ -> None in
-      let result = Y3_runtime.Interpreter.run ?max_steps ~host program manifest in
-      `Assoc [ ("diagnostics", Json.list Syntax_json.diagnostic diagnostics); ("result", Runtime_json.result result); ("stdout", `String (Buffer.contents memory.stdout)) ]
+      let attempt ?replay (memory : Y3_semantics.Host.memory) host =
+        let result = Y3_runtime.Interpreter.run ?max_steps ?replay ~host program manifest in
+        (result, `Assoc [ ("diagnostics", Json.list Syntax_json.diagnostic diagnostics); ("result", Runtime_json.result result); ("stdout", `String (Buffer.contents memory.stdout)) ])
+      in
+      let memory = Y3_semantics.Host.memory ?stdin:(get_opt "stdin" r) ~files:(table "files" r) ~now ~deny () in
+      let recorded, answer = attempt memory { memory.host with load_library = options.libraries } in
+      match get_opt "replay" r with
+      | None -> answer
+      | Some how -> (
+          (* replay: run again from the recorded events, on a host with nothing in it: "same", or
+             with the nth event dropped ("drop:n") or its result forged ("forge:n"). *)
+          let how, n = match String.split_on_char ':' how with [ h; n ] -> (h, int_of_string n) | _ -> (how, -1) in
+          let edit i (e : Y3_runtime.Core.event) = if i <> n then [ e ] else if how = "drop" then [] else [ { e with payload = `Assoc [ ("text", `String "forged") ] } ] in
+          let events = List.concat (List.mapi edit recorded.events) in
+          let empty = Y3_semantics.Host.memory () in
+          try snd (attempt ~replay:events empty { empty.host with load_library = None }) with Y3_runtime.Core.Replay_divergence m -> `Assoc [ ("diverged", `String m) ])
 
 let handlers : (string * (Json.t -> Json.t)) list =
   [ ("compileSource", compile);

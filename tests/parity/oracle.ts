@@ -13,7 +13,7 @@ import { extractPlane, inlinePlane } from "../../src/format/refactor";
 import { displayWidth } from "../../src/format/width";
 import { formatFloat } from "../../src/semantics/values";
 import { compileSource } from "../../src/semantics/program";
-import { runProgram } from "../../src/runtime/interpreter";
+import { ReplayDivergence, runProgram, type RunOptions } from "../../src/runtime/interpreter";
 import { interpretManifest } from "../../src/space/manifest";
 import { memoryHost, type Capability } from "../../src/stdlib/host";
 import { posix } from "node:path";
@@ -52,15 +52,30 @@ function run(r: Request) {
   const parsed = parseDocument(r.source as string);
   const front = parsed.ok ? parsed.ast.frontMatter : null;
   const manifest = interpretManifest(front?.text ?? null, front?.span).manifest ?? interpretManifest(null).manifest;
+  const steps = r.maxSteps !== undefined ? { maxSteps: r.maxSteps as number } : {};
+  const attempt = (memory: ReturnType<typeof memoryHost>, options: RunOptions) => {
+    const result = runProgram(program, manifest!, options);
+    return { diagnostics, result, stdout: memory.stdout.join("") };
+  };
   const memory = memoryHost({
     ...(r.stdin !== undefined ? { stdin: r.stdin as string } : {}),
     files: (r.files ?? {}) as Record<string, string>,
     now: BigInt((r.now as string | undefined) ?? "0"),
     deny: (r.deny ?? []) as Capability[],
   });
-  const host = { ...memory, loadLibrary: options.libraries };
-  const result = runProgram(program, manifest!, { host, ...(r.maxSteps !== undefined ? { maxSteps: r.maxSteps as number } : {}) });
-  return { diagnostics, result, stdout: memory.stdout.join("") };
+  const recorded = attempt(memory, { host: { ...memory, loadLibrary: options.libraries }, ...steps });
+  if (r.replay === undefined) return recorded;
+  // replay: run again from the recorded events, on a host with nothing in it: "same", or
+  // with the nth event dropped ("drop:n") or its result forged ("forge:n").
+  const [how, n] = (r.replay as string).split(":");
+  const events = recorded.result.events.flatMap((e, i) => (i !== Number(n) ? [e] : how === "drop" ? [] : how === "forge" ? [{ ...e, payload: { text: "forged" } }] : [e]));
+  const empty = memoryHost();
+  try {
+    return attempt(empty, { host: empty, replay: events, ...steps });
+  } catch (e) {
+    if (e instanceof ReplayDivergence) return { diverged: e.message };
+    throw e;
+  }
 }
 
 const handlers: Record<string, (r: Request) => unknown> = {

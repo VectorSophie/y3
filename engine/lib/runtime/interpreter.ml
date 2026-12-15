@@ -8,8 +8,8 @@ module C = Core
 module M = Machine
 module E = Evaluate
 
-let run ?max_steps ?host ?replay ?foreign (program : Program.t) (manifest : Manifest.t) =
-  let rt = C.create ?host ?replay ?foreign program in
+let run ?max_steps ?host ?replay (program : Program.t) (manifest : Manifest.t) =
+  let rt = C.create ?host ?replay program in
   (* Each body's cells by coordinate key. *)
   let tables = ref [] in
   let cells (body : Program.body) =

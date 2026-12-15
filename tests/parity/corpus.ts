@@ -6,6 +6,10 @@ import { join, relative } from "node:path";
 import { prng, randomCallee, randomGrid, renderProgram, ORIENTATIONS } from "../program-generator";
 import { parseDocument } from "../../src/language/document-parser";
 import { unpackDocument } from "../../src/container/pack";
+import { CALLABLES } from "../../src/ir/callables";
+import { formatType, type Type } from "../../src/types/types";
+import { encodeModule, I } from "../../src/v2";
+import { BAD_ALLOC, BUFFERS, COUNTING, IMPORTS, MATH, SAME } from "../ffi-libraries";
 
 const root = join(import.meta.dirname, "..", "..");
 
@@ -99,6 +103,132 @@ export function runCases({ docs }: Corpus): Case[] {
     add("", d.source);
     d.mutants.forEach((source, m) => add(`~${m}`, source));
     if (parseDocument(d.source).ok) for (let m = 0; m < 8; m++) add(`~type${m}`, retype(d.source, m * 104729 + d.name.length));
+  }
+  return cases;
+}
+
+// A library that traps in each way foreign code can: the words are part of the FAULT.
+const trapping = (name: string, body: readonly number[]) => ({ export: name, type: { params: ["i32" as const], results: ["i32" as const] }, body });
+const f32 = (...bits: number[]) => [0x43, ...bits];
+const TRAPS = encodeModule({
+  functions: [
+    trapping("div", [...I.i32(1), ...I.localGet(0), 0x6d]),
+    trapping("rem", [...I.i32(1), ...I.localGet(0), 0x6f]),
+    trapping("overflow", [...I.i32(-2147483648), ...I.localGet(0), 0x6d]),
+    trapping("nan", [...f32(0, 0, 0xc0, 0x7f), 0xa8]),
+    trapping("big", [...f32(0, 0, 0x80, 0x7f), 0xa8]),
+    trapping("recurse", [...I.localGet(0), ...I.call(5)]),
+  ],
+});
+const TRAP_DECLS = ["div", "rem", "overflow", "nan", "big", "recurse"].map((name) => `외부 덫 ${name} (n: i32) → i32 = ${name}`);
+
+// Foreign calls: every program and declaration of tests/ffi.test.ts, and the traps.
+export function ffiCases(): Case[] {
+  const test = readFileSync(join(root, "tests", "ffi.test.ts"), "utf8");
+  const strings = (text: string) => JSON.parse(text.replace(/'([^'\n]*)'/gu, (_, x) => JSON.stringify(x))) as string[];
+  const decls = strings((test.match(/const DECLS = (\[[\s\S]*?\n\]);/u)?.[1] ?? "[]").replace(/,\n\]$/u, "]"));
+  const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");
+  const libraries = { "math.wasm": hex(MATH), "buf.wasm": hex(BUFFERS), "imports.wasm": hex(IMPORTS), "bad.wasm": hex(BAD_ALLOC), "same.wasm": hex(SAME), "counting.wasm": hex(COUNTING), "traps.wasm": hex(TRAPS) };
+  const table = '"씨" = "math.wasm"\n"버" = "buf.wasm"\n"같" = "same.wasm"\n"임" = "imports.wasm"\n"나쁜" = "bad.wasm"\n"수" = "counting.wasm"\n"덫" = "traps.wasm"';
+  const used = (ds: string[]) => table.split("\n").filter((l) => ds.some((d) => d.startsWith(`외부 ${l.slice(1, l.indexOf('"', 1))} `))).join("\n");
+  const source = (cells: string[], ds: string[]) => `+++\n[foreign]\n${used(ds)}\n+++\n⟦\n${cells.map((c) => `[${c}]`).join("\n")}\n⟧\n\n※\n\n${ds.join("\n")}\n`;
+  const programs: [string[], string[]][] = [...test.matchAll(/\b(?:run|out|fault|errors|ok|compile)\((\[(?:"[^"\n]*"|'[^'\n]*'|, )+\])/gu)].map((m) => {
+    const cells = strings(m[1] as string);
+    return [cells.includes("끝이다.") ? cells : [...cells, "끝이다."], decls];
+  });
+  for (const m of test.matchAll(/\bone\("([^"]+)"/gu)) programs.push([["끝이다."], [m[1] as string]]);
+  programs.push([['n은 나쁜 세기: "가나다"', "끝이다."], ["외부 나쁜 세기 (s: Text) → u32 = count"]]);
+  const counting = ["외부 수 덫채우기 (버퍼: 출력 [u8; 4]) → [u8; 4] = fill_trap", "외부 수 채우기 (버퍼: 출력 [u8; 4]) → [u8; 4] = fill_ok", "외부 수 남은 () → i32 = outstanding"];
+  programs.push([["b는 수 채우기:", "n은 수 남은:", "n을 말한다.", "끝이다."], counting], [["b는 수 덫채우기:", "끝이다."], counting]);
+  for (const [name, n] of [["div", 0], ["rem", 0], ["overflow", -1], ["nan", 0], ["big", 0], ["recurse", 1], ["div", 1]] as const) programs.push([[`x는 덫 ${name}: ${n}i32`, "x를 말한다.", "끝이다."], TRAP_DECLS]);
+  const cases: Case[] = [];
+  programs.forEach(([cells, ds], i) => {
+    const request = { op: "runSource", source: source(cells, ds), libraries };
+    cases.push({ name: `ffi#${i}`, request });
+    cases.push({ name: `ffi#${i}:denied`, request: { ...request, deny: ["ffi"] } });
+    for (const replay of ["same", "drop:0", "drop:1", "forge:0", "forge:1"]) cases.push({ name: `ffi#${i}:replay ${replay}`, request: { ...request, replay } });
+  });
+  return cases;
+}
+
+// Every effect of the standard library, with a filesystem, clocks and input, then replayed.
+export function effectCases(): Case[] {
+  const programs = [
+    ["r은 파일 읽기: \"a.txt\"", "r을 말한다.", "q는 파일 읽기: \"없다\"", "q를 말한다.", "끝이다."],
+    ["r은 파일 쓰기: \"b.txt\", \"하나\"", "s는 파일 읽기: \"b.txt\"", "s를 말한다.", "e는 파일 존재: \"b.txt\"", "e를 말한다.", "i는 파일 정보: \"b.txt\"", "i를 말한다.", "끝이다."],
+    ["r은 파일 만들기: \"c.txt\"", "f는 결과 꺼내기: r", "w는 파일 덧쓰기: f, \"둘\"", "w를 말한다.", "t는 파일 내용: f", "t를 말한다.", "c는 파일 닫기: f", "d는 파일 닫기: f", "d를 말한다.", "끝이다."],
+    ["r은 파일 열기: \"a.txt\"", "r을 말한다.", "q는 파일 열기: \"없다\"", "q를 말한다.", "끝이다."],
+    ["t는 시계 지금:", "t를 말한다.", "m은 시계 단조:", "n은 시계 단조:", "m을 말한다.", "n을 말한다.", "끝이다."],
+    ["a는 표준 줄읽기:", "a를 말한다.", "b는 표준 낱말읽기:", "b를 말한다.", "c는 표준 낱말읽기:", "c를 말한다.", "d는 표준 줄읽기:", "d를 말한다.", "e는 표준 줄읽기:", "e를 말한다.", "끝이다."],
+    ["x는 미정이다.", "x를 말한다.", "t는 시계 지금:", "x는 5였다.", "끝이다."],
+  ];
+  const cases: Case[] = [];
+  programs.forEach((cells, i) => {
+    const request = { op: "runSource", source: `⟦\n${cells.map((c) => `[${c}]`).join("\n")}\n⟧\n`, stdin: "첫 줄\n둘 셋\n넷", now: "1765843200123", files: { "a.txt": "가나다\n라" } };
+    cases.push({ name: `effects#${i}`, request });
+    for (const c of ["stdin", "filesystem", "clock"]) cases.push({ name: `effects#${i}:no ${c}`, request: { ...request, deny: [c] } });
+    for (const replay of ["same", "drop:0", "drop:1", "forge:0", "forge:1", "forge:2"]) cases.push({ name: `effects#${i}:replay ${replay}`, request: { ...request, replay } });
+  });
+  return cases;
+}
+
+// Every pure function of the standard library, called from its own signature with arguments
+// at the edges of each type. One call to a program, so one fault hides nothing.
+const TEXTS = ['""', '"가나다"', '"a,b,,c"', '","', '"👨‍👩‍👧‍👦e\u0301각🇰🇷"', '"나"', '" 12 "'];
+const NUMERALS = ["12", "-12", "+12", "", "-", "+", "1_000", "１２", "9223372036854775807", "9223372036854775808", "-9223372036854775809", "00012", "1.5", ".5", "5.", "1e400", "1e-400", "-0", "0x10", "NaN", "Inf", "+Inf", "-Inf", "nan", "1e", "4.9e-324", "0.1", "1.7976931348623157e308"].map((x) => `"${x}"`);
+const INTEGERS: Record<string, string[]> = {
+  i64: ["0i64", "1i64", "-1i64", "2i64", "9223372036854775807i64", "-9223372036854775808i64"],
+  u8: ["0u8", "7u8", "255u8"],
+  i8: ["-128i8", "127i8", "3i8"],
+  u32: ["0u32", "65u32", "55296u32", "57343u32", "57344u32", "1114111u32", "1114112u32"],
+  u128: ["340282366920938463463374607431768211455u128", "2u128"],
+  bigint: ["123456789012345678901234567890bigint", "-9007199254740993bigint", "0bigint"],
+};
+const FLOATS: Record<string, string[]> = {
+  f64: ["0.0", "-0.0", "0.5", "-0.5", "1.5", "2.5", "-2.5", "0.49999999999999994", "4503599627370497.5", "1e300", "-7.0", "nan", "inf"],
+  f32: ["0.1f32", "-2.5f32", "16777217.0f32", "3.4e38f32"],
+};
+// Values with no literal, or too long to write in place, are nouns defined first.
+const SETUP: Record<string, string> = {
+  nan: "nan은 0.0 나누기 0.0이다.", inf: "inf는 1.0 나누기 0.0이다.",
+  빈목록: "빈목록은 목록 새:", 목록하나: "목록하나는 목록 만들기: 3i64, 1i64, 2i64", 글목록: '글목록은 목록 만들기: "가", "", "나"', 문자목록: "문자목록은 목록 만들기: '가', 'x', '😀'",
+  사전하나: '사전영은 사전 새:\n사전일은 사전 넣기: 사전영, "가", 1i64\n사전이는 사전 넣기: 사전일, "나", 2i64\n사전하나는 사전 넣기: 사전이, "가", 3i64',
+  집합하나: '집합영은 집합 새:\n집합일은 집합 넣기: 집합영, "가"\n집합하나는 집합 넣기: 집합일, "나"',
+  있음: "있음은 Some: 3i64", 없음: "있다는 Some: 3i64\n목은 목록 만들기: 1i64\n없음은 목록 가져오기: 목, 9i64", 성공: '성공은 글 정수로: "12"', 실패: '실패는 글 정수로: "열둘"',
+};
+export function libraryCases(): Case[] {
+  const cases: Case[] = [];
+  for (const f of CALLABLES) {
+    if (f.kind !== "pure") continue;
+    const numeric = f.signature.params.some((p) => p.kind === "param") && /^(수학|변환)$/u.test(f.namespace);
+    const pool = (t: Type, numbers: string[]): string[] => {
+      const name = formatType(t);
+      if (name === "Text") return /정수로|실수로/u.test(f.name) ? NUMERALS : f.id === "std.io.format" ? ['"{} {}"', '"{{}}"', '"{"', '"{}"', '"}"'] : f.id === "std.fs.join" ? ['""', '"a"', '"a/"', '"a//"', '"/"', '"/b"', '"../c"'] : TEXTS;
+      if (name === "i64") return INTEGERS.i64!;
+      if (name === "u32") return INTEGERS.u32!;
+      if (name.startsWith("List<")) return name === "List<Text>" ? ["글목록"] : name === "List<Rune>" ? ["문자목록"] : ["목록하나"];
+      if (name.startsWith("Map<")) return ["사전하나"];
+      if (name.startsWith("Set<")) return ["집합하나"];
+      if (name.startsWith("Option<")) return ["있음", "없음"];
+      if (name.startsWith("Result<")) return ["성공", "실패"];
+      if (numeric) return numbers;
+      return /사전|집합/u.test(f.namespace) ? ['"가"', '"다"'] : f.id === "std.text.show" ? ["3i64", "nan", "'가'", '"글"', "참", "목록하나", "사전하나", "집합하나", "실패"] : ["7i64", "0i64"];
+    };
+    const groups = numeric ? [...Object.values(INTEGERS), ...Object.values(FLOATS)] : [[]];
+    let k = 0;
+    for (const numbers of groups) {
+      let argLists: string[][] = [[]];
+      for (const p of f.signature.params) argLists = argLists.flatMap((a) => pool(p, numbers).map((x) => [...a, x]));
+      if (f.signature.rest) argLists = argLists.flatMap((a) => [a, [...a, "7i64"], [...a, "7i64", "1i64"]]);
+      if (f.id === "std.collections.map.insert") argLists = argLists.map((a) => [a[0]!, a[1]!, "9i64"]);
+      const step = Math.max(1, Math.floor(argLists.length / 60)); // at most about 60 for each numeric type
+      for (const args of argLists.filter((_, i) => i % step === 0)) {
+        const setup = args.flatMap((a) => (SETUP[a] ? SETUP[a].split("\n") : []));
+        const call = `값은 ${f.namespace} ${f.name}:${args.length ? ` ${args.join(", ")}` : ""}`;
+        const cells = [...setup, call, "값을 말한다.", "끝이다."];
+        cases.push({ name: `${f.id}#${k++}`, request: { op: "runSource", source: `⟦\n${cells.map((c) => `[${c}]`).join("\n")}\n⟧\n` } });
+      }
+    }
   }
   return cases;
 }

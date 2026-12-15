@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
 import { encode, handle } from "./oracle";
-import { gather, runCases, semanticsCases, spaceCases, syntaxCases, type Case } from "./corpus";
+import { effectCases, ffiCases, gather, libraryCases, runCases, semanticsCases, spaceCases, syntaxCases, type Case } from "./corpus";
 
 const args = process.argv.slice(2);
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
@@ -14,7 +14,7 @@ const only = flag("--only");
 const show = Number(flag("--show") ?? 5);
 
 const corpus = gather();
-let cases: Case[] = [...syntaxCases(corpus), ...spaceCases(corpus), ...semanticsCases(corpus), ...runCases(corpus)];
+let cases: Case[] = [...syntaxCases(corpus), ...spaceCases(corpus), ...semanticsCases(corpus), ...runCases(corpus), ...ffiCases(), ...effectCases(), ...libraryCases()];
 if (only) cases = cases.filter((c) => c.request.op === only);
 
 const engine = spawn(binary, ["serve"], { stdio: ["pipe", "pipe", "inherit"] });

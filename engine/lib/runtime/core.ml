@@ -146,7 +146,7 @@ type t = {
   host : Host.t;
   mutable events : event list;  (** newest first *)
   context : Callable.context;
-  foreign : string -> Value.t list -> Value.t;
+  foreign : Ffi_runtime.t;
   main : frame;
   mutable frames : frame list;  (** innermost first *)
   mutable activations : int;
@@ -172,13 +172,13 @@ let emit rt e = rt.effects <- e :: rt.effects
 let new_scope () = { anchor = None; iteration = 1; start = Ordered.create (); written = []; promises = []; end_reads = []; fixed = [] }
 let new_frame label body return_to results = { label; body; current = Ordered.create (); root = new_scope (); cycles = []; slots = Ordered.create (); return_to; results }
 
-let create ?host ?replay ?(foreign = fun _ _ -> fault "foreign calls are not available in this engine yet") (program : Program.t) =
+let create ?host ?replay (program : Program.t) =
   let names = Hashtbl.create 64 in
   List.iter (fun (n : Hir.noun) -> Hashtbl.replace names n.id n.name) (program.main.nouns @ List.concat_map (fun (_, (p : Program.procedure)) -> p.body.nouns) program.procedures);
   let host = match host with Some h -> h | None -> (Host.memory ()).host in
   let main = new_frame None program.main None [] in
   { program; store = Store.create (); names; history = []; writes = Dynarray.create (); committed = 0; host; events = []; context = { host; files = Hashtbl.create 4 };
-    foreign; main; frames = [ main ]; activations = 0; frame = main; slot_count = 0; moments = Hashtbl.create 4; awaiting = []; claims = []; products = []; effects = [];
+    foreign = Ffi_runtime.create ?load:host.load_library program.libraries program.foreign; main; frames = [ main ]; activations = 0; frame = main; slot_count = 0; moments = Hashtbl.create 4; awaiting = []; claims = []; products = []; effects = [];
     now = 0; sentence = ""; stop = None; graph = Graph.create (); constraint_count = 0; replay = Option.map (fun e -> (Array.of_list e, ref 0)) replay; last_at = (0, 0, 0);
     last_frame = None }
 
@@ -555,7 +555,7 @@ let foreign rt id args =
   match List.assoc_opt id rt.program.foreign with
   | None -> fault "no foreign function '%s'" id
   | Some decl ->
-      let perform () = rt.foreign id args in
+      let perform () = Ffi_runtime.call rt.foreign id args in
       (* 순수 (pure), by the programmer's word: no barrier, no event, nothing to replay. *)
       if decl.pure then if not (Host.provides rt.host Ffi) then fault "%s needs the 'ffi' capability, which the host denies" (foreign_label id) else perform ()
       else external_ rt ~source:("foreign." ^ id) ~label:(foreign_label id) ~capability:Ffi ~kind:"foreign" ~args ~redact:false ~result_type:(snd (Ffi.y3_signature decl)) perform
