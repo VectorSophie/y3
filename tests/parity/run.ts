@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
 import { encode, handle } from "./oracle";
-import { effectCases, ffiCases, gather, libraryCases, runCases, semanticsCases, spaceCases, syntaxCases, type Case } from "./corpus";
+import { effectCases, ffiCases, gather, goldenFixtures, libraryCases, runCases, semanticsCases, spaceCases, syntaxCases, type Case } from "./corpus";
 
 const args = process.argv.slice(2);
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
@@ -58,6 +58,18 @@ for (const c of cases) {
   }
   byOp.set(c.request.op, stat);
 }
+// The conformance fixtures, checked against their golden files.
+let golden = 0;
+const wrong: string[] = [];
+for (const { fixture, request, trace } of only ? [] : goldenFixtures()) {
+  const { result: r } = JSON.parse(await ask(request));
+  golden++;
+  const errors = r.diagnostics.filter((d: { severity: string }) => d.severity === "error").map((d: { code: string }) => d.code);
+  const right = fixture.status === "REJECTED"
+    ? r.result === null && same(errors, fixture.codes)
+    : r.result !== null && r.result.outcome.status === fixture.status && same(r.result.output, fixture.output) && r.result.outcome.steps === fixture.steps && (trace === null || r.trace === trace);
+  if (!right) wrong.push(fixture.path);
+}
 engine.stdin.end();
 for (const f of failures.slice(0, show)) {
   console.log(`\n✗ ${f.c.name}\n  request: ${encode(f.c.request).slice(0, 400)}\n  ts:    ${f.want.slice(0, 1200)}\n  ocaml: ${f.got.slice(0, 1200)}`);
@@ -65,4 +77,5 @@ for (const f of failures.slice(0, show)) {
 console.log("");
 for (const [op, s] of byOp) console.log(`${s.failed === 0 ? "ok  " : "FAIL"} ${op.padEnd(22)} ${String(s.total - s.failed).padStart(6)}/${s.total}`);
 console.log(`${cases.length} cases, ${failures.length} differ · ${Math.round(performance.now() - t0)} ms (oracle ${Math.round(tsMs)} ms)`);
-process.exit(failures.length === 0 ? 0 : 1);
+if (golden > 0) console.log(`${golden} conformance fixtures against their golden files, ${wrong.length} wrong${wrong.map((p) => `\n  ${p}`).join("")}`);
+process.exit(failures.length + wrong.length === 0 ? 0 : 1);

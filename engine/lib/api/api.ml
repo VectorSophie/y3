@@ -82,7 +82,7 @@ let run r =
       let max_steps = match Json.field "maxSteps" r with Some (`Int n) -> Some n | _ -> None in
       let attempt ?replay (memory : Y3_semantics.Host.memory) host =
         let result = Y3_runtime.Interpreter.run ?max_steps ?replay ~host program manifest in
-        (result, `Assoc [ ("diagnostics", Json.list Syntax_json.diagnostic diagnostics); ("result", Runtime_json.result result); ("stdout", `String (Buffer.contents memory.stdout)) ])
+        (result, `Assoc [ ("diagnostics", Json.list Syntax_json.diagnostic diagnostics); ("result", Runtime_json.result result); ("stdout", `String (Buffer.contents memory.stdout)); ("trace", `String (Y3_runtime.Trace_text.program result)); ("exitCode", `Int (Y3_runtime.Trace_text.exit_code (fst result.outcome))) ])
       in
       let memory = Y3_semantics.Host.memory ?stdin:(get_opt "stdin" r) ~files:(table "files" r) ~now ~deny () in
       let recorded, answer = attempt memory { memory.host with load_library = options.libraries } in

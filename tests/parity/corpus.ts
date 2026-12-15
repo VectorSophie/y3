@@ -93,6 +93,18 @@ export function semanticsCases({ docs }: Corpus): Case[] {
   return cases;
 }
 
+// The conformance fixtures against their committed expectations, not the oracle: these hold
+// after the TypeScript engine is gone.
+type Fixture = { path: string; status: string; output: string[]; steps: number; trace?: string; codes?: string[] };
+export function goldenFixtures(): { fixture: Fixture; request: Case["request"]; trace: string | null }[] {
+  const read = (p: string) => readFileSync(join(root, p), "utf8");
+  const { fixtures } = JSON.parse(read("tests/conformance/expected.json")) as { fixtures: Fixture[] };
+  return fixtures.map((fixture) => {
+    const source = read(fixture.path);
+    return { fixture, request: { op: "runSource", source, path: fixture.path, ...neighbours(fixture.path, source) }, trace: fixture.trace ? read(fixture.trace).replace(/\r\n/gu, "\n") : null };
+  });
+}
+
 // Every document and mutant that compiles, run: with stdin for programs that read it, and
 // with a smaller step limit so runaway loops stay cheap.
 export function runCases({ docs }: Corpus): Case[] {

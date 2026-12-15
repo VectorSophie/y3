@@ -14,6 +14,8 @@ import { displayWidth } from "../../src/format/width";
 import { formatFloat } from "../../src/semantics/values";
 import { compileSource } from "../../src/semantics/program";
 import { ReplayDivergence, runProgram, type RunOptions } from "../../src/runtime/interpreter";
+import { PROGRAM_EXIT_CODES } from "../../src/runtime/program-outcome";
+import { formatProgramTrace } from "../../src/runtime/program-trace";
 import { interpretManifest } from "../../src/space/manifest";
 import { memoryHost, type Capability } from "../../src/stdlib/host";
 import { posix } from "node:path";
@@ -55,7 +57,7 @@ function run(r: Request) {
   const steps = r.maxSteps !== undefined ? { maxSteps: r.maxSteps as number } : {};
   const attempt = (memory: ReturnType<typeof memoryHost>, options: RunOptions) => {
     const result = runProgram(program, manifest!, options);
-    return { diagnostics, result, stdout: memory.stdout.join("") };
+    return { diagnostics, result, stdout: memory.stdout.join(""), trace: formatProgramTrace(result), exitCode: PROGRAM_EXIT_CODES[result.outcome.status] };
   };
   const memory = memoryHost({
     ...(r.stdin !== undefined ? { stdin: r.stdin as string } : {}),

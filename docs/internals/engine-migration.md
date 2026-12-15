@@ -19,7 +19,7 @@ literal in the test suite (as a document where it has planes, as a sentence rega
 seeded generated programs (`tests/program-generator.ts`) and seeded mutations of all of
 them, which make the malformed inputs. For compilation, well-formed programs also get
 literals swapped for ones of other types and ranges, which reach the type checker's error
-paths; a program's modules and foreign libraries are the files beside it. Later stages add golden traces, bytecode and wasm
+paths; a program's modules and foreign libraries are the files beside it. Later stages add bytecode and wasm
 bytes, editor operations and the recorded engine calls of the whole vitest suite.
 
     npx tsx tests/parity/run.ts            # every case; exit 1 on any difference
@@ -77,7 +77,7 @@ silently: a component that will not move says why.
 | Types and checking | `types/*` | `semantics/types`, `check` | done | 160 mismatches, 61 ranges, kinds, temporal sorts, coverage in `compileSource` |
 | Temporal terms, solver, store, graph | `temporal/*` | `temporal/*` (solver from y3-lab) | done | `runSource`: 81 paradoxes, 566 constraints, 430 resolutions |
 | Spatial machine, effects, outcomes | `runtime/core`, `machine`, `movement`, `outcomes`, `program-outcome` | `runtime/machine`, `core` | done | `runSource`, 7,978 runs: every outcome and every effect kind, compared whole |
-| Trace text | `runtime/trace`, `program-trace` | | todo | |
+| Trace text, exit codes | `runtime/trace`, `program-trace`, `program-outcome` | `runtime/trace_text` | done | every run; the conformance golden files directly |
 | Interpreter and evaluation | `runtime/interpreter`, `evaluate` | `runtime/interpreter`, `evaluate` | done | `runSource` |
 | Replay | `runtime/core` (replay), `payload` | `runtime/core`, `payload` | done | each foreign and host-effect program replayed: same log, a dropped event, a forged result |
 | CFG, MIR, optimisations, MIR type check | `compiler/cfg`, `mir`, `optimize`, `verify-types` | | todo | |
