@@ -406,8 +406,13 @@ export function legacyCases(): Case[] {
   return sources.flatMap((source, i) => [source, mutate(source, i), mutate(source, i + 5000)].map((text, m) => ({ name: `legacy#${i}~${m}`, request: { op: "runLegacy", source: text, input: [3, -4, 5], maxSteps: 60 } })));
 }
 
+// What the native scene draws: every document, its retyped forms, and the library calls.
+export function viewCases(corpus: Corpus): Case[] {
+  return [...runCases(corpus).filter((c) => !/~\d$/u.test(c.name)), ...libraryCases()].map((c) => ({ name: `${c.name}:view`, request: { op: "view", source: c.request.source, path: c.name.includes("#") ? "main.y3" : (c.request.path as string | undefined) ?? "main.y3" } }));
+}
+
 export function documents(): { name: string; source: string }[] {
-  const docs = files(root, /\.y3$/u).filter((p) => !/node_modules|[\\/]dist|web-dist|desktop[\\/]target/u.test(p));
+  const docs = files(root, /\.y3$/u).filter((p) => !/node_modules|_build|[\\/]dist|web-dist|desktop[\\/]target/u.test(p));
   const out = docs.map((p) => ({ name: relative(root, p).replace(/\\/gu, "/"), source: readFileSync(p, "utf8") }));
   for (const t of files(join(root, "tests"), /\.ts$/u).filter((p) => !p.includes("parity"))) {
     literals(readFileSync(t, "utf8")).forEach((s, i) => {

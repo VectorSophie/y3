@@ -1,7 +1,7 @@
 import { compileProgram, describeEffect, loadDocument, runProgram, type ProgramResult } from "../../v2";
 import type { CellAst, InlinePlaneAst } from "../../language/ast";
 import type { Body } from "../../ir/program";
-import { instance, notate, type Notation } from "./notation";
+import { instance, notate, symbols as subscripted, value, type Notation } from "./notation";
 
 // What the workbench draws, computed from a real compile and run. Nothing here is
 // invented for display: planes come from the documents, the path from the trace, and
@@ -196,7 +196,6 @@ export function buildModel(source: string, maxSteps = 4000, files: SourceFiles =
   const steps: (StepView & { openUntil: number | null | undefined })[] = [];
   let pendingJump: StepView["jump"] = null;
   const values = new Map<string | null, Map<string, string>>();
-  const describeValue = (v: unknown): string => (typeof v === "object" && v !== null && "value" in v ? describeValue((v as { value: unknown }).value) : String(v));
   for (const entry of result.trace) {
     const frame = entry.frame;
     const plane = frame === null ? `z${entry.at.z}` : (byName.get(frame.replace(/#\d+$/u, "").split(".").pop() ?? "") ?? `f:${frame}`);
@@ -214,9 +213,9 @@ export function buildModel(source: string, maxSteps = 4000, files: SourceFiles =
     values.set(frame, local);
     const math = instance(entry.effects, (n) => local.get(n));
     for (const f of entry.effects) {
-      if (f.kind === "set") local.set(f.name, describeValue(f.value));
-      if (f.kind === "declare" || f.kind === "open") local.set(f.name, f.symbol.replace(/([αβεπ])(\d+)/gu, "$1_{$2}"));
-      if (f.kind === "call") values.set(f.frame, new Map(f.args.map((a) => a.split(" := ") as [string, string])));
+      if (f.kind === "set") local.set(f.name, value(f.value));
+      if (f.kind === "declare" || f.kind === "open") local.set(f.name, subscripted(f.symbol));
+      if (f.kind === "call") values.set(f.frame, new Map(f.args.map((a) => { const [n, v] = a.split(" := ") as [string, string]; return [n, subscripted(v)]; })));
     }
     steps.push({ step: entry.step, plane, x: entry.at.x, y: entry.at.y, frame, depth: depthOf.get(frame) ?? 0, visit, sentence: entry.cell, effects: entry.effects.map(describeEffect), jump, openUntil: undefined, math });
     pendingJump = null;

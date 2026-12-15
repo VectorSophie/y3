@@ -171,6 +171,7 @@ let handlers : (string * (Json.t -> Json.t)) list =
   [ ("compileSource", compile);
     ("runSource", run);
     ("session", Session.run);
+    ("view", fun r -> Y3_view.View_json.of_view (Y3_view.View.build ~options:(compile_options r) (Json.get_string "source" r)));
     ("runLegacy", run_legacy);
     ("documentModule", fun r -> with_document r (fun ast -> `String (Y3_semantics.Documentation.format (Y3_semantics.Documentation.of_module ast ~fallback:"main"))));
     ("compileArtifact", compile_artifact);

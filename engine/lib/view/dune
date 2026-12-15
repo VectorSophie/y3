@@ -1,0 +1,6 @@
+; What a program looks like, for a host to arrange and draw: cells as mathematics,
+; executions, relations through time, and the solver's systems.
+(library
+ (name y3_view)
+ (public_name y3.view)
+ (libraries y3.text y3.syntax y3.space y3.container y3.semantics y3.temporal y3.runtime y3.json y3.editor yojson zarith))

@@ -1,4 +1,5 @@
 import type { Expr, Stmt } from "../../ir/hir";
+import { showValue, type ConcreteValue } from "../../semantics/values";
 import type { Effect } from "../../runtime/core";
 import type { TemporalGraph } from "../../temporal/graph";
 
@@ -14,8 +15,18 @@ export const name = (s: string) => (HANGUL.test(s) ? `\\text{${s}}` : s.length >
 const fn = (s: string) => (HANGUL.test(s) ? `\\text{${s}}` : `\\operatorname{${s}}`);
 // α1 → α_{1}; works inside any runtime-formatted term or equation.
 export const symbols = (s: string) => s.replace(/([αβεπ])(\d+)/gu, "$1_{$2}").replace(/·/gu, "\\,").replace(/≠/gu, "\\ne ");
-const value = (v: unknown): string =>
-  typeof v === "object" && v !== null && "value" in v ? value((v as { value: unknown }).value) : typeof v === "boolean" ? (v ? "\\top" : "\\bot") : typeof v === "string" ? `\\text{“${v}”}` : String(v);
+// Words inside a formula: the characters that would end or escape the group are dropped.
+export const words = (s: string) => `\\text{${s.replace(/[{}\\]/gu, "")}}`;
+export function value(v: ConcreteValue): string {
+  switch (v.kind) {
+    case "int": return v.value.toString();
+    case "float": return String(v.value);
+    case "bool": return v.value ? "\\top" : "\\bot";
+    case "text": return words(`“${v.value}”`);
+    case "unit": return "()";
+    default: return words(showValue(v)); // runes, data, collections, handles: as the trace shows them
+  }
+}
 const integer = (e: Expr) => e.type.kind === "prim" && /^(i|u)\d+$|^bigint$/u.test(e.type.name);
 const IMPOSED = "\\mathrel{\\overset{!}{=}}";
 const PRINTLN = /println$/u;
@@ -172,7 +183,7 @@ export function instance(effects: readonly Effect[], before: (name: string) => s
         out.push(`i = ${f.iteration}`);
         break;
       case "say":
-        out.push(`\\triangleright\\, \\text{${f.line.replace(/[{}\\]/gu, "")}}`);
+        out.push(`\\triangleright\\, ${words(f.line)}`);
         break;
       case "call":
         out.push(`${name(f.frame.replace(/#\d+$/u, ""))}(${f.args.map((a) => symbols(a.replace(/^(\S+) := /u, (_, p: string) => `${name(p)} := `))).join(", ")})`);
