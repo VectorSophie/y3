@@ -88,7 +88,7 @@ let symbol (s : C.symbol_summary) =
       ("loop", opt str s.loop); ("mark", opt str s.mark) ]
 
 let version (v : C.version_summary) =
-  obj (some "frame" str v.vframe @ [ ("noun", str v.vnoun); ("index", int v.vindex); ("definedAt", int v.vdefined_at); ("value", str v.vvalue); ("uses", list int v.vuses) ])
+  obj (some "frame" str v.vframe @ [ ("noun", str v.vnoun); ("index", int v.vindex); ("definedAt", int v.vdefined_at); ("value", str (Lazy.force v.vvalue)); ("uses", list int v.vuses) ])
 
 let graph (g : Y3_temporal.Graph.t) =
   let edge = function

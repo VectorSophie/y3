@@ -26,4 +26,4 @@
 (executable
  (name bench)
  (modules bench)
- (libraries y3.api y3.text y3.syntax y3.container y3.semantics y3.runtime y3.compiler yojson unix))
+ (libraries y3.api y3.text y3.syntax y3.container y3.semantics y3.runtime y3.compiler yojson unix zarith))

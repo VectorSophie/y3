@@ -110,7 +110,14 @@ type symbol_summary = {
   mark : string option;  (** SELF_CAUSED, RETRO *)
 }
 
-type version_summary = { vframe : string option; vnoun : string; vindex : int; vdefined_at : int; vvalue : string; vuses : int list }
+type version_summary = {
+  vframe : string option;
+  vnoun : string;
+  vindex : int;
+  vdefined_at : int;
+  vvalue : string Lazy.t;  (** written out only when it is read: a number can be very long *)
+  vuses : int list;
+}
 
 type result = {
   outcome : outcome * string option;  (** and the activation it happened in *)
@@ -769,5 +776,5 @@ let finish rt (machine : M.outcome option) steps trace =
   let stdout = String.concat "" (List.map (fun w -> Option.value w.text ~default:"?" ^ if w.newline then "\n" else "") (Dynarray.to_list rt.writes)) in
   let output = if stdout = "" then [] else String.split_on_char '\n' (if String.ends_with ~suffix:"\n" stdout then String.sub stdout 0 (String.length stdout - 1) else stdout) in
   { outcome = (ended, label); output; events = List.rev rt.events; values; symbols = List.map summarize (Store.all rt.store);
-    versions = List.rev_map (fun (frame, v) -> { vframe = frame; vnoun = name_of rt v.noun; vindex = v.index; vdefined_at = v.defined_at; vvalue = describe rt v.binding; vuses = List.rev v.uses }) rt.history;
+    versions = List.rev_map (fun (frame, v) -> { vframe = frame; vnoun = name_of rt v.noun; vindex = v.index; vdefined_at = v.defined_at; vvalue = lazy (describe rt v.binding); vuses = List.rev v.uses }) rt.history;
     trace; temporal = rt.graph }
