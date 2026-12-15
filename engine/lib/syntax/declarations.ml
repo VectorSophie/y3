@@ -97,7 +97,7 @@ let rec type_ t =
       let length = next t in
       if not (U.is_digits length) then error (Printf.sprintf "an array length is a whole number, not '%s'" length);
       expect t "]";
-      Array (element, int_of_string length)
+      match int_of_string_opt length with Some n -> Array (element, n) | None -> error (Printf.sprintf "an array length is at most %d, not %s" max_int length)
     end
   else
     let first = ident t "a type" in

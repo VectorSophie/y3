@@ -112,3 +112,21 @@ let lowercase s =
   let b = Buffer.create (String.length s) in
   Array.iter (fun u -> match Uucp.Case.Map.to_lower u with `Self -> Buffer.add_utf_8_uchar b u | `Uchars us -> List.iter (Buffer.add_utf_8_uchar b) us) (decode s);
   Buffer.contents b
+
+let json_quote s =
+  let b = Buffer.create (String.length s + 2) in
+  Buffer.add_char b '"';
+  String.iter
+    (function
+      | '"' -> Buffer.add_string b "\\\""
+      | '\\' -> Buffer.add_string b "\\\\"
+      | '\b' -> Buffer.add_string b "\\b"
+      | '\012' -> Buffer.add_string b "\\f"
+      | '\n' -> Buffer.add_string b "\\n"
+      | '\r' -> Buffer.add_string b "\\r"
+      | '\t' -> Buffer.add_string b "\\t"
+      | c when Char.code c < 0x20 -> Buffer.add_string b (Printf.sprintf "\\u%04x" (Char.code c))
+      | c -> Buffer.add_char b c)
+    s;
+  Buffer.add_char b '"';
+  Buffer.contents b

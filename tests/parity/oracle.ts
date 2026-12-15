@@ -12,11 +12,34 @@ import { formatDocument, type FormatOptions } from "../../src/format/formatter";
 import { extractPlane, inlinePlane } from "../../src/format/refactor";
 import { displayWidth } from "../../src/format/width";
 import { formatFloat } from "../../src/semantics/values";
+import { compileSource } from "../../src/semantics/program";
+import { posix } from "node:path";
 import { ALL_ORIENTATIONS, COMPASS, RELATIVES, TURNS, face, orientationLabel, rightOf, turn, worldDirection } from "../../src/space/orientation";
 
 type Request = { op: string } & Record<string, unknown>;
 
+// compileSource: modules from the request's `modules` (path → source), libraries from its
+// `libraries` (path → hex bytes), keyed by paths relative to the repository.
+const beside = (from: string | undefined, path: string) => posix.normalize(posix.join(posix.dirname(from ?? "."), path));
+function compile(r: Request) {
+  const path = r.path as string | undefined;
+  const modules = (r.modules ?? {}) as Record<string, string>;
+  const libraries = (r.libraries ?? {}) as Record<string, string>;
+  return compileSource(r.source as string, {
+    ...(path !== undefined ? { path } : {}),
+    resolve: (p, from) => {
+      const key = beside(from ?? undefined, p);
+      return key in modules ? { path: key, source: modules[key] as string } : null;
+    },
+    libraries: (lib) => {
+      const hex = libraries[beside(path, lib)];
+      return hex === undefined ? null : new Uint8Array(Buffer.from(hex, "hex"));
+    },
+  });
+}
+
 const handlers: Record<string, (r: Request) => unknown> = {
+  compileSource: compile,
   parseDocument: (r) => parseDocument(r.source as string),
   parseSentence: (r) => parseSentence(r.text as string),
   normalizeCellText: (r) => normalizeCellText(r.raw as string),

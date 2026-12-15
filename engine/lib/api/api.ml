@@ -27,8 +27,43 @@ let get_float key r =
   | Some (`Assoc [ ("$number", `String s) ]) -> (match s with "NaN" -> Float.nan | "Infinity" -> Float.infinity | "-Infinity" -> Float.neg_infinity | _ -> -0.)
   | _ -> invalid_arg ("expected a number " ^ key)
 
+(* POSIX path arithmetic, as Node's path.posix: imports and libraries resolve against the
+   importing file's directory. *)
+let normalize path =
+  let absolute = String.starts_with ~prefix:"/" path in
+  let parts =
+    List.fold_left
+      (fun acc seg ->
+        match (seg, acc) with
+        | ("" | "."), _ -> acc
+        | "..", top :: rest when top <> ".." -> rest
+        | "..", [] when absolute -> acc
+        | _ -> seg :: acc)
+      [] (String.split_on_char '/' path)
+  in
+  let body = String.concat "/" (List.rev parts) in
+  if absolute then "/" ^ body else if body = "" then "." else body
+
+let dirname path = match String.rindex_opt path '/' with Some 0 -> "/" | Some i -> String.sub path 0 i | None -> "."
+let beside from path = normalize (dirname (Option.value from ~default:".") ^ "/" ^ path)
+let table key r = match Json.field key r with Some (`Assoc l) -> List.filter_map (fun (k, v) -> match v with `String s -> Some (k, s) | _ -> None) l | _ -> []
+let unhex h = String.init (String.length h / 2) (fun i -> Char.chr (int_of_string ("0x" ^ String.sub h (2 * i) 2)))
+
+(* compileSource: modules come from the request's [modules] (path → source), libraries from
+   its [libraries] (path → hex bytes), both keyed by paths relative to the repository. *)
+let compile r =
+  let path = get_opt "path" r in
+  let modules = table "modules" r and libraries = table "libraries" r in
+  let resolve import from =
+    let key = beside from import in
+    Option.map (fun source -> { Y3_semantics.Program.path = key; source; ast = None }) (List.assoc_opt key modules)
+  in
+  let load lib = Option.map unhex (List.assoc_opt (beside path lib) libraries) in
+  Semantics_json.compiled (Y3_semantics.Program.compile_source ~options:{ resolve = Some resolve; path; libraries = Some load } (Json.get_string "source" r))
+
 let handlers : (string * (Json.t -> Json.t)) list =
-  [ ("parseDocument", fun r -> Syntax_json.parse_result (Document_parser.parse (Json.get_string "source" r)));
+  [ ("compileSource", compile);
+    ("parseDocument", fun r -> Syntax_json.parse_result (Document_parser.parse (Json.get_string "source" r)));
     ("parseSentence", fun r -> Syntax_json.sentence_result (Sentence_parser.parse (Json.get_string "text" r)));
     ("normalizeCellText", fun r -> Json.opt Json.str (Document_parser.normalize_cell_text (Json.get_string "raw" r)));
     ("parseType", fun r -> Syntax_json.(attempt type_ast Declarations.parse_type) (Json.get_string "text" r));

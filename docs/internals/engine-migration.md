@@ -17,7 +17,9 @@ tagged the same way on both sides (`{"$bigint": "…"}`, `{"$number": "NaN"}`).
 The cases come from what the repository already has: every `.y3` file, every string
 literal in the test suite (as a document where it has planes, as a sentence regardless),
 seeded generated programs (`tests/program-generator.ts`) and seeded mutations of all of
-them, which make the malformed inputs. Later stages add golden traces, bytecode and wasm
+them, which make the malformed inputs. For compilation, well-formed programs also get
+literals swapped for ones of other types and ranges, which reach the type checker's error
+paths; a program's modules and foreign libraries are the files beside it. Later stages add golden traces, bytecode and wasm
 bytes, editor operations and the recorded engine calls of the whole vitest suite.
 
     npx tsx tests/parity/run.ts            # every case; exit 1 on any difference
@@ -34,6 +36,9 @@ engine/
   lib/space     y3.space: orientations, planes and the volume, the manifest (TOML 1.0)
   lib/format    y3.format: display width, projections, canonical text, the formatter, refactors
   lib/container y3.container: loading documents, pack and unpack
+  lib/binary    y3.binary: SHA-256, the WebAssembly binary format
+  lib/semantics y3.semantics: values, numeric types, types and checking, HIR, the
+                standard library, elaboration, foreign declarations, compiled programs
   lib/api       y3.api: the engine protocol
   bin           y3-engine (serve)
 ```
@@ -62,21 +67,22 @@ silently: a component that will not move says why.
 | Plane refactors | `format/refactor` | `format/refactor` | done | 4,616 extract and inline cases |
 | Documents, pack and unpack | `container/*` | `container/*` | done | 4,242 cases |
 | Float text | `semantics/values` `formatFloat` | `text/number_text` | done | 1,642 values, both widths |
-| Values, numeric types, faults | `semantics/values`, `numeric`, `fault` | | todo | |
-| Elaboration, programs, modules | `semantics/elaborate`, `program` | | todo | |
-| HIR, callables, identities, printing | `ir/*` | | todo | |
-| Types and checking | `types/*` | | todo | |
+| Values, numeric types, faults | `semantics/values`, `numeric`, `fault` | `semantics/value`, `numeric`, `fault` | partial | literals and ranges through `compileSource`; arithmetic with the runtime |
+| Elaboration, programs, modules | `semantics/elaborate`, `program` | `semantics/elaborate`, `program` | done | `compileSource`, 5,169 cases: every document, mutations, retyped literals, imports |
+| HIR | `ir/hir`, `ir/program` | `semantics/hir`, `program` | done | the whole typed HIR is compared in every `compileSource` case |
+| Callables, identities, printing | `ir/callables`, `identity`, `print` | `semantics/stdlib` | partial | resolution and signatures done; identities and printing with the editor |
+| Types and checking | `types/*` | `semantics/types`, `check` | done | 160 mismatches, 61 ranges, kinds, temporal sorts, coverage in `compileSource` |
 | Temporal terms, solver, store, graph | `temporal/*` | prototype in y3-lab | todo | |
 | Spatial machine, effects, outcomes, traces | `runtime/core`, `machine`, `movement`, `outcomes`, `trace`, `program-trace`, `program-outcome` | prototype in y3-lab | todo | |
 | Interpreter and evaluation | `runtime/interpreter`, `evaluate` | | todo | |
 | CFG, MIR, optimisations, MIR type check | `compiler/cfg`, `mir`, `optimize`, `verify-types` | | todo | |
 | Y3BC bytecode, assembly, VM | `compiler/bytecode`, `compile`, `runtime/vm`, `instructions`, `assembly` | | todo | |
-| WebAssembly backend and host | `compiler/wasm`, `runtime/wasm-binary`, `wasm-host` | | todo | |
-| Foreign functions, payloads, sandbox | `runtime/ffi`, `payload` | | todo | |
-| Standard library and host | `stdlib/*` | | todo | |
+| WebAssembly backend and host | `compiler/wasm`, `runtime/wasm-binary`, `wasm-host` | `binary/wasm_binary` (reading, encoding) | partial | library interfaces checked in `compileSource` (FFI example) |
+| Foreign functions, payloads, sandbox | `runtime/ffi`, `payload` | `semantics/ffi` (declarations) | partial | declaration and library checks in `compileSource` |
+| Standard library and host | `stdlib/*` | `semantics/stdlib`, `host`, `callable` | partial | signatures in every checked call; bodies with the runtime |
 | Editor model, identities, commands, undo, events | `editor/model`, `commands`, `structure`, `events`, `invariants` | | todo | |
 | Semantic services | `editor/services` | | todo | |
-| Tools: doc, replay, sha256 | `tools/*` | | todo | |
+| Tools: doc, replay, sha256 | `tools/*` | `binary/sha256` | partial | library hashes in `compileSource` |
 | CLI, packages, y3.lock | `cli.ts`, `cli/*` | | todo | |
 | First-language interpreter | `v1/*` | | todo | |
 | npm package API | `index.ts`, `v2.ts` | | todo | decided at the switch |
@@ -111,6 +117,9 @@ Behaviour kept for parity, to be fixed after the switch as ordinary changes with
 
 - `inlinePlane` removes the ※ section when its last definition goes, dropping any 자료
   declarations in it.
+
+- A foreign library with an export name that is not valid UTF-8 makes TypeScript throw a
+  TypeError from its decoder; the OCaml engine reports it as a malformed library.
 
 ## Open decisions
 

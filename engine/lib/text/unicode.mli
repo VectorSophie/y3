@@ -61,3 +61,7 @@ val compare_utf16 : string -> string -> int
 
 val lowercase : string -> string
 (** ECMAScript [toLowerCase]: full Unicode lowercase mapping. *)
+
+val json_quote : string -> string
+(** ECMAScript [JSON.stringify] of a string: quotes, [\b \f \n \r \t], other controls as
+    [\u00xx], everything else as is. *)

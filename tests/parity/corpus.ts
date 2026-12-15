@@ -49,6 +49,46 @@ function mutate(text: string, seed: number): string {
   return chars.join("");
 }
 
+// What a document's imports and foreign libraries can reach: the files beside it.
+function neighbours(name: string, source: string) {
+  if (name.includes("#") || !/^\[(imports|foreign)\]/mu.test(source)) return {};
+  const dir = join(root, name, "..");
+  const key = (p: string) => relative(root, p).replace(/\\/gu, "/");
+  return {
+    modules: Object.fromEntries(files(dir, /\.y3$/u).map((p) => [key(p), readFileSync(p, "utf8")])),
+    libraries: Object.fromEntries(files(dir, /\.wasm$/u).map((p) => [key(p), readFileSync(p).toString("hex")])),
+  };
+}
+
+// Well-formed programs with a literal swapped for one of another type or range: the type
+// checker's error paths (mismatches, ranges, kinds, coverage).
+const SWAPS = ['"글"', "1.5", "255u8", "300u8", "-1u32", "참", "'가'", "2bigint", "0", "-7i8", "1e400", "None", "Some: 1"];
+function retype(source: string, seed: number): string {
+  const r = prng(seed);
+  const spots = [...source.matchAll(/(?<![\p{L}\p{N}_.])-?\d+(?:\.\d+)?(?:[iuf]\d+|bigint)?(?![\p{L}\p{N}_])|"[^"\n]*"|참|거짓/gu)];
+  if (spots.length === 0) return source;
+  let out = source;
+  for (let k = 0; k < 1 + r.int(2); k++) {
+    const m = r.pick(spots);
+    const at = m.index ?? 0;
+    if (out.slice(at, at + m[0].length) !== m[0]) continue;
+    out = out.slice(0, at) + r.pick(SWAPS) + out.slice(at + m[0].length);
+  }
+  return out;
+}
+
+export function semanticsCases({ docs }: Corpus): Case[] {
+  const cases: Case[] = [];
+  for (const d of docs) {
+    const around = neighbours(d.name, d.source);
+    const add = (suffix: string, source: string) => cases.push({ name: `${d.name}${suffix}`, request: { op: "compileSource", source, path: d.name, ...around } });
+    add("", d.source);
+    d.mutants.forEach((source, m) => add(`~${m}`, source));
+    if (parseDocument(d.source).ok) for (let m = 0; m < 8; m++) add(`~type${m}`, retype(d.source, m * 104729 + d.name.length));
+  }
+  return cases;
+}
+
 export function documents(): { name: string; source: string }[] {
   const docs = files(root, /\.y3$/u).filter((p) => !/node_modules|[\\/]dist|web-dist|desktop[\\/]target/u.test(p));
   const out = docs.map((p) => ({ name: relative(root, p).replace(/\\/gu, "/"), source: readFileSync(p, "utf8") }));
