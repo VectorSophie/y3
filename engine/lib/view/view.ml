@@ -312,7 +312,7 @@ let time_face v here =
       in
       if t.settled then tex else tex ^ "\\ ?"
     in
-    (p "t \\in \\{%s\\}" (moments steps) :: Option.to_list opening) @ List.map relation through
+    (p "t \\in \\{%s\\}" (moments steps) :: Option.to_list opening) @ List.fold_left (fun told t -> let r = relation t in if List.mem r told then told else told @ [ r ]) [] through (* one equation settles several symbols *)
 
 (* In which context an execution ran, and how the pointer arrived. [visit] of [visits] to
    its cell. *)

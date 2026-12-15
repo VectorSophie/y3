@@ -41,15 +41,25 @@ let edit j =
 
 (* ---- Open documents. *)
 
-let find j = match Json.field "workspace" j with Some (`Int n) when Hashtbl.mem entries n -> Hashtbl.find entries n | _ -> invalid_arg "no such workspace"
+let set_text e source = if (Model.doc e.model e.document).text <> source then Model.set_text e.model e.document source
 
-(* Everything a host draws: the text, the view (each cell with its identity), and whether
-   there is something to undo. *)
+(* The document a request is about. A request may carry the host's own text, which is then
+   what it acts on: typing the engine has not heard of yet is never lost. *)
+let find j =
+  match Json.field "workspace" j with
+  | Some (`Int n) when Hashtbl.mem entries n ->
+      let e = Hashtbl.find entries n in
+      Option.iter (set_text e) (optional "source" j);
+      e
+  | _ -> invalid_arg "no such workspace"
+
+(* Everything a host draws: the text and its tokens, the view (each cell with its identity),
+   and whether there is something to undo. *)
 let state e =
   let d = Model.doc e.model e.document in
   let view = Y3_view.View.of_document ~options:e.options (Model.loaded e.model e.document) in
   [ ("source", Json.str d.text); ("revision", Json.str (Model.revision e.model)); ("canUndo", Json.bool (Model.can_undo e.model)); ("canRedo", Json.bool (Model.can_redo e.model));
-    ("view", Y3_view.View_json.of_view view) ]
+    ("tokens", Json.list Editor_json.token (Services.semantic_tokens e.model e.document)); ("view", Y3_view.View_json.of_view view) ]
 
 let open_ j =
   let path = optional "path" j in
@@ -69,11 +79,7 @@ let close j = ignore (find j); (match Json.field "workspace" j with Some (`Int n
 let changed e = Json.obj (state e)
 
 (* The host's own text editing: the same text again is no change. *)
-let set_text j =
-  let e = find j in
-  let source = text "source" j in
-  if (Model.doc e.model e.document).text <> source then Model.set_text e.model e.document source;
-  changed e
+let update j = changed (find j)
 
 let act j =
   let e = find j in
@@ -90,5 +96,3 @@ let rename j =
   match Services.symbol_at e.model e.document (Session.number "line" j) (Session.number "column" j) with
   | None -> Json.obj [ ("refused", Json.str "nothing here has a name to change") ]
   | Some s -> ( match Services.rename e.model s (text "to" j) with _ -> changed e | exception Services.Rename_error m -> Json.obj [ ("refused", Json.str m) ])
-
-let tokens j = let e = find j in Json.list Editor_json.token (Services.semantic_tokens e.model e.document)

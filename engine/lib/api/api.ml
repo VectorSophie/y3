@@ -174,13 +174,12 @@ let handlers : (string * (Json.t -> Json.t)) list =
     ("edit", Workspace.edit);
     ("workspace.open", Workspace.open_);
     ("workspace.close", Workspace.close);
-    ("workspace.text", Workspace.set_text);
+    ("workspace.text", Workspace.update);
     ("workspace.act", Workspace.act);
     ("workspace.undo", Workspace.step Y3_editor.Model.undo);
     ("workspace.redo", Workspace.step Y3_editor.Model.redo);
     ("workspace.query", Workspace.query);
     ("workspace.rename", Workspace.rename);
-    ("workspace.tokens", Workspace.tokens);
     ("view", fun r -> Y3_view.View_json.of_view (Y3_view.View.build ~options:(compile_options r) (Json.get_string "source" r)));
     ("runLegacy", run_legacy);
     ("documentModule", fun r -> with_document r (fun ast -> `String (Y3_semantics.Documentation.format (Y3_semantics.Documentation.of_module ast ~fallback:"main"))));

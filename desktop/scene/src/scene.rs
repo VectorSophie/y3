@@ -4,7 +4,7 @@ use crate::geometry::{Key, P};
 use crate::massing::compose;
 use crate::math::Typesetter;
 use crate::routes::{Route, routes};
-use crate::view::{Diagnostic, Execution, Math, PlaneKind, System, View};
+use crate::view::{Diagnostic, Execution, Jump, Math, PlaneKind, System, Thread, View};
 use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug, Default)]
@@ -17,7 +17,10 @@ pub struct Scene {
     pub levels: Vec<f32>,
     /// The cube each step ran, by step (from 1); None for a blank.
     pub path: Vec<Option<usize>>,
+    /// How each step came to its cell, by step (from 1).
+    pub jumps: Vec<Option<Jump>>,
     pub executions: HashMap<u32, Execution>,
+    pub threads: Vec<Thread>,
     pub systems: Vec<System>,
     pub output: Vec<String>,
     pub status: Option<String>,
@@ -104,6 +107,8 @@ impl Scene {
         s.path = view.path.iter().map(|v| find(v).and_then(|p| p.1)).collect();
         s.routes = routes(&view, |v| find(v).map(|(k, _)| -> P { [k.0 as f64, k.1 as f64, k.2 as f64] }), &filled);
         s.executions = view.executions.into_iter().map(|e| (e.step, e)).collect();
+        s.jumps = view.path.iter().map(|v| v.jump).collect();
+        s.threads = view.threads;
         s.systems = view.systems;
         s.output = view.output;
         s.status = view.status;
@@ -129,6 +134,18 @@ impl Scene {
     /// The cube that ran at a step.
     pub fn ran(&self, step: u32) -> Option<usize> {
         *self.path.get((step as usize).checked_sub(1)?)?
+    }
+
+    /// The solver's systems a cell had a part in: it stated one of the constraints, or a
+    /// relation through time joins it to a cell that did.
+    pub fn systems_of(&self, cube: &Cube) -> impl Iterator<Item = &System> {
+        let mut steps: HashSet<u32> = cube.visits.iter().copied().collect();
+        for t in &self.threads {
+            if cube.visits.contains(&t.from) || cube.visits.contains(&t.to) {
+                steps.extend([t.from, t.to]);
+            }
+        }
+        self.systems.iter().filter(move |s| s.steps.iter().any(|k| steps.contains(k)))
     }
 
     /// Sets what the building shows when it appears, so the first frame does not wait.

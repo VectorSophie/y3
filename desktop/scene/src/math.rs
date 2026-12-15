@@ -5,7 +5,7 @@
 use formel::host::Fragment;
 use formel::shaper::Shaper;
 use formel::standalone::{MathDocument, StyleOptions};
-use lyon_tessellation::path::Path;
+pub use lyon_tessellation::path::Path;
 use lyon_tessellation::path::math::{Point, point};
 use lyon_tessellation::path::path::Builder as PathBuilder;
 use lyon_tessellation::{BuffersBuilder, FillOptions, FillRule, FillTessellator, FillVertex, VertexBuffers};
@@ -21,11 +21,13 @@ static PRETENDARD: &[u8] = include_bytes!("../../fonts/Pretendard-Medium.otf");
 const RISE: f32 = 0.9;
 const DROP: f32 = 0.16;
 
-/// A typeset formula: triangles in em units, y down, origin at the top left.
+/// A typeset formula in em units, y down, origin at the top left: its outline, and the
+/// same filled with triangles.
 #[derive(Debug, Default)]
 pub struct Formula {
     pub w: f32,
     pub h: f32,
+    pub outline: Path,
     pub tris: Vec<[f32; 2]>,
 }
 
@@ -84,7 +86,8 @@ impl Typesetter {
         let mut path = Path::builder();
         self.draw(&doc, &set.layouts, &words, root, [0.0, 0.0], &mut path);
         let size = set.layouts[&root].size;
-        Some(Formula { w: size.width, h: size.height, tris: fill(&path.build()) })
+        let outline = path.build();
+        Some(Formula { w: size.width, h: size.height, tris: fill(&outline), outline })
     }
 
     fn draw(&self, doc: &MathDocument, layouts: &Layouts, words: &[String], node: usize, from: [f32; 2], out: &mut PathBuilder) {
@@ -146,9 +149,8 @@ fn escape(s: &str) -> String {
 
 /// `\text{…}` is literal in the notation (it holds no braces), so what TeX would read into
 /// it, % or _ or $, never reaches TeX: each is a mark here and put back in the MathML.
-/// A stacked relation is spaced as one already; math-core's \mathrel would do it twice.
 fn take_words(tex: &str) -> (String, Vec<String>) {
-    let tex = tex.replace("\\mathrel", "");
+    let tex = bare_relations(tex);
     let (mut out, mut rest, mut words) = (String::new(), tex.as_str(), Vec::new());
     while let Some((before, after)) = rest.split_once("\\text{") {
         let Some((word, next)) = after.split_once('}') else { break };
@@ -157,6 +159,25 @@ fn take_words(tex: &str) -> (String, Vec<String>) {
         rest = next;
     }
     (out + rest, words)
+}
+
+/// `\mathrel{…}` without its wrapper. What the notation puts in one, a relation with a mark
+/// over it, is already spaced as a relation; math-core would space it twice over, and bare
+/// braces would make it an ordinary symbol.
+fn bare_relations(tex: &str) -> String {
+    let (mut out, mut rest) = (String::new(), tex);
+    while let Some((before, after)) = rest.split_once("\\mathrel{") {
+        let mut depth = 1;
+        let end = after.find(|c| {
+            depth += i32::from(c == '{') - i32::from(c == '}');
+            depth == 0
+        });
+        let Some(end) = end else { break };
+        out += before;
+        out += &after[..end];
+        rest = &after[end + 1..];
+    }
+    out + rest
 }
 
 fn fill(path: &Path) -> Vec<[f32; 2]> {
@@ -243,6 +264,15 @@ mod tests {
         let tall = |f: &Formula| { let [_, y0, _, y1] = ink(f); y1 - y0 };
         assert!(tall(&set(r"x_{\text{점등}}")) < 1.3 * tall(&set(r"\text{점등}")));
         assert!(set(r"x_{\text{점등}}").w < set(r"x\text{점등}").w - 0.3);
+    }
+
+    #[test]
+    fn an_imposed_relation_is_spaced_as_one() {
+        let plain = set("a = b").w;
+        for tex in [r"a \mathrel{\overset{!}{=}} b", r"a \mathrel{\overset{!}{\le}} b"] {
+            assert!((set(tex).w - plain).abs() < 0.06, "{tex}: {} against {plain}", set(tex).w);
+        }
+        assert!((set(r"\text{합} \mathrel{\overset{!}{=}} 16").w - set(r"\text{합} = 16").w).abs() < 0.06);
     }
 
     #[test]

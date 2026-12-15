@@ -95,7 +95,8 @@ function timeFace(model: WorkbenchModel, cell: string): string[] {
   for (const t of model.threads.filter((t) => steps.has(t.from) || steps.has(t.to)).slice(0, 2)) {
     const [slot, sent] = t.label.split(" · ");
     const tex = t.kind === "self" ? `${symbols(sent ?? "α")} = F(${symbols(sent ?? "α")})` : t.kind === "paradox" ? "S = \\varnothing" : sent !== undefined ? `${name(slot!)}(t_{${t.to}}) = ${symbols(sent)}` : symbols(t.label).replace(" = ", " \\mathrel{\\overset{!}{=}} ");
-    out.push(`${tex}${t.settled ? "" : "\\ ?"}`);
+    const line = `${tex}${t.settled ? "" : "\\ ?"}`;
+    if (!out.includes(line)) out.push(line); // one equation settles several symbols
   }
   return out;
 }
