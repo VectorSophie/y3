@@ -35,9 +35,11 @@ tested in `tests/behaviour.ml`.
 The requests, with a digest of each answer, are `tests/corpus.txt`. `dune test` holds the
 engine to them ([development](../development.md#test)).
 
-Afterwards, with the corpus unchanged: the integer solver keeps its solutions instead of
+Afterwards, with every answer the same: the integer solver keeps its solutions instead of
 rebuilding them (a chain of 200 unknowns in 17 ms, from 171), and a run no longer writes out
 every version of every noun (5,000 products up to 100,000 bits in 83 ms, from 1,870).
+122 digests were then frozen anew: the engine writes large and very small floats itself,
+since the C library's `e+018` on Windows is `e+18` on Linux. The values are equal.
 
 ## Deliberate differences
 

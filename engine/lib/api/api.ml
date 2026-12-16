@@ -237,7 +237,8 @@ let handle (request : Json.t) : Json.t =
       | None -> `Assoc [ ("error", `String ("unknown op " ^ op)) ])
   | _ -> `Assoc [ ("error", `String "a request names its op") ]
 
-(* A request as a line of JSON, and its answer: there is always one. *)
+(* A request as a line of JSON, and its answer: there is always one. Yojson would write a
+   float as the C library does, which is not the same on every system. *)
 let handle_string s =
   let answer = match Yojson.Safe.from_string s with request -> handle request | exception Yojson.Json_error _ -> `Assoc [ ("error", `String "a request is a JSON object") ] in
-  Yojson.Safe.to_string answer
+  Json.to_text answer

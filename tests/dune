@@ -14,7 +14,7 @@
 
 (rule
  (alias runtest)
- (deps (source_tree conformance) (universe))
+ (deps (source_tree conformance) (source_tree ../examples) (universe))
  (action (chdir %{workspace_root} (run tests/behaviour.exe))))
 
 ; Frozen on Windows, where paths and the system's own messages read differently.
