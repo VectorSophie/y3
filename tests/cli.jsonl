@@ -326,7 +326,7 @@
 {"args":["run","conformance/core/lib/geometry.y3"],"status":1,"out":"d41d8cd98f00","err":"71da16cd5e43"}
 {"args":["build","wrong.y3"],"status":1,"out":"d41d8cd98f00","err":"cad89489fab8"}
 {"args":["build","examples/ffi/ffi.y3","--target","elf"],"status":1,"out":"d41d8cd98f00","err":"6c0d09909b9a"}
-{"args":["run","files.y3","--record","log.y3r"],"stdin":"첫 줄\r\n둘 셋\n","status":0,"out":"1221ba5ea90e","err":"d41d8cd98f00","files":{"./log.y3r":"9d85dca169a7"}}
+{"args":["run","files.y3","--record","log.y3r"],"stdin":"첫 줄\r\n둘 셋\n","status":0,"out":"1221ba5ea90e","err":"d41d8cd98f00","files":{"./log.y3r":"821a62dab7d7"}}
 {"args":["run","files.y3","--replay","log.y3r"],"status":0,"out":"1221ba5ea90e","err":"d41d8cd98f00"}
 {"args":["run","void.y3","--replay","log.y3r"],"status":1,"out":"d41d8cd98f00","err":"b77440fc20b1"}
 {"args":["run","void.y3","--replay","log.y3r","--force"],"status":1,"out":"d41d8cd98f00","err":"b64e81cf54c8"}
