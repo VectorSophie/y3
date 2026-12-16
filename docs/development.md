@@ -20,6 +20,9 @@ docs/         this documentation
 | the IDE | `dune build ./engine`, then `cargo run --release -p y3-ide -- <file>` in `desktop/` | Windows, rustup |
 | the IDE as a folder and a zip | `desktop/package.ps1` | both of the above |
 
+Use an opam switch outside the checkout, not one made with `opam switch create .`: the
+`wasm` package runs a bare `dune build`, which from inside the checkout builds Y3 instead.
+
 Run cargo from `desktop/`: `rust-toolchain.toml` pins the toolchain there, and rustup
 installs it on the first build. A debug build finds the engine library in `_build/`; a
 release build looks beside itself, or where `Y3_ENGINE` says. gpui-kit is pinned to a
