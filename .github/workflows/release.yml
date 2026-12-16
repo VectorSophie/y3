@@ -46,7 +46,7 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-22.04, target: linux-x64 }  # the oldest glibc a runner has
-          - { os: macos-14, target: macos-arm64 }
+          - { os: macos-latest, target: macos-arm64 }
     runs-on: ${{ matrix.os }}
     env:
       NAME: y3-${{ needs.version.outputs.version }}-${{ matrix.target }}
