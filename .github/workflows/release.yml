@@ -1,0 +1,222 @@
+name: Release
+
+# Pushing a tag vX.Y.Z builds everything and drafts a GitHub Release for it; publishing
+# the draft is done by hand. On a pull request that touches the release, and when run
+# by hand, it builds everything the same way and publishes nothing.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/version.sh
+      - desktop/package.ps1
+      - desktop/vscode/**
+      - dune-project
+      - y3.opam
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# As in ci.yml: Y3 beside the opam switch, not around it.
+defaults:
+  run:
+    working-directory: y3
+    shell: bash
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: y3
+      - id: version
+        run: echo "version=$(.github/version.sh ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }})" >> "$GITHUB_OUTPUT"
+
+  # The y3 command on its own, for Linux and macOS. (Windows has it in the IDE's zip.)
+  command:
+    name: command (${{ matrix.target }})
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, target: linux-x64 }  # the oldest glibc a runner has
+          - { os: macos-14, target: macos-arm64 }
+    runs-on: ${{ matrix.os }}
+    env:
+      NAME: y3-${{ needs.version.outputs.version }}-${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: y3
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: 5.4
+      - run: opam install . --deps-only
+      - run: opam exec -- dune build --profile release ./engine/bin/y3.exe
+      - name: Assemble
+        run: |
+          mkdir -p "dist/$NAME"
+          cp _build/default/engine/bin/y3.exe "dist/$NAME/y3"
+          chmod u+w "dist/$NAME/y3"
+          strip "dist/$NAME/y3"
+          cp -R examples LICENSE README.md "dist/$NAME/"
+      - name: Put GMP beside the command (macOS)
+        if: runner.os == 'macOS'
+        # Homebrew's GMP is not on a user's Mac. It stays a file of its own, as its
+        # licence (LGPL) asks, found beside the command.
+        run: |
+          gmp=$(otool -L "dist/$NAME/y3" | awk '/libgmp/ { print $1 }')
+          if [ -n "$gmp" ]; then
+            cp "$gmp" "dist/$NAME/libgmp.10.dylib"
+            chmod u+w "dist/$NAME/libgmp.10.dylib"
+            install_name_tool -id @executable_path/libgmp.10.dylib "dist/$NAME/libgmp.10.dylib"
+            install_name_tool -change "$gmp" @executable_path/libgmp.10.dylib "dist/$NAME/y3"
+            codesign --force --sign - "dist/$NAME/libgmp.10.dylib" "dist/$NAME/y3"
+            mkdir -p "dist/$NAME/licences"
+            cp desktop/licences/* "dist/$NAME/licences/"
+          fi
+          otool -L "dist/$NAME/y3"
+      - name: Try it
+        run: |
+          cd "dist/$NAME"
+          ./y3 --version
+          test "$(./y3 run examples/verse/simultaneous.y3 | tr '\n' ' ')" = "3 2 "
+          test "$(./y3 run examples/space/lighthouse.y3 | tr '\n' ' ')" = "30 30 "
+      - run: tar -C dist -czf "dist/$NAME.tar.gz" "$NAME"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: y3/dist/${{ env.NAME }}.tar.gz
+          if-no-files-found: error
+
+  # The IDE, the command and the engine library as one folder, zipped (desktop/package.ps1).
+  windows:
+    needs: version
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: y3
+        shell: pwsh
+    steps:
+      - run: git config --global core.autocrlf false
+        working-directory: .
+      - uses: actions/checkout@v4
+        with:
+          path: y3
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: 5.4
+      - run: opam install . --deps-only
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: y3/desktop
+      - run: opam exec -- pwsh -NoProfile -File desktop/package.ps1
+      - name: Try it
+        run: |
+          $folder = "desktop/dist/y3-${{ needs.version.outputs.version }}-windows-x64"
+          & "$folder/y3.exe" --version
+          $out = (& "$folder/y3.exe" run "$folder/examples/verse/simultaneous.y3") -join ' '
+          if ($out -ne '3 2') { throw "simultaneous.y3 printed '$out'" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: y3-${{ needs.version.outputs.version }}-windows-x64
+          path: y3/desktop/dist/y3-${{ needs.version.outputs.version }}-windows-x64.zip
+          if-no-files-found: error
+
+  vscode:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: y3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - working-directory: y3/desktop/vscode
+        run: |
+          cp ../../LICENSE .
+          npx --yes @vscode/vsce@3 package --no-dependencies -o "y3-${{ needs.version.outputs.version }}.vsix"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: y3-vscode
+          path: y3/desktop/vscode/y3-${{ needs.version.outputs.version }}.vsix
+          if-no-files-found: error
+
+  # The source as opam will fetch it, and the opam file to submit to opam-repository.
+  # The package is installed from that tarball, with its tests, as opam-repository would.
+  opam:
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: y3
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: 5.4
+      - name: Source tarball
+        # Without desktop/: the package is the language and its command.
+        run: |
+          mkdir -p ../dist
+          git archive --format=tar --prefix="y3-$VERSION/" HEAD -- . ':!desktop' | gzip -n > "../dist/y3-$VERSION.tar.gz"
+      - name: Opam file
+        run: |
+          tarball="../dist/y3-$VERSION.tar.gz"
+          {
+            grep -v '^# This file is generated by dune' y3.opam
+            echo 'url {'
+            echo "  src: \"https://github.com/${{ github.repository }}/releases/download/v$VERSION/y3-$VERSION.tar.gz\""
+            echo "  checksum: ["
+            echo "    \"sha256=$(sha256sum "$tarball" | cut -d' ' -f1)\""
+            echo "    \"sha512=$(sha512sum "$tarball" | cut -d' ' -f1)\""
+            echo "  ]"
+            echo '}'
+          } > "../dist/y3.$VERSION.opam"
+          cat "../dist/y3.$VERSION.opam"
+          opam lint "../dist/y3.$VERSION.opam"
+      - name: Install from the tarball
+        working-directory: dist
+        run: |
+          tar -xzf "y3-$VERSION.tar.gz"
+          opam install "./y3-$VERSION" --with-test --yes
+          opam exec -- y3 --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: y3-opam
+          path: |
+            dist/y3-${{ env.VERSION }}.tar.gz
+            dist/y3.${{ env.VERSION }}.opam
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [version, command, windows, vscode, opam]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: y3
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Draft the release
+        run: |
+          cd ../dist && sha256sum * > SHA256SUMS && cd ../y3
+          awk -v v="$VERSION" '$0 ~ "^## " v "( |$)" { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > ../notes.md
+          cat ../notes.md
+          gh release create "v$VERSION" ../dist/* --draft --verify-tag --title "Y3 $VERSION" --notes-file ../notes.md
