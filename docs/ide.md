@@ -65,6 +65,9 @@ does not parse, the last building stays.
 
 ## VS Code
 
+Experimental: it passes its test against the engine with a stand-in for VS Code's API, and has
+not been run in VS Code itself.
+
 `desktop/vscode` is an extension for `.y3` files: diagnostics, colours by meaning, hover,
 definition, references, rename, completion and formatting. Everything comes from the `y3`
 command (`y3 serve`), so `y3` has to be on `PATH`, or named in the setting `y3.path`. It

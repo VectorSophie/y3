@@ -21,7 +21,7 @@ The second language, written in Korean sentences and run in space and time.
 - **IDE.** A native IDE for Windows (GPUI and wgpu): the program as a building with typeset
   faces, execution and time ribbons, floors that explode, isolate and section, editing
   in both directions, an inspector and a timeline; Porcelain and Abyss. It needs nothing
-  installed. A VS Code extension for the language. The browser workbench is retired.
+  installed. An experimental VS Code extension for the language. The browser workbench is retired.
 
 ## 0.1.0 (2026-04-17)
 

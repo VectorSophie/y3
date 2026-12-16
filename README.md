@@ -173,7 +173,7 @@ y3-ide examples/space/lighthouse.y3
 `Space` plays the run · `e` explode · `i` isolate a floor · `s` section · `t` theme · drag a
 cube to move its sentence · `Ctrl+S` save · `F1` about. The guide is [docs/ide.md](docs/ide.md).
 
-**VS Code:** `desktop/vscode`, the language without the building, from the same command.
+**VS Code (experimental):** `desktop/vscode`, the language without the building, from the same command.
 
 More programs in `examples/`: `space/` (tower, twin towers, helix, hailstone, balance),
 `time/` (settlements and a market solved across a run, the thirteen children), `verse/`
