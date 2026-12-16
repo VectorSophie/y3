@@ -1,20 +1,20 @@
 # Getting started
 
-Y3 runs on Node 20 or later. The native IDE needs Windows 10/11 and Rust as well
-([the IDE](ide.md)).
+Y3 is one command, `y3`, and an IDE for Windows ([the IDE](ide.md)).
 
 ## Install
 
-From a checkout:
+From a checkout, with [opam](https://opam.ocaml.org) and OCaml 5.4:
 
 ```sh
-npm ci
-npm test            # the language suite
+opam install .                 # the y3 command, into the current switch
+y3 test examples
 ```
 
-`npm run y3:dev -- <command>` runs the `y3` command from source. `npm run build:package`
-builds `dist/`, after which `node bin/y3.mjs <command>` (or `y3`, once the package is
-installed with `npm install -g .`) does the same without TypeScript.
+Or without installing it: `opam install . --deps-only`, `dune build`, and
+`dune exec y3 -- <command>` in place of `y3 <command>` below. On Windows,
+`desktop/package.ps1` makes a folder with the command and the IDE that needs nothing
+installed ([development](development.md#releases)).
 
 ## A first program
 
@@ -32,9 +32,9 @@ Save this as `first.y3`:
 ```
 
 ```console
-$ npm run y3:dev -- check first.y3
+$ y3 check first.y3
 ok: 1 layer(s) [1×6]
-$ npm run y3:dev -- run first.y3
+$ y3 run first.y3
 3
 ```
 
@@ -46,7 +46,7 @@ line prints `3`.
 
 Each line of a plane is a row and each sentence a cell. With no direction given, the
 pointer starts at the top left facing south (남), so this program runs down its one
-column. `npm run y3:dev -- trace first.y3` shows every step, its position and heading,
+column. `y3 trace first.y3` shows every step, its position and heading,
 and when each symbol was resolved.
 
 ## Space
@@ -57,7 +57,7 @@ it, conditionally with `…이면`. Several planes in one document are floors st
 The tower climbs one floor per value (`examples/space/tower.y3`):
 
 ```console
-$ npm run y3:dev -- run examples/space/tower.y3
+$ y3 run examples/space/tower.y3
 6
 ```
 

@@ -1,20 +1,29 @@
 {
-  "name": "y3-space",
-  "displayName": "Y3 Space",
-  "description": "A .y3 file as its building: the same scene the native viewer draws, from the TypeScript runtime.",
-  "version": "0.0.1",
+  "name": "y3",
+  "displayName": "Y3",
+  "description": "Y3 (이삼) in VS Code: diagnostics, meaning-aware colours, hover, definition, references, rename, completion and formatting, from the y3 command line.",
+  "version": "0.1.0",
   "publisher": "y3",
   "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/VectorSophie/y3.git", "directory": "desktop/vscode" },
   "engines": { "vscode": "^1.80.0" },
+  "categories": ["Programming Languages"],
   "main": "./extension.js",
   "activationEvents": ["onLanguage:y3"],
   "contributes": {
-    "languages": [{ "id": "y3", "extensions": [".y3"] }],
-    "customEditors": [{
-      "viewType": "y3.space",
-      "displayName": "Y3 Space",
-      "selector": [{ "filenamePattern": "*.y3" }],
-      "priority": "option"
-    }]
+    "languages": [{ "id": "y3", "aliases": ["Y3", "이삼"], "extensions": [".y3"], "configuration": "./language.json" }],
+    "semanticTokenTypes": [{ "id": "temporal", "superType": "keyword", "description": "A word about time: what is not known yet, and what settles it" }],
+    "semanticTokenScopes": [{ "language": "y3", "scopes": { "temporal": ["keyword.control.temporal.y3", "constant.language"] } }],
+    "commands": [
+      { "command": "y3.run", "title": "Run", "category": "Y3" },
+      { "command": "y3.ide", "title": "Open in the Y3 IDE", "category": "Y3" }
+    ],
+    "configuration": {
+      "title": "Y3",
+      "properties": {
+        "y3.path": { "type": "string", "default": "y3", "scope": "machine", "description": "The y3 command line." },
+        "y3.idePath": { "type": "string", "default": "y3-ide", "scope": "machine", "description": "The Y3 IDE." }
+      }
+    }
   }
 }

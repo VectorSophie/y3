@@ -1,6 +1,6 @@
 //! A still of a program, headless: `still <file.y3> <out.ppm> [abyss|porcelain] [explode] [whole|isolate:k|section:k] [yaw] [zoom] [WxH]`.
-//! Checks the whole path (bridge → mesh → renderer) without a host. Reading back is for this tool only.
-use y3_scene::{Bridge, Builder, Camera, Display, Renderer, View, theme};
+//! Checks the whole path (engine → scene → mesh → renderer) without a host. Reading back is for this tool only.
+use y3_scene::{Builder, Camera, Display, Renderer, Scene, View, theme};
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
@@ -13,15 +13,17 @@ fn main() {
         _ => View::Whole,
     };
     let (w, h) = a.get(8).and_then(|s| s.split_once('x')).map(|(w, h)| (w.parse().unwrap(), h.parse().unwrap())).unwrap_or((1600u32, 1000u32));
-    let bridge = Bridge::spawn(&Bridge::default_script()).expect("node");
+    let engine = y3_engine::Engine::load(&y3_engine::library_path()).expect("the engine library");
     let t0 = std::time::Instant::now();
-    let scene = bridge.scene(&source, &a[1]);
-    let t_bridge = t0.elapsed();
-    if let Some(e) = &scene.error { eprintln!("bridge: {e}"); }
+    let seen = engine.ask("view", serde_json::json!({ "source": source, "path": a[1] })).wait().expect("a view");
+    let t_engine = t0.elapsed();
+    let scene = Scene::new(serde_json::from_value(seen).expect("the view's shape"));
+    let t_scene = t0.elapsed() - t_engine;
+    for d in &scene.diagnostics { eprintln!("{}: {}", d.code, d.message); }
     let mut camera = Camera::default();
     if let Some(y) = a.get(6).and_then(|s| s.parse::<f32>().ok()) { camera.yaw = y; }
     let display = Display { explode, view, yaw: camera.yaw, ..Default::default() };
-    let mut builder = Builder::default();
+    let builder = Builder::default();
     let mesh = builder.build(&scene, &theme, &display, 60.0);
     camera.fit(mesh.lo, mesh.hi, w as f32, h as f32);
     if let Some(z) = a.get(7).and_then(|s| s.parse::<f32>().ok()) { camera.ppu *= z; }
@@ -47,5 +49,5 @@ fn main() {
     let mut out = format!("P6\n{w} {h}\n255\n").into_bytes();
     for p in px.chunks(4) { out.extend_from_slice(&p[..3]); }
     std::fs::write(&a[2], out).unwrap();
-    println!("bridge {:?}  mesh {:?}  tris {}  lines {}  glass {}  cubes {}  routes {}  ppu {:.0}", t_bridge, t_mesh, mesh.solid.len() / 3, mesh.lines.len() / 2, mesh.glass.len() / 3, scene.cubes.len(), scene.routes.len(), camera.ppu);
+    println!("engine {:?}  scene {:?}  mesh {:?}  tris {}  lines {}  glass {}  cubes {}  routes {}  ppu {:.0}", t_engine, t_scene, t_mesh, mesh.solid.len() / 3, mesh.lines.len() / 2, mesh.glass.len() / 3, scene.cubes.len(), scene.routes.len(), camera.ppu);
 }

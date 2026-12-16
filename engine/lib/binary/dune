@@ -1,0 +1,5 @@
+; Byte formats: SHA-256 and the WebAssembly binary format.
+(library
+ (name y3_binary)
+ (public_name y3.binary)
+ (libraries zarith))

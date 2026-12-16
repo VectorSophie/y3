@@ -1,16 +1,16 @@
 # The editor model
 
 The editor model is the substrate an editor (the 3D IDE, an LSP server, structural tools)
-stands on: a `ProgramModel` with stable identities, structural edits, undo/redo, and
+stands on: a `Model` with stable identities, structural edits, undo/redo, and
 queries that tie source, cells, typed HIR, MIR and runtime traces together. It is not a
 UI. Nothing in it parses Korean, checks types, solves time or builds a CFG: it asks the
 existing layers and keeps the answers linked.
 
 ```
-source text ⇄ ProgramModel (identities, history, revisions)
+source text ⇄ Model        (identities, history, revisions)
                  │  annotated layout AST (each cell carries its ids)
                  ▼
-     buildSpace → compileProgram → typed HIR → CFG → MIR → Y3BC → VM / WASM
+     volume → typed HIR → CFG → MIR → Y3BC → VM / WASM
                  │  provenance, debug map and trace entries carry the same ids
                  ▼
      structured editor events, diagnostics, semantic services
@@ -74,7 +74,7 @@ heads map to non-cell elements.
 
 **9. How do cells map to HIR?** The annotated AST is what the compiler compiles. Its
 cells carry `CellIds` (document, module, plane, cell, statement node) into the space
-(`space/plane.ts`), and `compileProgram` copies them into each statement's provenance
+(`space/volume.ml`), and `compile_program` copies them into each statement's provenance
 (`Provenance.ids`). One cell → one root statement and its sub-nodes; every HIR node knows
 its cell through its provenance. The compiler only carries the ids: it never creates,
 reads or depends on them.
@@ -103,7 +103,7 @@ incremental compiler can later use the same invalidation boundaries.
 ## Decisions
 
 ### Identity lives in the model, not the source
-Source stays clean Y3: no ids in `.y3` files. Ids live in the `ProgramModel`. For
+Source stays clean Y3: no ids in `.y3` files. Ids live in the `Model`. For
 cross-session identity the model can write an optional sidecar (`Y3MODEL 1`, internal
 JSON): the identity layer and the text it belongs to. Reopening with a sidecar
 reconciles that old text with the current text, exactly as for a raw edit, so a file
@@ -147,7 +147,7 @@ collapsed outside literals and only there. The sentence parser must then accept 
 pattern of the model's own rewrites characters. When serialization respells a sentence
 (the formatter's canonical form), `attach` checks that it still parses to the same
 sentence, and refuses the edit otherwise. Half-typed text is not a sentence: an editor
-sends it as a raw text edit (`setText`), which keeps the cell's identity.
+sends it as a raw text edit (`set_text`), which keeps the cell's identity.
 
 Extraction works on whole floors, because a named plane composes as a whole floor in Y3;
 extracting part of a floor has no meaning-preserving form, so it is not offered.
@@ -181,7 +181,7 @@ reports it as stale instead of mapping it onto changed cells.
 
 ### Lifecycle
 `open` (text, path, optional sidecar) → parse → identity layer → snapshot; `apply` /
-`setText` / `undo` / `redo` → new snapshot and revision; queries and services read the
+`set_text` / `undo` / `redo` → new snapshot and revision; queries and services read the
 current snapshot and its lazily built compilation; `sidecar` serializes identity; `close`
 forgets the document. The model owns its documents; the compiler and runtime never hold
 a reference to it.
@@ -191,30 +191,29 @@ No UI, renderer, LSP transport, async workers, collaboration or incremental pars
 
 ## The API
 
-Everything lives in `src/editor` (exported from the package as `editor`). An IDE imports
-nothing else.
+Everything lives in `engine/lib/editor` (the library `y3.editor`). A host reaches it through
+the engine protocol: an open document is a *workspace* (`engine/lib/api/workspace.ml`).
 
 | Module | Holds |
 |---|---|
-| `ir/identity.ts` | the branded id types (`DocumentId`, `ModuleId`, `PlaneId`, `CellId`, `NodeId`, `ProgramRevision`) and `CellIds`; neutral: no imports, so the compiler can carry ids without knowing the editor |
-| `editor/structure.ts` | a document's structure with ids, aligned one to one with the layout AST; `fromAst`, `toAst`, `attach` (ids onto a fresh parse), `reconcile` (raw text) |
-| `editor/commands.ts` | the structural commands and the transaction draft that validates them |
-| `editor/model.ts` | `ProgramModel`: lifecycle, transactions, history, builds, runs, source maps, queries |
-| `editor/events.ts` | structured runtime events (`docs/internals/source-mapping.md`) |
-| `editor/services.ts` | definition, references, rename, hover, completion, semantic tokens (`docs/internals/lsp-services.md`) |
-| `editor/invariants.ts` | `modelViolations`: every invariant below, through the public queries |
+| `syntax/ids.ml` | the branded id types (`DocumentId`, `ModuleId`, `PlaneId`, `CellId`, `NodeId`, `ProgramRevision`) and `CellIds`; neutral: no imports, so the compiler can carry ids without knowing the editor |
+| `editor/structure.ml` | a document's structure with ids, aligned one to one with the layout AST; `of_ast`, `to_ast`, `attach` (ids onto a fresh parse), `reconcile` (raw text) |
+| `editor/commands.ml` | the structural commands and the transaction draft that validates them |
+| `editor/model.ml` | `Model`: lifecycle, transactions, history, builds, runs, source maps, queries |
+| `editor/events.ml` | structured runtime events (`docs/internals/source-mapping.md`) |
+| `editor/services.ml` | definition, references, rename, hover, completion, semantic tokens (`docs/internals/lsp-services.md`) |
+| `editor/invariants.ml` | `Invariants.violations`: every invariant below, through the public queries |
 
-Queries: `documents`, `getDocument`, `getModule`, `getPlane`, `getCell`, `cellAt(plane, x, y)`,
-`spaceCellAt(document, x, y, z)`, `sourceSpanOf`, `elementAt`, `cellAtSourcePosition`,
-`cellAtSourceOffset`, `hirNodesForCell`, `hirNode`, `statements`, `mirInstructionsForCell`,
-`instruction`, `instructions`, `traceEvents`, `traceEventsForCell`, `diagnostics`, `build`,
-`run`, `isCurrent`, `sidecar`. They return frozen plain data; no internal map escapes.
-Definitions and references are services (`EditorServices.definitionOf(NodeId)`,
-`referencesOf(NodeId)`, and by position or symbol).
+Queries: `documents`, `doc`, `module_`, `plane`, `cell`, `cell_at(plane, x, y)`,
+`locate`, `element_at`, `cell_at_source`, `hir_nodes_for_cell`, `hir_node`, `statements`, `instructions`,
+`Events.of_result`, `diagnostics`, `build`,
+`run`, `is_current`, `sidecar`. They return frozen plain data; no internal map escapes.
+Definitions and references are services (`Services.definition`,
+`Services.references`), by symbol, by position, or from a NodeId (`Services.symbol_of_node`).
 
 ### Invariants (checked after every edit, undo and redo in the tests)
 - no two documents, modules, planes, cells or statements share an id;
-- every cell is in exactly one plane, at the position the plane says, and `cellAt` agrees;
+- every cell is in exactly one plane, at the position the plane says, and `cell_at` agrees;
 - every authored cell has a CellId; VOID (outside a plane's rectangle) has none; a cell is
   blank exactly when it has no statement NodeId;
 - an inline plane is on exactly one floor; a callable plane on none; planes are non-empty
@@ -225,24 +224,11 @@ Definitions and references are services (`EditorServices.definitionOf(NodeId)`,
 
 ## Results
 
-**Performance** (Node 24, synthetic programs of N floors of N×N cells, one third of them
-sentences; global recompilation on demand):
-
-| | 1 000 cells | 8 000 cells |
-|---|---|---|
-| open | 4 ms | 13 ms |
-| first build (HIR, MIR, Y3BC 3) | 27 ms | 98 ms |
-| edit one sentence (transaction, format, re-parse, attach) | 12 ms | 33 ms |
-| rebuild after it | 13 ms | 56 ms |
-| swap two cells | 10 ms | 23 ms |
-| undo / redo | < 0.1 ms | < 0.1 ms |
-| `getCell` for every cell | 12 ms | 17 ms |
-| rename a noun read by a third of the cells (one transaction, checked) | 36 ms | 207 ms |
-| `modelViolations` | 7 ms | 36 ms |
-
-The first measurement found three quadratic paths (a linear `getCell`, a linear draft
-lookup per command, a linear source-map search); each is now indexed per revision or per
-draft, and an edit is linear in the document, as a whole-document recompile must be.
+**Performance.** An edit is linear in the document: one transaction, then the whole document
+is parsed and attached again. Compiling is on demand and kept per revision. Measuring found
+three quadratic paths (a linear cell lookup, a linear draft lookup per command, a linear
+source-map search); each is now indexed per revision or per draft. Undo and redo restore a
+snapshot.
 
 **Planted bugs.** Each was planted in a copy of the code, the editor suites run, and the
 file restored. All 17 were caught (two only after their tests were sharpened):
@@ -278,19 +264,19 @@ file restored. All 17 were caught (two only after their tests were sharpened):
 ## Architecture audit
 
 **1. What exactly is stable identity in Y3?** The model's ids for authored things:
-documents, modules, planes, cells, statements and declarations (`ir/identity.ts`), kept
-by `ProgramModel` across edits, undo/redo and (with a sidecar) sessions.
+documents, modules, planes, cells, statements and declarations (`syntax/ids.ml`), kept
+by `Model` across edits, undo/redo and (with a sidecar) sessions.
 
 **2. Why are coordinates not identity?** Cells move (`MoveCell`, `SwapCells`, rows and
 columns inserted before them); a named plane's cell is at several z positions at once;
 coordinates are what an edit changes. Tests: "after a move, the source map follows the
 cell, not the coordinates", "move and swap preserve CellIds".
 
-**3. Where are IDs created?** Only in `ProgramModel` (`newId`): `fromAst` on open, `reconcile`
+**3. Where are IDs created?** Only in `Model` (`new_id`): `of_ast` on open, `reconcile`
 for unmatched elements, and the commands that create cells, planes and statements
 (`Draft.fresh`, `InsertPlane`, `InlineNamedPlane`, `EditSentence` with new text).
 
-**4. Where are IDs preserved?** In the structure through every command (`commands.ts`),
+**4. Where are IDs preserved?** In the structure through every command (`editor/commands.ml`),
 through serialization (`attach` copies ids onto the fresh parse; it never invents them),
 through raw edits where `reconcile` is certain, through undo/redo (snapshots), and through
 the compiler (provenance, debug map, Y3BC 3, trace entries).
@@ -299,7 +285,7 @@ the compiler (provenance, debug map, Y3BC 3, trace entries).
 `InlineNamedPlane`); a changed sentence's statement NodeId; anything reconciliation cannot
 match with confidence.
 
-**6. How does raw text editing reconcile IDs?** `reconcile` (structure.ts): planes by name,
+**6. How does raw text editing reconcile IDs?** `reconcile` (editor/structure.ml): planes by name,
 identical content, then size-and-majority; cells by position-and-text, unique text, then
 position in an unresized plane; declarations by text. Tests in "raw text…" and
 "adversarial cases".
@@ -310,10 +296,10 @@ fresh on every change.
 
 **8. How does a trace know which revision it belongs to?** `model.run` returns a `RunRecord`
 with the build's revision; an artifact carries it in Y3BC 3 (`Loaded.revision`); every
-structured event carries it. `traceEvents` reports `stale` when it is not current.
+structured event carries it. `Events.of_result` reports `stale` when it is not current.
 
 **9. Can old diagnostics attach to a new model?** Each `ModelDiagnostic` carries its
-revision; `isCurrent(result)` is the contract an asynchronous analysis checks before
+revision; `is_current(result)` is the contract an asynchronous analysis checks before
 applying anything. Builds are cached per revision, so the current diagnostics are always
 those of the current revision.
 
@@ -327,15 +313,14 @@ CellId", fuzzing compares full identity snapshots after every undo.
 authored cell; copies get new ids; the invariant "no two cells share an id" is checked
 after every fuzzed operation.
 
-**13. Can VOID have a CellId?** No. `cellAt` returns null outside a plane; a draft's VOID
+**13. Can VOID have a CellId?** No. `cell_at` returns null outside a plane; a draft's VOID
 holes are refused at commit; `MakeVoid` and `DeleteCell` end the id.
 
 **14. Does the compiler depend on editor classes?** No. It carries `CellIds` from the
-neutral `ir/identity.ts`; a test forbids any import of `src/editor` from the compiler,
-runtime, language, semantics, types, space, temporal, stdlib, format, ir, tools and
-container layers.
+neutral `syntax/ids.ml`; and `y3.editor` is a library
+none of the others depends on, which the build enforces.
 
-**15. Does the UI need to parse trace strings?** No: `runEvents` turns structured trace
+**15. Does the UI need to parse trace strings?** No: `Events.of_result` turns structured trace
 entries, effects and host events into typed events with ids; human traces are rendered
 from the same data.
 

@@ -1,0 +1,4 @@
+(library
+ (name y3_container)
+ (public_name y3.container)
+ (libraries y3.text y3.syntax y3.space y3.format))

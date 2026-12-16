@@ -1,0 +1,11 @@
+@topology wrap
+@macro two = 값은 2이다
+@layer 0 [a-b]
+@use two
+@repeat 3=값은 {i}이다
+값을 곱한다
+출력은 값이다
+조건이면 오른쪽으로
+아니다 왼쪽으로
+@lane 1
+출력은 "x"이다

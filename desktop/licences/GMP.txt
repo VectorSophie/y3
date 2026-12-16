@@ -1,0 +1,14 @@
+libgmp-10.dll is the GNU Multiple Precision Arithmetic Library 6.3.0, unmodified, as built
+by the Cygwin project for 64-bit Windows (package mingw64-x86_64-gmp 6.3.0-1).
+
+Copyright 1991, 1996-2023 Free Software Foundation, Inc.
+
+It is free software, under the GNU Lesser General Public License, version 3 or later
+(LGPL-3.0.txt, which adds to GPL-3.0.txt), or the GNU General Public License, version 2 or
+later, and comes with no warranty.
+
+Y3 uses it as a separate library, so you may put your own build in its place: any
+libgmp-10.dll with the same interface will do.
+
+Its source: https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz
+The package it was built from: https://cygwin.com/packages/summary/mingw64-x86_64-gmp.html

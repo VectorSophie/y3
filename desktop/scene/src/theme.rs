@@ -19,6 +19,7 @@ pub struct Theme {
     pub space: u32,      // east: coordinates and heading
     pub time: u32,       // north: moments and temporal relations
     pub context: u32,    // west: frame, depth, arrival
+    pub literal: u32,    // numbers and text in the source
     pub floor: (u32, f32), // dividing planes
     pub floor_edge: (u32, f32),
     pub glass: f32, // opacity of structures made transparent (above a section, outside an isolated floor)
@@ -44,6 +45,7 @@ pub const ABYSS: Theme = Theme {
     space: 0x7f96c8,
     time: 0xe58a76,
     context: 0x8aa0cc,
+    literal: 0x86c5a4,
     floor: (0x6688cc, 0.07),
     floor_edge: (0x7d9cd0, 0.6),
     glass: 0.16,
@@ -69,6 +71,7 @@ pub const PORCELAIN: Theme = Theme {
     space: 0x4a5a72,
     time: 0xb3301f,
     context: 0x55647a,
+    literal: 0x2c7a58,
     floor: (0x7f93b0, 0.12),
     floor_edge: (0x343e4c, 0.55),
     glass: 0.22,

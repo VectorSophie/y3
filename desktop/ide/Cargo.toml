@@ -4,12 +4,14 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 license = "MIT"
-description = "The Y3 IDE: gpui-kit's editor beside the architecture, a depth-tested wgpu viewport composited by DirectComposition."
+description = "The Y3 IDE: the source beside its building, on the native engine."
 
 [dependencies]
 gpui-kit = { git = "https://github.com/longbridge/gpui-kit.git", rev = "b908c2465dea841f3125dd5f82708079c37a22d7", default-features = false, features = ["gpui-fast", "component", "assets"] }
+y3-engine = { path = "../engine" }
 y3-scene = { path = "../scene" }
 wgpu = "27"
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 pollster = "0.4"
 anyhow = "1"

@@ -2,7 +2,7 @@
 
 Y3's values are conventional and explicit, and leaves space and time alone:
 **weird control flow, boring values.** This document defines the language semantics.
-The TypeScript implementation is described only where it is part of the contract.
+The implementation is described only where it is part of the contract.
 
 ## 1. Numbers
 

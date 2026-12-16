@@ -21,15 +21,15 @@ text ──parse──▶ layout AST ──attach ids──▶ CellAst.ids
 ## Source ↔ cell
 
 The model never guesses where a cell is written. It parses the text with the existing
-parser and walks the layout AST in step with its identity structure (`editor/structure.ts`,
+parser and walks the layout AST in step with its identity structure (`editor/structure.ml`,
 `attach`), which has the same shape. For each document and revision a `SourceMap`
-(`editor/model.ts`) holds:
+(`editor/model.ml`) holds:
 
 - `CellId → Span`: a cell's `[…]`, blank or not;
 - `PlaneId → Span`: an inline plane's brackets, or a named plane's whole definition;
 - `position → Element`, the innermost element at a line and column: a `cell`, a
   `declaration` (with its NodeId), a `reference` (`⟦ :name: ⟧`, with its floor and plane),
-  a `plane`, a `comment` or the `manifest`. `cellAtSourceOffset` converts a UTF-16 offset
+  a `plane`, a `comment` or the `manifest`. `cell_at_source` converts a UTF-16 offset
   first.
 
 Multi-line elements (planes, definitions, front matter) are indexed on every line they
@@ -39,14 +39,14 @@ has no source map: its queries return no spans rather than spans of an older tex
 
 ## Cell ↔ HIR
 
-`compileProgram` copies `CellIds` from the space's cells into each statement's
+`compile_program` copies `CellIds` from the space's cells into each statement's
 `Provenance.ids`: document, module, plane, cell and the statement's NodeId. Every
 expression of the statement shares that provenance (`at`). Editor NodeIds for the nodes
 below a statement are derived: `<statement id>/<i>/<j>…`, the path of child positions
-(`hirNodes`). So:
+(`hir_nodes`). So:
 
-- `hirNodesForCell(cell)`: the statement and every node in it, with ids;
-- `hirNode(id)`: the node for an id in the current build;
+- `hir_nodes_for_cell(cell)`: the statement and every node in it, with ids;
+- `hir_node(id)`: the node for an id in the current build;
 - `statements(document)`: every statement by cell.
 
 A named plane placed on several floors compiles its cells once per placement in the main
@@ -55,10 +55,10 @@ body; every placement carries the same CellIds, because it is the same authored 
 ## HIR ↔ MIR
 
 The spatial CFG's nodes take the ids of the cell they execute, blank cells included
-(`compileToMir`, `NodeInfo.ids`). A MIR instruction is named `<block>:<index>`
+(`Executable.compile`, `NodeInfo.ids`). A MIR instruction is named `<block>:<index>`
 (`InstructionId`); its block belongs to one CFG node. So:
 
-- `mirInstructionsForCell(cell)`: every instruction compiled from the cell (a cell can be
+- `instructions(cell)`: every instruction compiled from the cell (a cell can be
   several CFG nodes: one per pose and anchor stack);
 - `instruction(document, id)`: its op, cell, statement NodeId and full `CellIds`.
 
@@ -79,7 +79,7 @@ Each trace entry (`ProgramTraceEntry.ids`) names the cell that ran, on every eng
 VM and the WASM backend from the debug map, the HIR interpreter from its space. The
 differential tests compare traces with ids across all three.
 
-`runEvents` (`editor/events.ts`) turns a run into typed events, each with the revision,
+`Events.of_result` (`editor/events.ml`) turns a run into typed events, each with the revision,
 step, frame, position and `CellIds`:
 
 | Kind | Types | From |
@@ -92,12 +92,12 @@ step, frame, position and `CellIds`:
 | `diagnostic` | the outcome | the run's outcome |
 
 They add no semantics. Human trace text is rendered from the same entries
-(`formatProgramTrace`); no editor reads it.
+(`Trace_text.program`); no editor reads it.
 
 ## Stale results
 
 Builds, runs, diagnostics and events carry their `ProgramRevision`. `model.isCurrent(x)`
-says whether `x` belongs to the current state; `traceEvents(run)` reports `stale: true`
+says whether `x` belongs to the current state; `Events.of_result(run)` reports `stale: true`
 for a run of another revision. A stale result is shown as stale, never mapped onto cells
 that may have moved or changed. Undo back to a revision makes its results current again,
 because that is exactly the state they came from.

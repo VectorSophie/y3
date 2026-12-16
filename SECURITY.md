@@ -11,5 +11,6 @@ by hash in bytecode. Replay logs detect corruption but are not signed: they give
 deterministic replay, not authentication. The details are in
 [the systems boundary](docs/spec/systems-boundary.md).
 
-The IDE's bridge is a local Node process spoken to over its standard input and output;
-it opens no network port.
+The IDE loads the engine as a library, from its own folder, and runs the open program when
+it changes. Neither opens a network port. `y3 lock` runs `git` to fetch what a manifest
+names; nothing else does.

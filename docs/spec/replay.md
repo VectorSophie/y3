@@ -1,6 +1,6 @@
 # Effects, events and replay
 
-Every external effect passes through one function, `external` in `runtime/core.ts`,
+Every external effect passes through one function, `external` in `runtime/core.ml`,
 whichever engine runs the program (HIR interpreter, VM, WASM). Recording and replaying
 happen there, so they are the same for every engine: a run recorded on one replays on
 any other.
@@ -24,7 +24,7 @@ committed write must equal the recorded one, in the same place.
 
 ## Events
 
-`HostEvent` (`ir/callables.ts`):
+`HostEvent` (`semantics/callable.ml`):
 
 | Field | Holds |
 |---|---|
@@ -34,7 +34,7 @@ committed write must equal the recorded one, in the same place.
 | `resource` | the handle acted on or opened: `file#0`, `foreign#2`, or null |
 | `args` | the arguments, as debug text |
 | `value` | the result, as debug text; **file contents are redacted** (`Ok(<12 bytes>)`) |
-| `payload` | the result as data, for replay (`runtime/payload.ts`) |
+| `payload` | the result as data, for replay (`runtime/payload.ml`) |
 
 Debug text is for people; the payload is the only thing replay reads. A file read's bytes
 are in the payload because replay needs them; they never appear in `value`, traces or
@@ -62,8 +62,8 @@ Y3REPLAY 1
 - **`capabilities`** records what the recording host offered; **`toolchain`** the toolchain
   that wrote it.
 
-SHA-256 is implemented in `tools/sha256.ts`, synchronous and dependency-free, so the same
-identities are computed in Node and in a browser.
+SHA-256 is implemented in `binary/sha256.ml`, with no dependency, so the same identity is computed wherever
+the engine runs.
 
 ## Commands
 
@@ -100,10 +100,9 @@ never falls back to the real host.
 | stdin, clocks, files | `env.effect` → `external` | the barrier, then program order |
 | FFI (not 순수) | `env.foreign` → `external` | the same |
 | FFI 순수 | `env.foreign` | not an effect: no order to keep |
-| WASM imports | `op_builtin`, `op_foreign` → `executeOp` → the same `env` | the same |
+| WASM imports | `op_builtin`, `op_foreign` → `Vm.execute` → the same `env` | the same |
 | replay | inside `external` and `commit` | consumes events in the order they were committed |
 
 There is one ordering implementation, and backends cannot reach the host except through
-it. Tests: `tests/replay.test.ts` (order across stdout, stdin, clock and files; replay
-on another engine), `tests/ffi.test.ts` (barrier), `tests/runtime-stdlib.test.ts`
-(the output barrier).
+it. The frozen corpus (`tests/corpus.txt`) holds the order across stdout, stdin, clock and
+files, replay on another engine, the foreign-call barrier and the output barrier.

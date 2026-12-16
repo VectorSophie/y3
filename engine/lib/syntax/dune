@@ -1,0 +1,6 @@
+; Documents and sentences as written: the layout AST, the sentence grammar, the ※
+; section's declarations, and their diagnostics. Nothing here knows how a program runs.
+(library
+ (name y3_syntax)
+ (public_name y3.syntax)
+ (libraries y3.text zarith))

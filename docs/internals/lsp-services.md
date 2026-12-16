@@ -1,18 +1,19 @@
 # Semantic services
 
-`EditorServices` (`src/editor/services.ts`) answers the questions an editor or an LSP
-server asks. It reads the `ProgramModel` and its current build. Names are resolved by the
+`Services` (`editor/services.ml`) answers the questions an editor asks. It reads the `Model` and its current build. Names are resolved by the
 compiler's own results, and text is never searched:
 - HIR noun ids per body;
 - callable plane ids, mapped to PlaneIds through the procedures' cell identities;
 - the declared types;
 - the standard library registry.
 
-There is no LSP transport yet. Each service is a plain function of the model.
+Each service is a plain function of the model. Editors ask over the engine protocol:
+`workspace.check`, `query`, `rename` and `format` (`y3 serve`, which the VS Code extension
+speaks). There is no LSP server.
 
 ## Symbols
 
-`symbolAt(document, line, column)` finds the word under the cursor in the element at that
+`symbol_at(document, line, column)` finds the word under the cursor in the element at that
 position. It then tries the word and its stems with one particle or ending removed
 (`값은` → `값`). Each candidate is resolved in this order:
 1. a callable after a namespace (`표준 줄읽기`);
@@ -23,7 +24,7 @@ position. It then tries the word and its stems with one particle or ending remov
 6. a constructor (user-declared or built-in);
 7. a record field.
 
-On declarations and plane heads, it finds types, variants and fields. `symbolOfNode(NodeId)`
+On declarations and plane heads, it finds types, variants and fields. `symbol_of_node(NodeId)`
 does the same from an HIR node.
 
 | Symbol | Identity |
@@ -39,13 +40,13 @@ does the same from an HIR node.
 
 | Symbol | Definition | References |
 |---|---|---|
-| noun | the first statement, in source order, that introduces it (`nounsIn`) | every statement of its body whose HIR mentions the noun id |
+| noun | the first statement, in source order, that introduces it (`nouns_in`) | every statement of its body whose HIR mentions the noun id |
 | plane | the plane's span | cells whose `CallPlane` targets it (in every open document), and its placements |
 | type / variant / field | its declaration | declarations mentioning it; statements constructing, matching or selecting it |
 | module | the imported document | cells that use the alias |
 | builtin | none (no source) | statements calling it |
 
-`definitionOf(NodeId)` and `referencesOf(NodeId)` are the NodeId forms.
+`Services.symbol_of_node(NodeId)` and `Services.references(NodeId)` are the NodeId forms.
 
 ## Rename
 
@@ -103,7 +104,7 @@ There is no ranking. Results are sorted by kind, then label.
 
 ## Semantic tokens
 
-`semanticTokens(document)` returns `{ line, column, length, type }` with these types:
+`semantic_tokens(document)` returns `{ line, column, length, type }` with these types:
 
 | Group | Types |
 |---|---|
@@ -111,7 +112,7 @@ There is no ranking. Results are sorted by kind, then label.
 | names | `type`, `module`, `plane`, `callable`, `noun`, `field`, `variant` |
 | other | `literal`, `comment` |
 
-Words in cells are classified by the same resolution as `symbolAt`. Literals are numbers,
+Words in cells are classified by the same resolution as `symbol_at`. Literals are numbers,
 strings and runes. Comments run from `#` outside a string to the end of the line. No
 colours are chosen here.
 

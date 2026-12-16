@@ -1,0 +1,6 @@
+; What a program means before it runs: values, types, the typed IR (HIR), the standard
+; library's callables, elaboration, type checking and program compilation.
+(library
+ (name y3_semantics)
+ (public_name y3.semantics)
+ (libraries y3.text y3.syntax y3.space y3.binary zarith uuseg))

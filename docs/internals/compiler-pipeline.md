@@ -19,7 +19,7 @@ while a program runs, next to the CFG, never inside it (§3).
 
 ## 1. HIR: what the program means
 
-HIR (`ir/hir.ts`, [typed core](../spec/typed-core.md)) is the language. It is a statement per cell, and every statement
+HIR (`semantics/hir.ml`, [typed core](../spec/typed-core.md)) is the language. It is a statement per cell, and every statement
 and expression is typed and carries provenance. HIR contains:
 
 - nouns, as ids with types, and pattern-bound locals;
@@ -37,7 +37,7 @@ rediscovers all of this on every step by moving a pointer through space.
 
 ## 2. Spatial CFG: where execution can go
 
-The spatial CFG (`compiler/cfg.ts`) makes that control flow explicit, ahead of time.
+The spatial CFG (`compiler/cfg.ml`) makes that control flow explicit, ahead of time.
 
 **A node is a cell executed in a state.** The state is:
 
@@ -86,7 +86,7 @@ send control anywhere, and a channel's back-edge carries a *value*, not the poin
 Putting either into the CFG would mean either inventing control flow that does not
 exist, or losing the relation.
 
-The temporal graph (`temporal/graph.ts`) is built by the runtime as it runs: whichever
+The temporal graph (`temporal/graph.ml`) is built by the runtime as it runs: whichever
 engine executes the CFG extends and closes the graph through the same runtime calls.
 
 - **Nodes:** symbols (α, β, ε) with their origin (`미정`, `다음`, `끝`), birth step and
@@ -100,13 +100,13 @@ engine executes the CFG extends and closes the graph through the same runtime ca
   - `closes`: the edge (channel, `끝의`, fixed point) on which a cycle closed on a
     symbol with no external cause, i.e. SELF_CAUSED.
 
-The graph is a record of relationships. It solves nothing: `temporal/solver.ts` is still
-the one solver, behind `temporal/store.ts`. The graph only records what the store was
+The graph is a record of relationships. It solves nothing: `temporal/solver.ml` is still
+the one solver, behind `temporal/store.ml`. The graph only records what the store was
 asked and answered.
 
 ## 4. Why Y3 needs MIR
 
-MIR (`compiler/mir.ts`) is the CFG with every step's work written out as explicit
+MIR (`compiler/mir.ml`) is the CFG with every step's work written out as explicit
 operations on registers:
 
 ```
@@ -164,7 +164,7 @@ nouns. This is SSA where it helps, inside a step, without φ-nodes Y3 has no use
 
 ## 5. The shared runtime core
 
-Neither engine owns semantics. `runtime/core.ts` holds every effect of execution:
+Neither engine owns semantics. `runtime/core.ml` holds every effect of execution:
 
 - noun versions and def-use;
 - frames, loops and their iterations, `처음` snapshots;
@@ -187,8 +187,8 @@ Differential testing (`engine=hir` against `engine=vm`) therefore checks exactly
 differs: control-flow compilation and evaluation order.
 
 A third engine is the WebAssembly backend (`docs/internals/wasm.md`). It compiles the
-verified bytecode's blocks to WebAssembly and shares the VM's run loop (`runSteps`) and
-operations (`executeOp`), so it differs from the VM only in where registers live and
+verified bytecode's blocks to WebAssembly and shares the VM's run loop (`Vm.run_with`) and
+operations (`Vm.execute`), so it differs from the VM only in where registers live and
 who walks the blocks of a step. Foreign calls, capabilities and replay
 (`docs/spec/ffi.md`, `docs/spec/replay.md`) are also part of the core's one effect path.
 
@@ -243,10 +243,10 @@ the debug map names the sentence and plane.
    the relation.
 5. **Semantics duplicated in the VM?** None. The VM follows edges and keeps registers.
    Everything else goes through `runtime/core`, `semantics/numeric`, `runtime/evaluate`'s
-   `ops`/`matchPattern`/`callBuiltin`, and `temporal/store`.
+   `ops`/`match_pattern`/`call_builtin`, and `temporal/store`.
 6. **Is numeric behaviour centralized?** Yes, in `semantics/numeric`. The optimizer folds
    through the same `arith`, and refuses to fold anything that would fault.
-7. **Is temporal solving centralized?** Yes. `temporal/solver.ts` is the only solver,
+7. **Is temporal solving centralized?** Yes. `temporal/solver.ml` is the only solver,
    behind `temporal/store`. The graph only records what the store was asked and
    answered.
 8. **Is effect ordering centralized?** Yes. Output holding, the effect barrier and the

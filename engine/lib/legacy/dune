@@ -1,0 +1,5 @@
+; The first Y3 language, kept so that its programs still run.
+(library
+ (name y3_legacy)
+ (public_name y3.legacy)
+ (libraries y3.text))

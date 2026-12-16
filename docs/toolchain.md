@@ -12,6 +12,7 @@ One `y3` command, Go-style.
 | `y3 test [paths…] [--engine vm\|hir]` | run every program with a `[test]` table and check it | — |
 | `y3 doc [<file>] [--json] [--std]` | a module's documentation, or the standard library's | — |
 | `y3 lock <file>` | resolve git imports and write `y3.lock` | — |
+| `y3 serve` | answer engine requests, a JSON line each, for editors | — |
 | `y3 ir`, `y3 cfg`, `y3 mir [--optimized]`, `y3 bytecode` | inspect each stage | — |
 
 The inspection commands are for debugging; nothing requires them.
@@ -25,14 +26,16 @@ through the same runtime core; a `.wasm` artifact always runs on it.
 
 Programs that declare foreign libraries (`[foreign]`, `docs/spec/ffi.md`) read them, from
 inside the program's directory only, when they are checked, built and run. `y3 test`
-runs each test with its own directory as the library root. It stays on purpose: the differential tests compare the two engines
-on every fixture and on thousands of generated programs.
+runs each test with its own directory as the library root. The interpreter stays on purpose:
+the frozen corpus holds the engines equal on every fixture and on thousands of generated
+programs.
 
 ## The editor model
 
-Editors do not drive the CLI. They use the library: `editor` in the package
-(`src/editor`), a `ProgramModel` with stable ids, structural edits, undo/redo, source
-maps, builds, runs and semantic services (`docs/internals/editor-model.md`,
+Editors do not parse the command's output. They keep the engine open, as a library
+([native interface](internals/native-interface.md)) or as a process (`y3 serve`), and ask
+its editor model: stable ids, structural edits, undo/redo, source maps, builds, runs and
+semantic services (`docs/internals/editor-model.md`,
 `docs/internals/source-mapping.md`, `docs/internals/lsp-services.md`). Its builds run the same
 pipeline as `y3 build`. The only difference is that the debug map carries each cell's ids
 and the build's revision (Y3BC 3). A plain `y3 build` has no ids and stays
@@ -94,5 +97,5 @@ Orthography (particle allomorphs) is still linted, not rewritten.
 - **Cache.** Repositories are cloned bare into `.y3/cache/` and reused. A relative
   import inside a git module stays in that repository at that commit.
 - **Canonical names.** A git module is named `git+<url>@<rev>#<path>`.
-- **No registry.** Package resolution lives in `cli/packages.ts`, behind the same
-  `ModuleResolver` interface the language already used. The language never sees a URL.
+- **No registry.** Package resolution lives in `toolchain/packages.ml`, behind the
+  resolver the language is given. The language never sees a URL.

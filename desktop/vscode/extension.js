@@ -1,81 +1,157 @@
-// A custom editor for .y3: the document stays text (VS Code's own editor and undo), the
-// view beside it is the building, asked of the same bridge process the native viewer uses.
+// Y3 in VS Code. Everything about the language is the engine's answer (`y3 serve`): this
+// file only asks, and puts the answers where VS Code wants them.
 const vscode = require("vscode");
-const { spawn } = require("child_process");
 const path = require("path");
-const readline = require("readline");
+const { spawn } = require("child_process");
+const { Engine } = require("./engine");
 
-let bridge, lines, waiting = [];
-function ask(source) {
-  if (!bridge) {
-    const file = process.env.Y3_BRIDGE || path.join(__dirname, "..", "bridge", "bridge.mjs");
-    bridge = spawn("node", [file], { stdio: ["pipe", "pipe", "inherit"] });
-    lines = readline.createInterface({ input: bridge.stdout });
-    lines.on("line", (l) => waiting.shift()?.(legacy(JSON.parse(l))));
+const Y3 = { language: "y3" };
+const PAUSE = 200; // ms after typing before checking again
+// The engine's word for each kind of word, as VS Code's token types.
+const KINDS = { keyword: "keyword", temporal: "temporal", comment: "comment", literal: "number", noun: "variable", plane: "function", callable: "function", type: "type", variant: "enumMember", field: "property", module: "namespace" };
+const LEGEND = new vscode.SemanticTokensLegend([...new Set(Object.values(KINDS))]);
+
+const setting = (name) => vscode.workspace.getConfiguration("y3").get(name);
+// The engine counts lines and columns from 1 in spans, and ranges from 0; both in UTF-16.
+const range = ([l0, c0, l1, c1]) => new vscode.Range(Math.max(0, l0), Math.max(0, c0), Math.max(0, l1), Math.max(0, c1));
+const span = (s) => range([s.start.line - 1, s.start.column - 1, s.end.line - 1, s.end.column - 1]);
+const whole = (document) => new vscode.Range(0, 0, document.lineCount, 0);
+
+class Session {
+  constructor() {
+    this.open = new Map(); // document uri → its workspace in the engine
+    this.problems = vscode.languages.createDiagnosticCollection("y3");
+    this.timers = new Map();
   }
-  return new Promise((done) => {
-    waiting.push(done);
-    bridge.stdin.write(JSON.stringify({ op: "scene", source, path: "main.y3" }) + "\n");
-  });
+
+  get engine() {
+    if (!this.running || this.running.over) {
+      this.open.clear();
+      this.running = new Engine(setting("path"), (why) => {
+        if (why.code === "ENOENT") vscode.window.showErrorMessage(`Y3: "${setting("path")}" was not found. Set y3.path to the y3 command line.`);
+      });
+    }
+    return this.running;
+  }
+
+  // Asks about a document as it is now; null when the engine has nothing to say.
+  async ask(op, document, fields = {}) {
+    const engine = this.engine, uri = document.uri.toString(), source = document.getText();
+    if (!this.open.has(uri)) this.open.set(uri, engine.ask("workspace.open", { source, path: document.isUntitled ? null : document.uri.fsPath }).then((r) => r.workspace));
+    try {
+      return await engine.ask(`workspace.${op}`, { workspace: await this.open.get(uri), source, ...fields });
+    } catch {
+      return null;
+    }
+  }
+
+  at(op, document, position, fields) {
+    return this.ask(op, document, { line: position.line + 1, column: position.character + 1, ...fields });
+  }
+
+  soon(document) {
+    if (document.languageId !== "y3") return;
+    const uri = document.uri.toString();
+    clearTimeout(this.timers.get(uri));
+    this.timers.set(uri, setTimeout(() => this.check(document), PAUSE));
+  }
+
+  async check(document) {
+    const version = document.version, answer = await this.ask("check", document);
+    if (!answer || document.isClosed || document.version !== version) return;
+    const here = document.isUntitled ? null : path.resolve(document.uri.fsPath);
+    const own = answer.diagnostics.filter((d) => d.path === null || (here && path.resolve(d.path) === here));
+    this.problems.set(document.uri, own.map((d) => {
+      const r = range(d.range);
+      const found = new vscode.Diagnostic(r.isEmpty ? r.with(undefined, r.end.translate(0, 1)) : r, d.message, d.severity === "error" ? vscode.DiagnosticSeverity.Error : vscode.DiagnosticSeverity.Warning);
+      return Object.assign(found, { code: d.code, source: "y3" });
+    }));
+  }
+
+  close(document) {
+    const uri = document.uri.toString(), workspace = this.open.get(uri);
+    clearTimeout(this.timers.get(uri));
+    this.open.delete(uri);
+    this.problems.delete(document.uri);
+    if (workspace && this.running && !this.running.over) workspace.then((w) => this.running.ask("workspace.close", { workspace: w })).catch(() => {});
+  }
+
+  dispose() {
+    this.problems.dispose();
+    this.timers.forEach(clearTimeout);
+    this.running?.stop();
+  }
 }
 
-// The view was written for the first bridge; this maps the current scene onto it.
-// ponytail: no ribbons here (tris stay empty); the native IDE draws them from scene.routes.
-function legacy(scene) {
-  for (const c of scene.cubes ?? []) {
-    Object.assign(c, c.roof ?? {});
-    c.ran = (c.visits ?? 0) > 0;
-    [c.line, c.col] = c.range ?? [null, null];
-  }
-  return { ...scene, tris: [], colors: [] };
+function activate(context) {
+  const s = new Session();
+  const places = (document, found) => (found ?? []).filter((l) => l.span).map((l) => new vscode.Location(document.uri, span(l.span)));
+  const saved = async (document) => (document.isUntitled || document.isDirty ? (await document.save()) && document : document);
+  context.subscriptions.push(
+    s,
+    vscode.workspace.onDidOpenTextDocument((d) => s.soon(d)),
+    vscode.workspace.onDidChangeTextDocument((e) => s.soon(e.document)),
+    vscode.workspace.onDidCloseTextDocument((d) => d.languageId === "y3" && s.close(d)),
+    vscode.languages.registerDocumentSemanticTokensProvider(Y3, {
+      async provideDocumentSemanticTokens(document) {
+        const answer = await s.ask("check", document), tokens = new vscode.SemanticTokensBuilder(LEGEND);
+        for (const t of answer?.tokens ?? []) if (KINDS[t.type]) tokens.push(new vscode.Range(t.line - 1, t.column - 1, t.line - 1, t.column - 1 + t.length), KINDS[t.type]);
+        return tokens.build();
+      },
+    }, LEGEND),
+    vscode.languages.registerHoverProvider(Y3, {
+      async provideHover(document, position) {
+        const q = await s.at("query", document, position);
+        return q?.hover ? new vscode.Hover(new vscode.MarkdownString().appendCodeblock(q.hover, "y3")) : null;
+      },
+    }),
+    vscode.languages.registerDefinitionProvider(Y3, {
+      async provideDefinition(document, position) {
+        const q = await s.at("query", document, position);
+        return places(document, q?.definition ? [q.definition] : []);
+      },
+    }),
+    vscode.languages.registerReferenceProvider(Y3, {
+      async provideReferences(document, position) {
+        return places(document, (await s.at("query", document, position))?.references);
+      },
+    }),
+    vscode.languages.registerCompletionItemProvider(Y3, {
+      async provideCompletionItems(document, position) {
+        const kinds = { module: vscode.CompletionItemKind.Module, noun: vscode.CompletionItemKind.Variable, callable: vscode.CompletionItemKind.Function, plane: vscode.CompletionItemKind.Function, type: vscode.CompletionItemKind.Struct };
+        return ((await s.at("query", document, position))?.completion ?? []).map((c) => Object.assign(new vscode.CompletionItem(c.label, kinds[c.kind] ?? vscode.CompletionItemKind.Text), { detail: c.detail }));
+      },
+    }),
+    vscode.languages.registerRenameProvider(Y3, {
+      async provideRenameEdits(document, position, to) {
+        const answer = await s.at("rename", document, position, { to });
+        if (!answer || answer.refused) throw new Error(answer?.refused ?? "nothing here can be renamed");
+        const edit = new vscode.WorkspaceEdit();
+        edit.replace(document.uri, whole(document), answer.source);
+        return edit;
+      },
+    }),
+    vscode.languages.registerDocumentFormattingEditProvider(Y3, {
+      async provideDocumentFormattingEdits(document) {
+        const answer = await s.ask("format", document);
+        return answer?.source !== undefined && answer.source !== document.getText() ? [vscode.TextEdit.replace(whole(document), answer.source)] : [];
+      },
+    }),
+    vscode.commands.registerCommand("y3.run", async () => {
+      const document = vscode.window.activeTextEditor && (await saved(vscode.window.activeTextEditor.document));
+      if (!document) return;
+      // As the terminal's own process, so nothing in a file's name is read by a shell.
+      const terminal = vscode.window.createTerminal({ name: `Y3: ${path.basename(document.uri.fsPath)}`, shellPath: setting("path"), shellArgs: ["run", document.uri.fsPath], isTransient: true });
+      terminal.show(true);
+    }),
+    vscode.commands.registerCommand("y3.ide", async () => {
+      const document = vscode.window.activeTextEditor && (await saved(vscode.window.activeTextEditor.document));
+      if (!document) return;
+      spawn(setting("idePath"), [document.uri.fsPath], { detached: true, stdio: "ignore" }).on("error", () => vscode.window.showErrorMessage(`Y3: "${setting("idePath")}" did not start. Set y3.idePath to the Y3 IDE.`)).unref();
+    }),
+  );
+  vscode.workspace.textDocuments.forEach((d) => s.soon(d));
+  return s;
 }
 
-class Space {
-  constructor(context) { this.context = context; }
-  async resolveCustomTextEditor(document, panel) {
-    const media = vscode.Uri.joinPath(this.context.extensionUri, "media");
-    panel.webview.options = { enableScripts: true, localResourceRoots: [media] };
-    panel.webview.html = page(panel.webview.asWebviewUri(vscode.Uri.joinPath(media, "Pretendard-Medium.otf")), panel.webview.asWebviewUri(vscode.Uri.joinPath(media, "view.js")), panel.webview.cspSource);
-    let epoch = 0, timer;
-    const send = () => {
-      clearTimeout(timer);
-      timer = setTimeout(async () => {
-        const mine = ++epoch, t0 = Date.now();
-        const scene = await ask(document.getText());
-        if (mine === epoch) panel.webview.postMessage({ scene, bridgeMs: Date.now() - t0 });
-      }, 150);
-    };
-    const sub = vscode.workspace.onDidChangeTextDocument((e) => e.document === document && send());
-    panel.onDidDispose(() => sub.dispose());
-    // The cell picked in space is the sentence shown in the text.
-    panel.webview.onDidReceiveMessage(async (m) => {
-      if (m.type === "ready") send();
-      if (m.type === "pick" && m.line != null) {
-        const at = new vscode.Position(m.line, m.col);
-        const shown = vscode.window.visibleTextEditors.find((e) => e.document === document);
-        await vscode.window.showTextDocument(document, { viewColumn: shown?.viewColumn ?? vscode.ViewColumn.One, selection: new vscode.Range(at, at), preserveFocus: true });
-      }
-    });
-  }
-}
-
-const page = (font, script, csp) => `<!DOCTYPE html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src ${csp}; script-src ${csp}; style-src 'unsafe-inline';">
-<style>@font-face{font-family:Pretendard;src:url(${font});font-weight:500}
-html,body{margin:0;height:100%;background:#000c18;overflow:hidden;font:13px Pretendard;color:#6688cc}
-canvas{display:block;width:100vw;height:100vh}#s{position:fixed;left:14px;bottom:10px}</style></head>
-<body><canvas></canvas><div id="s"></div><script src="${script}"></script></body></html>`;
-
-exports.activate = (context) => {
-  context.subscriptions.push(vscode.window.registerCustomEditorProvider("y3.space", new Space(context), { webviewOptions: { retainContextWhenHidden: true } }));
-  // Text on the left, its building on the right: open the space beside each .y3 once.
-  const opened = new Set();
-  const beside = (doc) => {
-    if (doc?.languageId !== "y3" || opened.has(doc.uri.toString())) return;
-    opened.add(doc.uri.toString());
-    vscode.commands.executeCommand("vscode.openWith", doc.uri, "y3.space", { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true });
-  };
-  vscode.window.visibleTextEditors.forEach((e) => beside(e.document));
-  context.subscriptions.push(vscode.window.onDidChangeActiveTextEditor((e) => beside(e?.document)));
-};
-exports.deactivate = () => bridge?.kill();
+module.exports = { activate };

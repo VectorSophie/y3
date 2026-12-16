@@ -1,21 +1,17 @@
+# Build outputs
+_build/
+desktop/target/
+desktop/dist/
+*.install
+
+# From before the engine was OCaml (branch archive/typescript)
 node_modules/
 dist/
 web-dist/
 .vite/
-coverage/
 
 *.log
-npm-debug.log*
-pnpm-debug.log*
-
 .DS_Store
 Thumbs.db
-
 .idea/
 .vscode/
-
-*.tsbuildinfo
-
-# Desktop IDE build outputs
-desktop/target/
-desktop/bridge/bridge.mjs

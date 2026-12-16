@@ -1,7 +1,7 @@
 # Bytecode and the VM
 
 Bytecode is MIR in a portable, versioned, verified form. One MIR operation is one
-instruction. `compiler/bytecode.ts` defines the format; `runtime/vm.ts` runs it.
+instruction. `compiler/bytecode.ml` defines the format; `compiler/vm.ml` runs it.
 
 ## The artifact (`.y3b`)
 
@@ -17,7 +17,7 @@ Y3BC 4
 | Field | Holds |
 |---|---|
 | `magic`, `version` | `Y3BC`, `4`. Any other version is refused with "rebuild from source". |
-| `module`, `maxSteps`, `start` | the manifest's name, step limit and start pose |
+| `module`, `max_steps`, `start` | the manifest's name, step limit and start pose |
 | `registers` | registers per step, at most |
 | `bodies` | the noun table of the main volume and of each callable plane: id, name and **resolved type** |
 | `typedefs` | the program's own type declarations (records and sums); the built-in ones are implied |
@@ -25,7 +25,7 @@ Y3BC 4
 | `constants` | literal values. Integers are strings, because they are unbounded. Floats keep `NaN`, `+Inf`, `-Inf` and `-0` exactly, with their width. |
 | `patterns` | match patterns, with their literals encoded like constants |
 | `types` | value types: the type of each literal (`const`), construction (`construct`) and array (`array`), the three places the operands alone do not determine it |
-| `callTypes` | the instantiated argument and result types of built-in calls (checked arithmetic and conversions need them) |
+| `call_types` | the instantiated argument and result types of built-in calls (checked arithmetic and conversions need them) |
 | `edges` | CFG edges: kind, the machine instruction a trace reports, next pose, target |
 | `entries` | where each body starts |
 | `nodes` | **the debug map**: per CFG node, its body, full pose, sentence, plane and source span; (format 3) `ids`, the stable identities of its cell when an editor model built it (`docs/internals/source-mapping.md`) |
@@ -35,7 +35,7 @@ Y3BC 4
 | `revision` | (format 3) the editor model's `ProgramRevision` the artifact was built from, or `null` |
 
 An instruction is `[opcode, operand…]`. Opcodes and operand kinds come from a single
-table, `OPS` in `compiler/bytecode.ts`: 36 opcodes, from `0 const` to `34 end`, and
+table, `OPS` in `compiler/bytecode.ml`: 36 opcodes, from `0 const` to `34 end`, and
 `35 foreign` (`[35, dst, "<library>.<name>", [args…]]`, version 2). Operands
 are registers, noun ids, pool indices, strings or small integers. A terminator is one of:
 
@@ -51,7 +51,7 @@ test checks it.
 
 ## The verifier
 
-`loadBytecode` checks everything before anything runs; it does not trust that a
+`Bytecode.load` checks everything before anything runs; it does not trust that a
 compiler wrote the module. It refuses:
 
 - an unknown opcode, or the wrong number of operands;
@@ -73,7 +73,7 @@ compiler wrote the module. It refuses:
 - (format 2) a `foreign` instruction calling a function the `foreign` table does not declare;
   a malformed library or declaration entry, field by field; a library path outside the
   project or a hash that is not 64 hex digits; a declaration naming an unpinned library,
-  declared twice, or breaking the FFI rules (`checkDecl`: a pure function with pointers,
+  declared twice, or breaking the FFI rules (`check_decl`: a pure function with pointers,
   a free without a pointer, two out-buffers, an out-buffer that is not the result, a type
   that does not cross).
 
@@ -94,7 +94,7 @@ outcome.
 
 `.y3b` is directly executable (`y3 run artifact.y3b`), so it is an external format, and
 a hand-written artifact must not be able to express a program the type checker could
-never produce. After the structural checks, `compiler/verify-types.ts` proves the
+never produce. After the structural checks, `compiler/verify.ml` proves the
 **typed-MIR invariant** from the artifact alone. It reads the serialized resolved types;
 it does not run the source type checker again.
 
@@ -114,10 +114,10 @@ same register (a match's result, say), the artifact is refused.
 | Instruction | Rule |
 |---|---|
 | `const` | the constant is a value of its declared type: an integer in range, a float of matching width, a rune, Text, Bool, Unit, or data that fits its declaration |
-| `load`, `recorded`, `pastLeft` | the register takes the noun's type |
+| `load`, `recorded`, `past_left` | the register takes the noun's type |
 | `assign`, `promise` | the value's type is the noun's type |
 | `past` | both sides have one type |
-| `anchorRead` | the noun's type; for `끝`, a temporal type |
+| `anchor_read` | the noun's type; for `끝`, a temporal type |
 | `declare`, `receive` | the noun is `bigint`, `Text` or an open variable: only those reach the temporal store |
 | `move`, `now` | the source's type |
 | `arith` | both operands and the result are the instruction's numeric type |
@@ -126,11 +126,11 @@ same register (a match's result, say), the artifact is refused.
 | `order` | operands of one numeric type or Rune, giving Bool |
 | `builtin` | the registers' types are the call types' arguments. The call types are an instantiation of the callable's signature, with every type parameter bound consistently, the rest arguments respected, and the bounds (`number`, `integer`, `float`, `key`) satisfied |
 | `construct` | the result is the named type, and each field register has its field's instantiated type |
-| `field`, `checkField`, `setField` | the record's field, by declaration |
+| `field`, `check_field`, `set_field` | the record's field, by declaration |
 | `array` | `[T; N]` with N elements, each of type T |
 | `index` | an array, slice or List element, with an `i64` index |
-| `setIndex`, `checkWritable`, `writePosition` | an array or List (never a slice), an `i64` position, a value of the element type |
-| `sliceBound`, `slice`, `length` | an array or slice, with `i64` bounds |
+| `set_index`, `check_writable`, `write_position` | an array or List (never a slice), an `i64` position, a value of the element type |
+| `slice_bound`, `slice`, `length` | an array or slice, with `i64` bounds |
 | `test` | the pattern matches the scrutinee's type, and its bindings get the field types, available only on the matching branch |
 | `test` terminator | `bool`: a Bool register; `eq`/`order`: as the instructions |
 | `if` | a Bool register |
@@ -149,19 +149,19 @@ independently, the invariants the VM and the runtime rely on.
 
 ## The VM
 
-`runExecutable(executable, program, manifest, options)` holds:
+`Vm.run(executable, program, manifest, options)` holds:
 
-- the runtime core (`runtime/core.ts`), the same one the HIR interpreter uses: nouns,
+- the runtime core (`runtime/core.ml`), the same one the HIR interpreter uses: nouns,
   frames, loops, the temporal store and graph, output and effects;
 - a register file, fresh for each step;
 - a stack of call continuations.
 
 Each step:
 
-1. `beginStep` in the core, at the node's position;
+1. `begin_step` in the core, at the node's position;
 2. the node's blocks, operation by operation, until a terminator leaves the node;
 3. a trace entry, with the edge's instruction and next pose;
-4. `stepOutcome` from `runtime/machine` (HALT, VOID, STEP_LIMIT), the same rule the
+4. `step_outcome` from `runtime/machine` (HALT, VOID, STEP_LIMIT), the same rule the
    machine uses.
 
 A `RuntimeFault` ends the run with `FAULT` at that step, exactly as in the interpreter. A
@@ -170,15 +170,15 @@ exactly as in the interpreter.
 
 The VM has no movement logic, no arithmetic of its own, no pattern matcher, no
 temporal logic and no built-in dispatch. It calls `semantics/numeric` through the core,
-`matchPattern` and `ops` from `runtime/evaluate`, `temporal/store` through the core, and
-`callBuiltin`. The only things it does differently from the interpreter are following
+`match_pattern` and `ops` from `runtime/evaluate`, `temporal/store` through the core, and
+`call_builtin`. The only things it does differently from the interpreter are following
 CFG edges and holding values in registers.
 
-The VM is split along that line (`runtime/vm.ts`): `executeOp` and
-`executeTest` run one operation or test, `runSteps` is the run loop (steps, trace,
+The VM is split along that line (`compiler/vm.ml`): `Vm.execute` and
+`Vm.test` run one operation or test, `Vm.run_with` is the run loop (steps, trace,
 faults, edges, back edges, calls, returns), and a backend supplies only the blocks of
 one step. The VM keeps registers in an array; the WebAssembly backend keeps them in
-`externref` locals and calls the same `executeOp` through its imports.
+`externref` locals and calls the same `Vm.execute` through its imports.
 
 ## Compatibility
 
@@ -196,13 +196,13 @@ them) and the module's `revision`. Instructions and their meaning are unchanged.
 1 and 2 are refused with "rebuild from source". A build without an editor model has no
 ids and a null revision, so plain builds stay reproducible.
 
-**Version 4 (experimental)** appends `momentRead`, `mark` and `orderLater` (opcodes
+**Version 4 (experimental)** appends `moment_read`, `mark` and `order_later` (opcodes
 36–38) for named moments and orderings checked once known; opcodes 0–35 keep their
 numbers. Versions 1–3 are refused with "rebuild from source".
 
 A WebAssembly artifact (`docs/internals/wasm.md`) carries its Y3BC text in a custom section and
 is verified through it.
 
-Version 1 gained its type tables (`typedefs`, typed `bodies`, `types`, `callTypes`) and
+Version 1 gained its type tables (`typedefs`, typed `bodies`, `types`, `call_types`) and
 the typed `const`/`construct`/`array` operands before it was first used. No version-1
 artifact existed before that, so the number did not change.

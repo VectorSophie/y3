@@ -20,7 +20,7 @@ each is a conformance test (`tests/conformance/`) with its expected outcome.
 | D3 | **No past machine snapshots.** The runtime keeps only the symbolic value versions and dependency information that temporal constraints need (§6.1). |
 | D4 | **Orthography is lint, not syntax.** Interchangeable allomorphs (은/는, 이/가, 을/를, 으로/로, 이었다/였다) are all accepted, reported as non-canonical, and rewritten by the formatter. Particles and endings that change meaning stay semantic (§5.5). |
 | D5 | **Loops are anchor-based cycles inside spatial execution**, not whole planes. `여기가 처음이다` opens a cycle, `끝은 처음이다` continues it, and a plane can hold several cycles (§4). |
-| D6 | **One implementation language: TypeScript.** One parser, one semantic model. Integers are `bigint`. The solver is a small hand-written linear-equality solver: no Z3, no SMT, no Go. Rust is an option later only for an isolated solver (native + WebAssembly). |
+| D6 | **One implementation of the language.** One parser, one semantic model, in OCaml (TypeScript until December 2026: [the migration](../internals/engine-migration.md)). Integers are unbounded and exact. The solver is a small hand-written linear-equality solver: no Z3, no SMT. |
 | D7 | **Pipeline discipline:** source → AST → semantic model → runtime. The parser never constructs runtime behaviour. |
 
 ---
@@ -126,22 +126,14 @@ countdown/
 `y3 pack countdown/` reverses it. `pack(unpack(doc))` is exactly `fmt(doc)`. **To Y3 a `.y2` is a plane, not a file**: it has no
 imports and no path semantics, and `:basement:` is a name inside the space, never a path.
 
-### 1.3 Code organisation (TypeScript)
+### 1.3 Code organisation
 
-```
-src/
-  language/   AST, document parser, sentence grammar, diagnostics
-  space/      plane, volume (semantic model), orientation
-  runtime/    machine, movement, trace, outcomes
-  temporal/   symbols, versions, constraints, solver
-  format/     formatter, projections, plane refactors
-  container/  document I/O, pack / unpack
-  v1/         the first language's interpreter
-```
+One library per layer in `engine/lib/`, each depending only on those before it
+([architecture](../architecture.md)).
 
 ```
 source ──parse──▶ AST ──resolve──▶ semantic model (Space) ──run──▶ outcome + trace
-              (language/)        (space/)                   (runtime/ ⇄ temporal/)
+              (syntax/)          (space/)                   (runtime/ ⇄ temporal/)
 ```
 
 The parser produces data, never closures or behaviour. The runtime consumes the

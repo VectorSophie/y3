@@ -123,26 +123,24 @@ program sees that at the call that needed it (§ capabilities in `docs/spec/ffi.
 
 ## Decisions
 
-**Foreign code is WebAssembly (the wasm32 C ABI), not native shared libraries.** C ABI
-interoperability in Node otherwise needs a native addon: a build toolchain, per-platform
-binaries, and a dependency that cannot run in a browser. A wasm32 module compiled from C
-(`clang --target=wasm32 -nostdlib -Wl,--no-entry`) has a precisely specified C ABI, loads
-with the standard `WebAssembly` API in Node *and* in browsers, and is sandboxed by
-construction. Native libraries are deferred, behind the same `ForeignHost` interface
-(`docs/spec/ffi.md`).
+**Foreign code is WebAssembly (the wasm32 C ABI), not native shared libraries.** A native
+library needs a build per platform and can do anything to the process that loads it. A
+wasm32 module compiled from C (`clang --target=wasm32 -nostdlib -Wl,--no-entry`) has a
+precisely specified C ABI, is the same file everywhere, and is sandboxed by construction.
+Native libraries are deferred (`docs/spec/ffi.md`); which runtime executes the module is an
+engine's own matter ([measured](../internals/engine-migration.md#foreign-code-which-webassembly-runtime)).
 
 **The WASM backend compiles Y3BC to WebAssembly and imports the runtime core.** The
 alternatives were:
 - **Direct MIR → WASM with its own runtime:** that would re-implement the temporal
   solver, the store, frames, effects and numerics in WASM. It is a second semantics, and
   the compiler pipeline's rule is one.
-- **The VM itself compiled to WASM:** that needs the TypeScript runtime ported to a
-  WASM-compiled language, the same duplication by another route.
+- **The VM itself compiled to WASM:** a second build of the whole runtime, to be kept equal
+  to the first.
 
 The chosen design compiles what is genuinely backend-level (blocks, registers, dispatch)
-and imports what is semantic, in the style of Go's `wasm_exec.js` or Emscripten's JS
-runtime. It runs anywhere JavaScript and WebAssembly do, which is exactly the web
-IDE's need. A native host, later, would implement the same imports.
+and imports what is semantic. The engine implements those imports; another host could
+implement the same ones.
 
 **Replay lives in the runtime core.** Recording and replaying happen at the one effect
 path, so they are the same for the HIR interpreter, the VM and the WASM backend.
@@ -155,27 +153,32 @@ meaning is not changed in place: a v1 artifact is refused with "rebuild from sou
 
 | Part | Code | Reference |
 |---|---|---|
-| foreign functions | `language/declarations.ts` (`외부`), `semantics/program.ts` (`declareForeign`), `runtime/ffi.ts`, `runtime/wasm-binary.ts` | `docs/spec/ffi.md` |
-| capabilities, events, replay | `stdlib/host.ts`, `runtime/core.ts` (`external`), `runtime/payload.ts`, `tools/replay.ts`, `tools/sha256.ts` | `docs/spec/replay.md` |
-| WebAssembly backend | `compiler/wasm.ts`, `runtime/wasm-host.ts`, `runtime/vm.ts` (`runSteps`, `executeOp`) | `docs/internals/wasm.md` |
-| Y3BC 2 | `compiler/bytecode.ts` (`loadForeign`), `compiler/verify-types.ts` (`foreign`) | `docs/internals/bytecode.md` |
+| foreign functions | `syntax/declarations.ml` (`외부`), `semantics/program.ml` (`declare_foreign`), `runtime/ffi_runtime.ml`, `binary/wasm_binary.ml` | `docs/spec/ffi.md` |
+| capabilities, events, replay | `semantics/host.ml`, `runtime/core.ml` (`external`), `runtime/payload.ml`, `toolchain/replay.ml`, `binary/sha256.ml` | `docs/spec/replay.md` |
+| WebAssembly backend | `compiler/wasm_backend.ml`, `compiler/vm.ml` (`Vm.run_with`, `Vm.execute`) | `docs/internals/wasm.md` |
+| Y3BC 2 | `compiler/bytecode.ml` (`read_foreign`), `compiler/verify.ml` (`foreign`) | `docs/internals/bytecode.md` |
 
 ## Security audit
 
+The tests quoted here and below are those of the first implementation's suite (branch
+`archive/typescript`), where each was also shown to catch its planted bug. The programs
+and the damaged artifacts they ran are in `tests/corpus.txt`, which holds the engine to the
+same answers.
+
 | Threat | Defence | Test |
 |---|---|---|
-| library path traversal | `[foreign]` paths are relative, no `..`, no absolute or drive paths (`isProjectPath`, manifest and bytecode loader); the CLI resolves symbolic links and refuses a real path outside the program's directory (`libraryLoader`) | `ffi.test.ts`: "a library outside the project", "the CLI loads libraries only from inside the project"; hostile bytecode "outside the project" |
+| library path traversal | `[foreign]` paths are relative, no `..`, no absolute or drive paths (`is_project_path`, manifest and bytecode loader); the CLI resolves symbolic links and refuses a real path outside the program's directory (`library_loader`) | "a library outside the project", "the CLI loads libraries only from inside the project"; hostile bytecode "outside the project" |
 | a library swapped after build | sha256 pinned in the program and artifact, checked before instantiation | "a host that cannot load the library, or loads different bytes"; hostile bytecode "another hash" |
 | a library reaching the host | instantiated with no imports; a library that declares any import is refused | "a library with imports" |
 | symbol lookup | only exported **functions** whose wasm type equals the declaration's; checked at build and again at load | "the declared wasm type must be the library's real export type", "cannot point a symbol at a different export" |
-| malformed ABI declarations | `checkDecl` at build and at load; types that do not cross (`i128`, `bigint`, `Text` results) are refused | "types that do not cross, and contradictory attributes", "cannot bypass the declaration rules" |
+| malformed ABI declarations | `check_decl` at build and at load; types that do not cross (`i128`, `bigint`, `Text` results) are refused | "types that do not cross, and contradictory attributes", "cannot bypass the declaration rules" |
 | buffer bounds | buffers live in the library's memory, never Y3's; `y3_alloc` results are bounds-checked before copying; out-of-bounds foreign loads trap and FAULT | "an allocator that returns an address outside memory", "a trap in foreign code" |
 | pointer forgery | `Foreign` is opaque: no constant, constructor or conversion; the type verifier refuses a non-`Foreign` register for a `Foreign` parameter; handle ids are checked against the run's table and library | "a Foreign value cannot be made from an integer", "cannot forge a pointer" |
 | use after close / free, double free | files: `Err(Closed)`; foreign: handles checked before every call | "use after free and double free are FAULTs" |
 | foreign results outside their type | range-checked; null pointers refused | "a result outside its declared type is an ABI violation" |
-| WASM capability escape | a compiled program imports only module `y3`; the `.wasm` must equal the compilation of its verified bytecode | `wasm.test.ts`: "code that is not the compilation of its bytecode is refused" |
-| replay tampering | header, JSON, integrity hash (corruption detection, not authentication), program hash; every replayed result decoded defensively and checked against the effect's type; divergence stops the run | `replay.test.ts`: "refuses truncated, tampered…", "a forged log … cannot hand the program a value outside its type" |
-| untrusted Y3BC + FFI | the three guards in `docs/internals/bytecode.md` (loader, type verifier, runtime) | `ffi.test.ts` "FFI: hostile bytecode" |
+| WASM capability escape | a compiled program imports only module `y3`; the `.wasm` must equal the compilation of its verified bytecode | "code that is not the compilation of its bytecode is refused" |
+| replay tampering | header, JSON, integrity hash (corruption detection, not authentication), program hash; every replayed result decoded defensively and checked against the effect's type; divergence stops the run | "refuses truncated, tampered…", "a forged log … cannot hand the program a value outside its type" |
+| untrusted Y3BC + FFI | the three guards in `docs/internals/bytecode.md` (loader, type verifier, runtime) | "FFI: hostile bytecode" |
 | denied capabilities | `external` checks before acting; denied file operations return `Err(PermissionDenied)`, others FAULT | "a denied file system…", "a denied clock or stdin…", "a host that denies ffi" |
 
 Not defended: a foreign function that never returns hangs the run (no step limit inside
@@ -186,10 +189,10 @@ Both are the unsafe boundary's contract.
 
 **1. What exact guarantee does safe Y3 provide around FFI?** Without an `외부`
 declaration no foreign code runs. With one, calls are type-checked against the declared
-signature (`check.ts`, `ForeignCall`); every value crossing is a copy; results are inside
-their declared type or the call FAULTs (`ffi.ts`, `fromWasm`); pointers are opaque handles;
-effects keep their order (`core.ts`, `external`); the library cannot reach the host (no
-imports, `checkLibrary`). Tests: `tests/ffi.test.ts`.
+signature (`semantics/check.ml`, `ForeignCall`); every value crossing is a copy; results are inside
+their declared type or the call FAULTs (`runtime/ffi_runtime.ml`, `from_wasm`); pointers are opaque handles;
+effects keep their order (`runtime/core.ml`, `external`); the library cannot reach the host (no
+imports, `check_library`).
 
 **2. What does unsafe permit?** Trusting a declaration: that the symbol computes what it
 claims, that `순수` is really pure, that `해제` really frees, and that the library keeps its
@@ -203,7 +206,7 @@ names the resource `(library, address, generation)`, not the call that returned 
 (`ForeignRuntime.issue`): a live pointer returned again is the same handle, so freeing
 through any alias kills every alias, and an address reused after a free gets a new
 generation, so a stale alias never revives. A `해제` declaration takes exactly one
-`Foreign` parameter (`checkDecl`), so which resource it consumes is never ambiguous.
+`Foreign` parameter (`check_decl`), so which resource it consumes is never ambiguous.
 Tests: "a pointer returned twice while live is one resource", "freeing through one alias
 invalidates every alias", "an address reused after a free is a new generation", "해제
 takes exactly one Foreign pointer".
@@ -212,26 +215,26 @@ takes exactly one Foreign pointer".
 conversion exists; the checker refuses `i64` for `Foreign` ("a Foreign value cannot be
 made from an integer…").
 
-**5. Can bytecode forge one?** No. Constants cannot be resources (`decodeValue`); the type
+**5. Can bytecode forge one?** No. Constants cannot be resources (`read_constant`); the type
 verifier refuses a non-`Foreign` register for a `Foreign` parameter ("cannot forge a
 pointer"); at run time a handle id must be in this run's table, for this library, not freed
-(`ForeignRuntime.address`).
+(`Ffi_runtime`).
 
 **6. Are all foreign calls effect barriers by default?** Yes. Only `순수` opts out
-(`core.ts`, `env.foreign`). Tests: "a foreign call is an effect barrier", "a 순수 call is not
+(`runtime/core.ml`, `env.foreign`). Tests: "a foreign call is an effect barrier", "a 순수 call is not
 a barrier".
 
 **7. Is there one effect-ordering implementation?** Yes: `external` and `commit` in
-`runtime/core.ts`. Standard library effects, foreign calls, WASM imports and replay all go
+`runtime/core.ml`. Standard library effects, foreign calls, WASM imports and replay all go
 through them (`docs/spec/replay.md`, effect ordering audit).
 
-**8. Does WASM duplicate runtime semantics?** No. Its imports call `executeOp` and
-`executeTest`; its run loop is `runSteps`; both are the VM's (`runtime/vm.ts`,
-`runtime/wasm-host.ts`). The module holds dispatch and registers only. Planted bugs in the
+**8. Does WASM duplicate runtime semantics?** No. Its imports call `Vm.execute` and
+`Vm.test`; its run loop is `Vm.run_with`; both are the VM's (`compiler/vm.ml`,
+`compiler/wasm_backend.ml`). The module holds dispatch and registers only. Planted bugs in the
 WASM host (wrapping add, a skipped constraint) are caught by the differential suite.
 
 **9. Does WASM preserve checked arithmetic?** Yes, because it never does arithmetic:
-values are `externref`s and arithmetic is `semantics/numeric` through the core. Test:
+values are `externref`s and arithmetic is `semantics/numeric.ml` through the core. Test:
 "checked arithmetic: overflow, division by zero and MIN / -1 FAULT".
 
 **10. Does WASM preserve temporal outcomes?** Yes: one solver, reached through the core.
@@ -247,13 +250,13 @@ returns the recorded result and never calls `perform`; output is compared, not t
 Test: "replays stdin, clock and file reads on a different host, without acting" (the file
 write does not happen). Exception by design: `순수` foreign calls run for real.
 
-**13. Can Host deny capabilities?** Yes: `Host.capabilities`; `memoryHost({ deny })`.
-Tests in `replay.test.ts` ("capabilities") and `ffi.test.ts`.
+**13. Can Host deny capabilities?** Yes: `Host.capabilities`; `Host.memory ~deny`.
+Tests: "capabilities".
 
 **14. Can malformed Y3BC reach a foreign call?** Only a call the loader, the type
-verifier and the runtime all accept: a declared function (`loadForeign`), with arguments of
-the declared types (`verify-types.ts`), into a library with the pinned hash whose real
-exports match (`ForeignRuntime.instance`). Tests: "FFI: hostile bytecode".
+verifier and the runtime all accept: a declared function (`read_foreign`), with arguments of
+the declared types (`compiler/verify.ml`), into a library with the pinned hash whose real
+exports match (`Ffi_runtime.instance`). Tests: "FFI: hostile bytecode".
 
 **15. What is intentionally deferred?** Native shared libraries, callbacks,
 structs by value, nullable pointers as `Option<Foreign>`, a WASM build of the runtime,
@@ -289,7 +292,7 @@ Each was planted in a copy of the code, the FFI, WASM and replay suites run, and
 
 - **Replayed results were not type-checked.** A forged log with a recomputed integrity hash
   could return Text from `시계 지금`. Every replayed payload is now decoded defensively and
-  checked against the effect's declared result type (`conformsTo`, `runtime/payload.ts`).
+  checked against the effect's declared result type (`Payload.conforms`, `runtime/payload.ml`).
 - **Two tests were weaker than they looked** (planted bugs 4 and 8 survived the first
   run): the pointer-forgery test reused a register and was refused for the wrong reason,
   and no WASM test anchored a loop under a non-default `up`. Both were strengthened.
