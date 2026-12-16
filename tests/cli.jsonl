@@ -325,7 +325,7 @@
 {"args":["build","conformance/core/lib/geometry.y3"],"status":1,"out":"d41d8cd98f00","err":"fb0ea421f9c7"}
 {"args":["run","conformance/core/lib/geometry.y3"],"status":1,"out":"d41d8cd98f00","err":"71da16cd5e43"}
 {"args":["build","wrong.y3"],"status":1,"out":"d41d8cd98f00","err":"cad89489fab8"}
-{"args":["build","examples/ffi/ffi.y3","--target","elf"],"status":1,"out":"d41d8cd98f00","err":"cf661479c868"}
+{"args":["build","examples/ffi/ffi.y3","--target","elf"],"status":1,"out":"d41d8cd98f00","err":"6c0d09909b9a"}
 {"args":["run","files.y3","--record","log.y3r"],"stdin":"첫 줄\r\n둘 셋\n","status":0,"out":"1221ba5ea90e","err":"d41d8cd98f00","files":{"./log.y3r":"9d85dca169a7"}}
 {"args":["run","files.y3","--replay","log.y3r"],"status":0,"out":"1221ba5ea90e","err":"d41d8cd98f00"}
 {"args":["run","void.y3","--replay","log.y3r"],"status":1,"out":"d41d8cd98f00","err":"b77440fc20b1"}
@@ -341,7 +341,7 @@
 {"args":["fmt","examples/stairwell.y3","-p","strong","-w"],"status":0,"out":"d41d8cd98f00","err":"d41d8cd98f00","files":{"./examples/stairwell.y3":"b4247627dfa4"}}
 {"args":["fmt","examples/stairwell.y3","-p","strong","--check"],"status":0,"out":"d41d8cd98f00","err":"d41d8cd98f00"}
 {"args":["fmt","broken.y3"],"status":1,"out":"d41d8cd98f00","err":"0823c04b4517"}
-{"args":["fmt","examples/ffi/ffi.y3","-p","sideways"],"status":1,"out":"d41d8cd98f00","err":"702aa123ebfd"}
+{"args":["fmt","examples/ffi/ffi.y3","-p","sideways"],"status":1,"out":"d41d8cd98f00","err":"36493497014b"}
 {"args":["unpack","examples/stairwell-named.y3"],"status":0,"out":"f6bc6130dbcf","err":"d41d8cd98f00","files":{"./examples/stairwell-named/META-INF/manifest.toml":"a7b89577174d","./examples/stairwell-named/planes/detour.y2":"14ef28046165","./examples/stairwell-named/space/main.y3s":"72e610a072e8"}}
 {"args":["unpack","examples/stairwell-named.y3"],"status":1,"out":"d41d8cd98f00","err":"ff1a01510fb5"}
 {"args":["unpack","examples/stairwell-named.y3","--force"],"status":0,"out":"f6bc6130dbcf","err":"d41d8cd98f00"}

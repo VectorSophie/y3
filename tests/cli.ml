@@ -38,6 +38,8 @@ let run args stdin =
   (status, out, err)
 
 let () =
+  (* cmdliner colours its messages where TERM is set, even in a file. *)
+  Unix.putenv "NO_COLOR" "1";
   let lines = List.filter (( <> ) "") (String.split_on_char '\n' (read commands)) in
   let folder = Filename.temp_dir "y3-cli" "" in
   List.iter (fun (from, into) -> copy from (Filename.concat folder into)) [ ("examples", "examples"); ("tests/conformance", "conformance"); ("tests/cli", ".") ];
