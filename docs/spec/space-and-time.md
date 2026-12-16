@@ -2,16 +2,16 @@
 
 > In space, Y3 moves. In time, Y3 states.
 
-Status: **accepted design**, implemented. The layers are specified in the other documents
-of `docs/spec/` and `docs/internals/` (index: `docs/README.md`). It supersedes the language
-model in `../history/samchagak.md`; §12 lists what carries over.
+The overview of the language: how a file becomes a building, how the pointer moves, and
+how tense turns sentences into either actions or facts. Each part is specified in detail
+on its own page ([index](../README.md#the-language)).
 
-Every program in this document was traced by hand against the rules stated here, and
-each is a conformance test (`tests/conformance/`) with its expected outcome.
+Every program on this page is a conformance test (`tests/conformance/`) with its expected
+outcome.
 
 ---
 
-## Locked decisions
+## Ground rules
 
 | # | Decision |
 |---|---|
@@ -20,7 +20,7 @@ each is a conformance test (`tests/conformance/`) with its expected outcome.
 | D3 | **No past machine snapshots.** The runtime keeps only the symbolic value versions and dependency information that temporal constraints need (§6.1). |
 | D4 | **Orthography is lint, not syntax.** Interchangeable allomorphs (은/는, 이/가, 을/를, 으로/로, 이었다/였다) are all accepted, reported as non-canonical, and rewritten by the formatter. Particles and endings that change meaning stay semantic (§5.5). |
 | D5 | **Loops are anchor-based cycles inside spatial execution**, not whole planes. `여기가 처음이다` opens a cycle, `끝은 처음이다` continues it, and a plane can hold several cycles (§4). |
-| D6 | **One implementation of the language.** One parser, one semantic model, in OCaml (TypeScript until December 2026: [the migration](../internals/engine-migration.md)). Integers are unbounded and exact. The solver is a small hand-written linear-equality solver: no Z3, no SMT. |
+| D6 | **One implementation of the language.** One parser, one semantic model, in OCaml. Integers are unbounded and exact. The solver is a small hand-written linear-equality solver: no Z3, no SMT. |
 | D7 | **Pipeline discipline:** source → AST → semantic model → runtime. The parser never constructs runtime behaviour. |
 
 ---
@@ -46,21 +46,6 @@ The core rule:
 The **tense morpheme is the type tag** of a sentence. From the sentence-final form
 alone, the parser decides whether a cell is an action (the machine runs it) or a
 relation (the solver records it). No cell is ever both.
-
-### Answers at a glance
-
-| # | Question | Short answer | § |
-|---|---|---|---|
-| 1 | Container in the architecture | A single text document parsed into an AST, then resolved into a semantic `Space`. Inline and named planes become identical layers. `unpack`/`pack` convert to and from a folder. | 1 |
-| 2 | Y2 / Y3 grammar | An EBNF over `⟦ ⟧`, `[ ]`, `:name:`, and `※`. Indentation and gaps are never read. Planes are rectangular. | 2 |
-| 3 | Orientation | 24 cube orientations (forward, up). `본다` turns, `간다` steps once, `층` translates in z. Edges are VOID. Default facing is 남, down the page. | 3 |
-| 4 | Minimal temporal model | Immutable value versions with affine terms over unknowns. Linear equalities. No machine snapshots. | 6 |
-| 5 | Unambiguous tense | A closed set of sentence-final forms. Orthographic variants are linted; meaning-bearing forms are parsed. Only the copula conjugates. | 5 |
-| 6 | How much retrocausality is core | Equational retrocausality is core. Choosing among histories is experimental. | 9 |
-| 7 | `끝은 처음이다` loops | Anchor-based cycles: `끝은 처음이다` takes the back-edge to the anchor. When a conditional back-edge's condition fails, execution falls through and leaves the loop. `처음은 끝이었다` is its relational twin. | 4, 7 |
-| 8 | Separating execution and solving | Two engines behind five calls. Control flow on an unknown is `UNRESOLVED`. | 8 |
-| 9 | Anti-collapse rules | Seven rules. | 10 |
-| 10 | Tiers | Core / experimental / future. | 11 |
 
 ---
 
@@ -810,27 +795,7 @@ This is search, which is why it stays outside core.
 
 ---
 
-## 11. Tiers
-
-| Tier | Contents |
-|---|---|
-| **Core** | Text `.y3` document, `⟦ ⟧`/`[ ]`/`:ref:`/`※`, rectangular planes, VOID edges, formatter projections, `pack`/`unpack`; 24 orientations, `본다`/`간다`/`층`; anchor cycles (`여기가 처음이다`, `끝은 처음이다`, `끝이다`); nouns, particles, frames, orthography lint; `bigint`; tense (`이다`, `미정이다`, `였다`, `일 것이다`), `처음의`/`끝의`, `처음은 끝이었다`; channels; linear solver; provenance; seven outcomes with 진단 reports. |
-| **Experimental** (manifest flags) | Future conditional `일 것이라면`; Novikov selection for ambiguous bootstraps; past-tense verbs as transition assertions; counterfactual `이었다면`; inequalities in past/future statements. |
-| **Future ideas** | Explicit wrapped/toroidal topology; IDE projections (orthographic/top/side/exploded) and a time-scrubber; `.y4` recorded runs (space × time); **거울**, the 24 improper orientations as the left-handed mirror self; **13인의아해**, concurrent pointers; a Rust solver behind the same interface, for native and WebAssembly. |
-
----
-
-## 12. Relation to earlier proposals
-
-- **From `../history/design-review.md`:** the bug list, the shift-versus-flight fix (now `층`),
-  and static checking carry over. Label jumps do not, because cycles replace them.
-- **From `../history/samchagak.md`:** Yi Sang naming, 진단 reports, and citing the poems carry
-  over. The glyph register, value stack, wings, and `光` rewind are dropped. The mirror
-  and the children are future ideas.
-
-## 13. Settled questions
-
-The questions left open when this design was accepted, as the implementation answers them:
+## 11. Small rules
 
 1. **Output lines.** `말한다` ends a line.
 2. **Default facing 남.** Kept: with no wrap, a column of sentences facing 동 would hit

@@ -8,6 +8,7 @@ desktop/      the IDE (Rust): engine/, scene/, ide/; vscode/; fonts/, licences/
 examples/     programs: space/, time/, verse/, ffi/; legacy/ for the first language
 tests/        the engine's tests, with conformance/ fixtures
 docs/         this documentation
+.github/      CI, the release workflow and version.sh
 ```
 
 ## Build
@@ -74,10 +75,36 @@ information (`desktop/ide/y3-ide.rc`) in `y3-ide.exe`.
 
 ## Releases
 
-A release is a tag `vX.Y.Z` with its entry in [CHANGELOG.md](../CHANGELOG.md), and the zip
-`desktop/package.ps1` makes: the IDE, the `y3` command, the engine library, the examples and
-the licence of everything in it. It needs nothing installed. The C runtime is linked in;
-GMP stays a file of its own, as its licence (LGPL) asks, so that it can be replaced.
+Every place that carries the version (`y3 --version`, the replay header, the Cargo crates,
+the IDE's version resource, the VS Code extension) must agree; `.github/version.sh` checks
+them and prints the version.
+
+1. Bump the version in all of them, and give `CHANGELOG.md` a `## X.Y.Z (date)` section.
+   Run `.github/version.sh`.
+2. Merge, then tag that commit and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. `.github/workflows/release.yml` builds and drafts a GitHub Release with the changelog
+   section as its notes:
+
+   | File | What |
+   |---|---|
+   | `y3-X.Y.Z-windows-x64.zip` | `desktop/package.ps1`: the IDE, the `y3` command, the engine library with GMP beside it (LGPL: kept a file of its own so it can be replaced), the examples and every licence. Needs nothing installed. |
+   | `y3-X.Y.Z-linux-x64.tar.gz` | the `y3` command, built on Ubuntu 22.04; needs `libgmp10` |
+   | `y3-X.Y.Z-macos-arm64.tar.gz` | the `y3` command with GMP beside it, signed ad hoc |
+   | `y3-X.Y.Z.vsix` | the VS Code extension |
+   | `y3-X.Y.Z.tar.gz`, `y3.X.Y.Z.opam` | the source opam builds from (without `desktop/`), and the opam file for it |
+   | `SHA256SUMS` | |
+
+   Each build runs two examples before it is kept, and the opam job installs the package
+   from the tarball with its tests, as opam-repository would.
+4. Check the draft and publish it.
+5. Submit to [opam-repository](https://github.com/ocaml/opam-repository): copy
+   `y3.X.Y.Z.opam` to `packages/y3/y3.X.Y.Z/opam` in a fork and open a pull request. (Or,
+   with [opam-publish](https://github.com/ocaml-opam/opam-publish):
+   `opam publish https://github.com/VectorSophie/y3/releases/download/vX.Y.Z/y3-X.Y.Z.tar.gz`.)
+   The published release must be live first: opam-repository's CI downloads the tarball.
+
+A pull request that changes the release workflow, `package.ps1`, the extension or the opam
+metadata runs every build in the workflow without publishing anything.
 
 ## Conventions
 

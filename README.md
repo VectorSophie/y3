@@ -11,32 +11,33 @@
 
 <p align="center">
   <a href="https://github.com/VectorSophie/y3/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/VectorSophie/y3/ci.yml?branch=main&label=tests" alt="tests"></a>
-  <img src="https://img.shields.io/badge/status-experimental-orange" alt="status: experimental">
-  <img src="https://img.shields.io/badge/platforms-OCaml%205.4%20%C2%B7%20IDE%3A%20Windows-informational" alt="platforms: the language with OCaml 5.4, the IDE on Windows">
+  <a href="https://github.com/VectorSophie/y3/releases/latest"><img src="https://img.shields.io/github/v/release/VectorSophie/y3?label=release" alt="latest release"></a>
+  <img src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-informational" alt="platforms: Linux, macOS and Windows; the IDE on Windows">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="license: MIT"></a>
 </p>
 
 <p align="center">
+  <a href="#install">Install</a> ·
   <a href="docs/getting-started.md">Getting started</a> ·
   <a href="docs/README.md">Docs</a> ·
-  <a href="docs/spec/space-and-time.md">The language</a> ·
   <a href="docs/ide.md">The IDE</a> ·
-  <a href="docs/architecture.md">Architecture</a> ·
-  <a href="docs/design.md">Design</a>
+  <a href="https://github.com/VectorSophie/y3/releases">Releases</a>
 </p>
 
 <p align="center">
   <img src="docs/images/lighthouse.png" width="760" alt="The lighthouse program as the IDE draws it: three floors of cubes with their operations typeset on them, the stair in blue and the promise of the first sentence in vermilion">
 </p>
 
-Every sentence is a cell, every plane of cells a floor. A pointer walks through the floors
-and runs the sentences it reaches in the **present tense**. Sentences in the **past or
-future tense** do not run: they are equations over values that may not be known yet, and
-the run is solved as a whole, so a later sentence can decide what an earlier one printed.
+A Y3 program is laid out like a building. Every sentence is a cell, every grid of cells
+a floor. A pointer walks through the floors and runs the sentences it reaches that are in
+the **present tense**. Sentences in the **past or future tense** don't run. Instead they
+say what a value *was* or *will be*, and Y3 solves the whole run at once, so a later
+sentence can decide what an earlier one printed.
 
 ## Try it
 
-Two statements, neither enough alone (`examples/verse/simultaneous.y3`):
+Two unknowns and two statements about them, neither enough on its own
+(`examples/verse/simultaneous.y3`):
 
 ```
 ⟦ 연립
@@ -52,8 +53,9 @@ Two statements, neither enough alone (`examples/verse/simultaneous.y3`):
 ⟧
 ```
 
-The output of `y3 trace examples/verse/simultaneous.y3`, one line per
-step with its position, heading and sentence:
+In English: *alpha is unknown; beta is unknown; alpha was beta plus 1; beta was alpha
+times 2 minus 4; say alpha; say beta; the end.* `y3 trace` shows each step with where the
+pointer stood, which way it faced, and what the sentence did:
 
 ```console
 1 (0,0,0) 남/위 [알파는 미정이다.] → (0,1,0) 남/위
@@ -78,9 +80,10 @@ symbols:
   α2 (베타, born t2) = 2 at t4
 ```
 
-`미정이다` makes a value unknown, and the past tense `였다` states what it was. The two
-statements are solved together: α₁ = α₂ + 1 and α₂ = 2α₁ − 4 leave exactly one answer.
-No sentence runs backwards; the constraints fix values the run already carried as symbols.
+`미정이다` (*is unknown*) gives a name a value nobody knows yet, written α. The past tense
+`였다` (*was*) doesn't run; it states a fact. The two facts are solved together:
+α₁ = α₂ + 1 and α₂ = 2α₁ − 4 have exactly one answer, so the program prints `3` and `2`.
+Nothing runs backwards. Printing an unknown just waits until it is known.
 
 The lighthouse in the picture (`examples/space/lighthouse.y3`) promises how bright it
 will be before the stair is climbed:
@@ -96,11 +99,14 @@ will be before the stair is climbed:
 ⟧
 ```
 
-Two more floors hold the stair. It prints `30` before the first lap and `30` again when
-the lamp is lit: 1² + 2² + 3² + 4². In the IDE the vermilion ribbon is that promise,
-running from the moment it comes true back to the sentence that relied on it.
+Its first sentence says *the light is the sum at the next lighting*, so it can print the
+total before the loop has computed it. Two more floors hold the stair. It prints `30`
+(1² + 2² + 3² + 4²) before the first lap and `30` again when the lamp is lit. In the IDE
+the vermilion ribbon is that promise, running from the moment it comes true back to the
+sentence that relied on it.
 
-A contradiction is reported, not guessed around (`examples/verse/paradox.y3`):
+When the facts contradict each other, Y3 says so instead of guessing
+(`examples/verse/paradox.y3`):
 
 ```console
 $ y3 run examples/verse/paradox.y3
@@ -112,89 +118,81 @@ $ y3 run examples/verse/paradox.y3
 
 | | |
 |---|---|
-| **Space** | `⟦ … ⟧` is a plane: each line a row, each sentence a cell, `·` an empty cell. Planes stack into floors, so a program has coordinates (x, y, z). The pointer turns (`동쪽을 본다`), climbs (`위층으로 간다`) and loops through named points (`여기가 처음이다`, `끝은 처음이다`). |
-| **Time** | `미정이다` (unknown), `였다` (was), `일 것이다` (will be), `다음 X 때의` (its value at the next moment X), channels that send a value to an earlier step, and fixed points across iterations. Exact solutions over integers and text: linear equalities, no search. |
-| **Outcomes** | A run ends in `HALT`, or says why it could not: `PARADOX` (the constraints contradict), `AMBIGUOUS` (they leave the output open), `UNRESOLVED` (a branch needed an unknown), `VOID` (it stepped where there is no cell), `STEP_LIMIT` or `FAULT`. |
-| **An ordinary core** | Static types inferred without annotations (`i64` by default, checked arithmetic), records and sums with exhaustive matches, callable planes, modules, and a standard library called with a colon: `크기는 수학 절댓값: 값`. Weird control flow, boring values. |
-| **Engines** | A reference interpreter, a bytecode VM and a WebAssembly backend, kept equal by differential tests. Foreign code through the wasm32 C ABI, capabilities, and deterministic replay of recorded runs. |
-| **Notation** | The building is a projection of the program, never a second source. Roofs carry the operation as typeset mathematics; sides carry the values at the playhead, coordinates, moments and the constraints a cell took part in. Blue ribbons are execution, vermilion ribbons are time. |
-| **The IDE** | The source beside a depth-tested 3D viewport. Floors can be exploded, isolated or sectioned without changing a coordinate. Drag a cube and its sentence moves in the source; type in the source and the building follows; undo restores both. An inspector shows what a cell did and the equations it took part in; a timeline plays the run. Porcelain (light) and Abyss (dark). |
-
-Current: everything above. The language and its command are built and tested with OCaml 5.4;
-the IDE runs on Windows. Experimental: verse notation, spoken arithmetic (`더하기`, `곱하기`)
-and the routing of ribbons. See [Limits](#limits).
+| **Space** | `⟦ … ⟧` is a floor: each line a row, each sentence a cell, `·` an empty cell. Floors stack, so every sentence has coordinates (x, y, z). The pointer turns (`동쪽을 본다`, *face east*), climbs (`위층으로 간다`, *go upstairs*) and loops back to named points (`여기가 처음이다`, *here is the beginning*). |
+| **Time** | Say what a value was (`였다`), will be (`일 것이다`), or will be the next time something happens (`다음 X 때의`); send a value back to an earlier step. Y3 solves these exactly: linear equations over integers and text, no guessing. |
+| **Honest endings** | A run ends normally (`HALT`) or says why it couldn't: the facts contradict (`PARADOX`), they leave an answer open (`AMBIGUOUS`), a decision needed something still unknown (`UNRESOLVED`), the pointer walked off the building (`VOID`), it ran too long (`STEP_LIMIT`), or a runtime error (`FAULT`). |
+| **A normal language underneath** | Types are inferred, so you never write them. Integer overflow is an error. Records, tagged unions, arrays, functions (callable floors), modules and a standard library: `크기는 수학 절댓값: 값` (*size is math.abs of value*). Unusual control flow, ordinary values. |
+| **Fast and portable** | Programs run on a bytecode VM by default, or compile to WebAssembly. They can call C code compiled to WebAssembly, and a run can be recorded and replayed exactly. |
+| **The IDE** | The source next to a 3D view of the building. The roof of each cube shows its operation as mathematics; the sides show its values as the run plays. Pull floors apart, look at one floor, or cut through. Drag a cube and its sentence moves in the source; edit the source and the building follows. Light and dark themes. |
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  doc[".y3 document"] --> parse["parse<br/>planes · sentences"]
-  parse --> hir["typed IR<br/>types · tense · names"]
-  hir --> engines["interpreter · VM · WebAssembly"]
-  engines --> core["runtime core<br/>spatial machine · temporal solver · effects"]
-  core --> run["outcome and trace"]
-  hir --> view["view<br/>mathematics · executions · relations"]
-  run --> view
-  view --> scene["scene<br/>massing · routes · typesetting"]
-  scene --> ide["IDE<br/>GPUI · wgpu"]
-  editor["editor model<br/>identities · edits · undo"] --> doc
-  ide --> editor
+  doc[".y3 file"] --> check["parse and check<br/>sentences · types · tense"]
+  check --> run["run<br/>the pointer walks · time is solved"]
+  run --> out["output and how it ended"]
+  check --> ide["the IDE<br/>the building, in 3D"]
+  run --> ide
+  ide -->|"edits"| doc
 ```
 
-The language is one OCaml implementation (`engine/`). Its three engines share one runtime
-core, so space, time and effects mean the same on each. The IDE is Rust (`desktop/`) and
-loads the engine as a library: the engine says what each cell is and did, the scene library
-turns that into a building, and an edit made in the building goes back as a command the
-engine checks. Nothing outside the engine knows the language. Details:
-[architecture](docs/architecture.md).
+The language is a single OCaml implementation (`engine/`) behind the `y3` command. The IDE
+is Rust (`desktop/`) and loads that same engine as a library, so it never has its own idea
+of what a program means. Details: [architecture](docs/architecture.md).
 
-## Install and run
+## Install
 
-With [opam](https://opam.ocaml.org) and OCaml 5.4:
+**Download** the latest [release](https://github.com/VectorSophie/y3/releases/latest):
+
+| | |
+|---|---|
+| Windows 10 and 11 | `y3-<version>-windows-x64.zip`: the IDE and the `y3` command. Unzip and run; nothing to install. |
+| Linux (x64) | `y3-<version>-linux-x64.tar.gz`: the `y3` command. Needs GMP (`libgmp10`), which nearly every distribution has. |
+| macOS (Apple silicon) | `y3-<version>-macos-arm64.tar.gz`: the `y3` command. It isn't signed: run `xattr -d com.apple.quarantine y3 libgmp.10.dylib` once in the unzipped folder. |
+| VS Code | `y3-<version>.vsix`: `code --install-extension y3-<version>.vsix` (needs the `y3` command). |
+
+**With opam** (OCaml 5.4):
 
 ```sh
-opam install .                             # the y3 command, into the current switch
+opam install y3
+```
+
+**From source:** `opam install . --deps-only`, then `dune build`; see
+[development](docs/development.md).
+
+Then:
+
+```sh
 y3 run examples/space/lighthouse.y3        # 30, 30
-y3 trace examples/space/tower.y3           # every step and its effects
-y3 check examples/space/lighthouse.y3      # structure, sentences, types
+y3 trace examples/space/tower.y3           # every step and what it did
+y3 check examples/space/lighthouse.y3      # check it without running it
+y3-ide examples/space/lighthouse.y3        # Windows: open it as a building
 ```
 
-The `y3` command also formats, builds bytecode or WebAssembly, runs the tests written in
-a program's manifest, records and replays runs, and prints the typed IR, CFG and MIR
-([toolchain](docs/toolchain.md)).
+The `y3` command also formats code, runs tests, compiles to bytecode or WebAssembly, and
+records and replays runs ([toolchain](docs/toolchain.md)). In the IDE, `Space` plays the
+run, `e` pulls the floors apart, `i` shows one floor, `s` cuts through, `t` switches theme,
+and `F1` shows help ([the IDE](docs/ide.md)).
 
-**The IDE** (Windows 10 and 11). `desktop/package.ps1` builds it, with the command, into a
-folder that runs on its own ([development](docs/development.md)):
-
-```sh
-y3-ide examples/space/lighthouse.y3
-```
-
-`Space` plays the run · `e` explode · `i` isolate a floor · `s` section · `t` theme · drag a
-cube to move its sentence · `Ctrl+S` save · `F1` about. The guide is [docs/ide.md](docs/ide.md).
-
-**VS Code (experimental):** `desktop/vscode`, the language without the building, from the same command.
-
-More programs in `examples/`: `space/` (tower, twin towers, helix, hailstone, balance),
-`time/` (settlements and a market solved across a run, the thirteen children), `verse/`
-(paradox, ouroboros, 오감도) and `ffi/`.
+More programs in `examples/`: `space/` (a tower, twin towers, a helix, hailstone numbers, a
+balance), `time/` (accounts and a market settled across a run, the thirteen children), `verse/`
+(paradox, ouroboros, 오감도) and `ffi/` (calling C).
 
 ## Limits
 
-- The IDE is Windows only: its viewport is a DirectComposition visual. The engine library and
-  the renderer are portable; another platform needs its own surface.
-- Typing Korean through an input method is not yet tested systematically in the IDE.
-- Repeated relations through time are drawn as one ribbon, without their count.
-- Time is linear: a product of two unknowns stays `UNRESOLVED`, and an ambiguous system
-  is reported, never chosen. Future-dependent branching is not built.
-- The language is before 1.0: the notation and the standard library may still change.
+- The IDE runs on Windows only. The `y3` command runs everywhere.
+- Time is linear: Y3 can solve `a = 2·b + 1`, but two unknowns multiplied together stay
+  `UNRESOLVED`, and when more than one answer fits, Y3 reports `AMBIGUOUS` rather than
+  picking one. Branching on a value that is only known later isn't supported.
+- Typing Korean through an input method hasn't been tested much in the IDE.
 
 ## Documentation
 
 [Getting started](docs/getting-started.md) · [The language](docs/README.md#the-language) ·
 [The toolchain](docs/toolchain.md) · [The IDE](docs/ide.md) ·
-[Architecture](docs/architecture.md) · [Internals](docs/README.md#internals) ·
-[Design](docs/design.md) · [Development](docs/development.md) · [History](docs/README.md#history)
+[Architecture](docs/architecture.md) · [Design](docs/design.md) ·
+[Development](docs/development.md)
 
 ## Why 이상
 

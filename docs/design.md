@@ -12,7 +12,7 @@ The specifications are in [`spec/`](spec/); where Y3 sits among related language
 | Present tense executes, past and future constrain | A pointer runs present-tense sentences; past and future tense are equations solved across the whole run. The rest of the language follows from this rule. | [space and time](spec/space-and-time.md) |
 | A program is one text document with hard edges | `.y3` holds every plane; a blank cell exists, VOID does not; rows never wrap. | [space and time](spec/space-and-time.md), D1–D2 |
 | One implementation, in OCaml | One parser and one semantic model; exact integers; a small hand-written solver, no SMT. Front ends ask it, never re-implement it. TypeScript until December 2026: [the migration](internals/engine-migration.md). | [space and time](spec/space-and-time.md), D6 |
-| Time solves straight lines | Linear equalities over integers and text, solved exactly, no search. An open system is `AMBIGUOUS` and is never chosen; choosing would be a Novikov selection. | [temporal core](spec/temporal-core.md), [cycles](spec/temporal-cycles.md) |
+| Time solves straight lines | Linear equalities over integers and text, solved exactly, no search. An open system is `AMBIGUOUS`: Y3 never picks one answer for you. | [temporal core](spec/temporal-core.md), [cycles](spec/temporal-cycles.md) |
 | Weird control flow, boring values | Value semantics, checked fixed-width arithmetic (`i64` by default), no null. | [runtime model](spec/runtime-model.md) |
 | Three engines, one core | The interpreter is the reference; the VM and WebAssembly backend must agree with it on every fixture and on generated programs. | [compiler pipeline](internals/compiler-pipeline.md) |
 | A controlled way out | Foreign code is WebAssembly with no imports; every effect passes one gate with capabilities; runs can be recorded and replayed. | [systems boundary](spec/systems-boundary.md) |
@@ -22,24 +22,13 @@ The specifications are in [`spec/`](spec/); where Y3 sits among related language
 
 ### The IDE: GPUI
 
-Decided 2026-12-15. `desktop/scene` (y3-scene) builds the meshes and draws them with
-wgpu, MSAA and a depth buffer into whatever texture a host gives it. `desktop/ide`
-(y3-ide) hosts it beside gpui-kit's editor through DirectComposition, with no per-frame
-readback. The comparison that decided it (release builds, the same scene, each with the
-Node process the language then ran in, which is gone since):
-
-| Host | Viewport | Memory | Notes |
-|---|---|---|---|
-| GPUI (gpui-kit, gpui-fast 0.1.22) | DComp visual under the window; HUD and input in GPUI's deferred layer above it | 320–390 MB | Apache-2.0. Text drawn onto the overlay's transparent pixels composites additively, so overlays need a plate. |
-| Floem | pre-pass hook in vger's frame (a 28-line patch), window transparent | 440–490 MB | MIT. Needs the renderer patch to stay applied. |
-
-RSCode and VSCodium (the extension in a webview) used 0.8–1.3 GB and were still a
-browser view. The Floem host, the earlier GPUI viewer and the comparison tooling are on
-the branch `archive/desktop-experiments`, with the Floem patch in
-`patches/floem-vger-prepass.patch` and the steps to reproduce it in `y3-floem/README.md`.
-
-A skeletal-serpent rendering of the run was explored and shelved in December 2026; its
-code and Blender scenes are on the branch `archive/serpent`.
+Decided in December 2026. `desktop/scene` builds the building's meshes and draws them
+with wgpu into a texture; `desktop/ide` shows that texture beside a GPUI text editor. GPUI
+was measured against Floem, VSCodium and RSCode drawing the same scene. It used the least
+memory (320–390 MB, against 440–490 MB for Floem and 0.8–1.3 GB for the editors built on a
+browser view), and it needed no patched renderer. The other hosts and the measurements are on
+the branch `archive/desktop-experiments`; a shelved rendering of the run as a serpent is
+on `archive/serpent`.
 
 ## Experimental additions
 
