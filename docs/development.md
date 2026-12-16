@@ -68,8 +68,8 @@ crates on Windows, on every push to `main` and on pull requests.
 `desktop/ide/assets/y3-logo.svg` is the logo: pale blue `#D4E1E8` and gold `#F3A805` on a
 transparent background. Use it as it is; on light backgrounds put it on the Abyss tile,
 `#000C18`. `cargo run --release -p y3-ide --example icons` (from `desktop/`) renders it
-on that tile into `desktop/ide/assets/y3.ico` (16–256 px), `desktop/ide/assets/y3-128.png`
-and `docs/images/y3-icon.svg`. `desktop/ide/build.rs` embeds the icon and the version
+on that tile into `desktop/ide/assets/y3.ico` (16–256 px) and `desktop/ide/assets/y3-128.png`,
+and with no tile into `docs/images/y3-icon.svg`. `desktop/ide/build.rs` embeds the icon and the version
 information (`desktop/ide/y3-ide.rc`) in `y3-ide.exe`.
 
 ## Releases
