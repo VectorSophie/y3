@@ -6,6 +6,7 @@ name: Release
 on:
   push:
     tags: ['v*']
+    branches: [release-1.0-check]
   pull_request:
     paths:
       - .github/workflows/release.yml
