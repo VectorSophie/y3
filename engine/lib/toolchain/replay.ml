@@ -14,7 +14,7 @@ module C = Y3_runtime.Core
 
 let magic = "Y3REPLAY"
 let version = 1
-let toolchain = Printf.sprintf "y3 0.1.0 (Y3BC %d)" Y3_compiler.Bytecode.version
+let toolchain = Printf.sprintf "y3 1.0.0 (Y3BC %d)" Y3_compiler.Bytecode.version
 
 exception Error of string
 

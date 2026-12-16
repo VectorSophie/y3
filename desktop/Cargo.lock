@@ -8474,7 +8474,7 @@ checksum = "40de123dbb523ebcc00d61ec01840ad192578afc378d859f3429caa38308fad5"
 
 [[package]]
 name = "y3-engine"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "libloading",
  "serde_json",
@@ -8482,7 +8482,7 @@ dependencies = [
 
 [[package]]
 name = "y3-ide"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "embed-resource",
@@ -8499,7 +8499,7 @@ dependencies = [
 
 [[package]]
 name = "y3-scene"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "bytemuck",
  "formel",
