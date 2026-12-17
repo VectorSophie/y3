@@ -323,7 +323,7 @@ let () =
   Native_host.use_unicode_console ();
   set_binary_mode_out stdout true;
   set_binary_mode_out stderr true;
-  let info = Cmd.info "y3" ~version:"0.1.0" ~doc:"Y3 (이삼): run, trace, check, format and compile programs" in
+  let info = Cmd.info "y3" ~version:"1.0.0" ~doc:"Y3 (이삼): run, trace, check, format and compile programs" in
   let status =
     try Cmd.eval' ~catch:false ~term_err:1 (Cmd.group info commands) with
     | Fatal m | Sys_error m | Packages.Error m | Y3_compiler.Cfg.Error m -> prerr_endline m; 1

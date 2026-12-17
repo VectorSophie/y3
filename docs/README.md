@@ -1,67 +1,57 @@
 # Y3 documentation
 
-## Use it
+## Start here
 
-- [Getting started](getting-started.md): install, a first program, space, time and outcomes.
-- [The toolchain](toolchain.md): the `y3` command, packages, tests, bytecode, WebAssembly, replay.
-- [The IDE](ide.md): reading the building, controls, the VS Code extension, limits.
+- [Getting started](getting-started.md): install, a first program, the Korean words you
+  need, space, time and how a run can end.
+- [The toolchain](toolchain.md): every `y3` command, tests, packages, bytecode,
+  WebAssembly, recording and replaying runs.
+- [The IDE](ide.md): reading the building, the controls, the VS Code extension.
 
 ## The language
 
-[Space and time](spec/space-and-time.md) is the design; each document below specifies
-one layer of it, as built.
+The reference, one topic per page. [Space and time](spec/space-and-time.md) is the overview
+the others fill in.
 
-| Document | Covers |
+| Page | What it covers |
 |---|---|
-| [Space and time](spec/space-and-time.md) | documents and planes, the spatial machine, tense as constraint, outcomes |
-| [The present tense](spec/present-tense.md) | the sentences that execute |
-| [The temporal core](spec/temporal-core.md) | 미정, 였다, 일 것이다, and the solver |
-| [Temporal cycles](spec/temporal-cycles.md) | channels, fixed points, time anchors |
-| [The typed core](spec/typed-core.md) | the typed IR, inference, colon calls |
-| [The language core](spec/language-core.md) | callable planes, records, sums, arrays, modules |
-| [The runtime model](spec/runtime-model.md) | values, numeric types, effects and the output barrier |
-| [The standard library](spec/standard-library.md) | every built-in namespace and call |
-| [The systems boundary](spec/systems-boundary.md) | what holds on each side of foreign code, WebAssembly and the host |
-| [Foreign functions](spec/ffi.md) | 외부 declarations and the wasm32 C ABI |
-| [Effects and replay](spec/replay.md) | the effect gate, capabilities, recording and replaying runs |
+| [Space and time](spec/space-and-time.md) | the big picture: files and floors, how the pointer moves, tense, worked examples |
+| [Sentences that run](spec/present-tense.md) | every present-tense sentence: assigning, adding, printing, turning, moving, loops, conditions |
+| [Unknowns and the past and future](spec/temporal-core.md) | 미정, 였다, 일 것이다, and how they are solved |
+| [Loops through time](spec/temporal-cycles.md) | sending values back in time, fixed points, named moments |
+| [Types](spec/typed-core.md) | how types are inferred, and calling functions with a colon |
+| [Functions, records and modules](spec/language-core.md) | callable floors, records, tagged unions, arrays, modules |
+| [Values and effects](spec/runtime-model.md) | integer and float types, overflow, comparisons, when output happens |
+| [The standard library](spec/standard-library.md) | every built-in call |
+| [Calling C](spec/ffi.md) | `외부` declarations and C code compiled to WebAssembly |
+| [Effects and replay](spec/replay.md) | permissions for effects, recording a run and replaying it |
+| [Safety boundaries](spec/systems-boundary.md) | what is guaranteed around foreign code, WebAssembly and the host |
 
-## Understand it
+## Working on Y3
 
-- [Architecture](architecture.md): the pieces, how they connect, and the principles.
-- [Design](design.md): the decisions and what each rests on, experimental additions,
-  open proposals.
-
-## Internals
-
-| Document | Covers |
-|---|---|
-| [The compiler pipeline](internals/compiler-pipeline.md) | CFG, MIR, optimisations, the three engines |
-| [Bytecode and the VM](internals/bytecode.md) | the Y3BC format, its verifier and versions |
-| [The WebAssembly backend](internals/wasm.md) | compiling Y3BC to WebAssembly |
-| [The editor model](internals/editor-model.md) | stable identities, structural edits, undo |
-| [Source mapping](internals/source-mapping.md) | from a cell to HIR, MIR, bytecode and a run |
-| [Semantic services](internals/lsp-services.md) | definition, references, rename, hover |
-| [From program to building](internals/notation.md) | massing, bands, faces and typesetting |
-| [The engine as a library](internals/native-interface.md) | the C interface, threads, cancelling, the requests |
-| [The migration to OCaml](internals/engine-migration.md) | how the engine was verified against the one before it |
-
-## Work on it
-
-- [Development](development.md): building, testing, icons, releases.
+- [Architecture](architecture.md): the pieces and how they fit.
+- [Design](design.md): the main decisions and why, experiments, open proposals.
+- [Development](development.md): building, testing, releasing.
 - [Contributing](../CONTRIBUTING.md) · [Security](../SECURITY.md) · [Changelog](../CHANGELOG.md)
 
-## Research
+How the engine works inside, for contributors:
 
-- [Reference models](research/reference-models.md): Esterel, Lustre, the Tardis monad,
-  Oz, constraint logic programming, closed timelike curves, 아희.
+| Page | What it covers |
+|---|---|
+| [The compiler pipeline](internals/compiler-pipeline.md) | from checked program to the three engines |
+| [Bytecode and the VM](internals/bytecode.md) | the bytecode format and its checks |
+| [The WebAssembly backend](internals/wasm.md) | compiling bytecode to WebAssembly |
+| [The editor model](internals/editor-model.md) | how edits keep each cell's identity, and undo |
+| [Source mapping](internals/source-mapping.md) | from a cell to the code it became and what it did |
+| [Editor services](internals/lsp-services.md) | go to definition, references, rename, hover |
+| [From program to building](internals/notation.md) | how the IDE lays out and typesets a program |
+| [The engine as a library](internals/native-interface.md) | the C interface the IDE uses |
+| [The move to OCaml](internals/engine-migration.md) | how the engine was checked against the TypeScript one before it |
 
-## History
+Background: [related languages and ideas](research/reference-models.md) (Esterel, Lustre,
+the Tardis monad, Oz, constraint logic programming, closed timelike curves, 아희).
 
-- [`history/first-language/`](history/first-language/): the first language, one line per cell. `y3 run` still
-  runs its programs (`examples/legacy/`). Its `language-spec-v2.md` is a revision of that
-  language, not today's.
-- [The design review](history/design-review.md) and
-  [삼차각설계도](history/samchagak.md): the two proposals that led to today's language.
-- Archived code is on branches: `archive/typescript` (the engine before OCaml, and the
-  browser workbench), `archive/desktop-experiments` (the Floem host and the earlier desktop
-  viewers) and `archive/serpent` (a shelved rendering of the run).
+Older material lives on branches. `archive/docs-history` has the first language (one
+line per cell; `y3 run` still runs its programs in `examples/legacy/`) and the two
+proposals that led to today's language. `archive/typescript`,
+`archive/desktop-experiments` and `archive/serpent` hold retired code.

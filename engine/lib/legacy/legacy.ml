@@ -1,4 +1,4 @@
-(* The first Y3 language (docs/history/first-language): one fixed sentence a line, placed on
+(* The first Y3 language (branch archive/docs-history, docs/history/first-language): one fixed sentence a line, placed on
    layers and lanes, moving a pointer over a stack and a tape. Kept so that its programs
    still run; it shares nothing with the language that replaced it. Numbers are binary64. *)
 

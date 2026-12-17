@@ -332,11 +332,9 @@ planned: the solver stays `A x = b` over integers, and text unification.
 
 1. **Callees are one floor.** A callable volume (several floors) would need a way to
    name its floors. Placing named planes inside a callable is the obvious candidate.
-2. **Comparisons beyond `=`** (`보다 크면`) are not in the core yet. Loops that count
-   are written with `=`/`≠`. The numeric tower of the [runtime model](runtime-model.md) is the natural place for ordering.
-3. **Field-by-name construction** (`점: 가로 1, 세로 2`) would read better than
+2. **Field-by-name construction** (`점: 가로 1, 세로 2`) would read better than
    positional construction for wide records.
-4. **Pattern-conditional sentences** (`[결과가 Err(e)이면 동쪽을 본다.]`) would make
+3. **Pattern-conditional sentences** (`[결과가 Err(e)이면 동쪽을 본다.]`) would make
    variant dispatch spatial. Today a match yields a value, and a branch tests it.
-5. **Canonical declarations.** `fmt` collapses whitespace in `자료` lines and
+4. **Canonical declarations.** `fmt` collapses whitespace in `자료` lines and
    canonicalises a signature's arrow, but does not re-render either from its parse.

@@ -4,7 +4,9 @@ Y3 draws a program as the building it describes: each cell a cube at its own
 coordinates, each plane a floor, the run as ribbons through them. The IDE holds the source
 and the building side by side, and either can be edited.
 
-It runs on Windows 10 and 11, from one folder with nothing to install. To build it:
+It runs on Windows 10 and 11, from one folder with nothing to install: download
+`y3-<version>-windows-x64.zip` from the [releases](https://github.com/VectorSophie/y3/releases/latest),
+unzip it, and open `y3-ide.exe` or pass it a file. To build it yourself:
 [development](development.md).
 
 ```sh
@@ -65,20 +67,22 @@ does not parse, the last building stays.
 
 ## VS Code
 
-Experimental: it passes its test against the engine with a stand-in for VS Code's API, and has
-not been run in VS Code itself.
+Experimental: it passes its test against the engine, but that test stands in for VS Code
+itself, so it hasn't been tried in a real VS Code window yet.
 
 `desktop/vscode` is an extension for `.y3` files: diagnostics, colours by meaning, hover,
 definition, references, rename, completion and formatting. Everything comes from the `y3`
 command (`y3 serve`), so `y3` has to be on `PATH`, or named in the setting `y3.path`. It
 shows no building; *Y3: Open in the Y3 IDE* starts the IDE on the file (`y3.idePath`).
 
-To try it from a checkout: `code --extensionDevelopmentPath=desktop/vscode`.
+Install `y3-<version>.vsix` from a release with
+`code --install-extension y3-<version>.vsix`, or try it from a checkout with
+`code --extensionDevelopmentPath=desktop/vscode`.
 
 ## Known limitations
 
-- Windows only: the viewport is a DirectComposition visual under the window. The engine
-  library, the scene and the renderer are portable; another platform needs its own surface.
+- Windows only. The engine and the renderer are portable; what ties it to Windows is how
+  the 3D view is placed under the window (DirectComposition).
 - Typing Korean through an input method has not been tested systematically.
 - A run is shown up to 6,000 steps. Past 3,000, each cell shows its last execution only.
 - Repeated relations (×n) are one ribbon, without their count.

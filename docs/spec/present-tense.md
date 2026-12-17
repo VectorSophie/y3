@@ -30,6 +30,7 @@ is a compile error. Reading one that this run hasn't assigned *yet* is a runtime
 | `[끝이다.]` | the end of the run (`HALT`) |
 | `[N이 E이면 ⟨sentence⟩.]` | do the sentence if N equals E |
 | `[N이 E이 아니면 ⟨sentence⟩.]` | do the sentence if N differs from E |
+| `[N이 E보다 크면 ⟨sentence⟩.]` `작으면` `크거나 같으면` `작거나 같으면` | do the sentence if N > E, <, ≥, ≤ ([runtime model](runtime-model.md)) |
 
 - **Equality.** A condition compares two values of the same type. Comparing
   the integer `3` with the text `"3"` is a type error at `y3 check`.

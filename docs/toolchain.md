@@ -1,19 +1,19 @@
 # The toolchain
 
-One `y3` command, Go-style.
+Everything is one command, `y3`.
 
-| Command | Does | Stops after |
-|---|---|---|
-| `y3 check <file>` | parse, resolve names and modules, type-check | HIR; nothing runs, no CFG |
-| `y3 fmt <file> [-w] [--check] [-p flat\|perspective\|strong]` | canonical text | — |
-| `y3 build <file> [-o out] [--target y3bc\|wasm]` | compile to a bytecode artifact (`docs/internals/bytecode.md`) or a WebAssembly one (`docs/internals/wasm.md`) | verified bytecode |
-| `y3 run <file \| artifact.y3b \| artifact.wasm> [--engine vm\|hir\|wasm] [--record r.y3r \| --replay r.y3r [--force]]` | run; the VM by default, the WASM backend for `.wasm`; record or replay effects (`docs/spec/replay.md`) | — |
-| `y3 trace <file> [--engine vm\|hir\|wasm]` | run, printing every step | — |
-| `y3 test [paths…] [--engine vm\|hir]` | run every program with a `[test]` table and check it | — |
-| `y3 doc [<file>] [--json] [--std]` | a module's documentation, or the standard library's | — |
-| `y3 lock <file>` | resolve git imports and write `y3.lock` | — |
-| `y3 serve` | answer engine requests, a JSON line each, for editors | — |
-| `y3 ir`, `y3 cfg`, `y3 mir [--optimized]`, `y3 bytecode` | inspect each stage | — |
+| Command | Does |
+|---|---|
+| `y3 run <file> [--engine vm\|hir\|wasm] [--record r.y3r \| --replay r.y3r [--force]]` | run a program (or a built `.y3b` / `.wasm`); record its effects, or replay a recording ([replay](spec/replay.md)) |
+| `y3 trace <file> [--engine vm\|hir\|wasm]` | run it, printing every step |
+| `y3 check <file>` | check the layout, sentences, names and types without running anything |
+| `y3 fmt <file> [-w] [--check] [-p flat\|perspective\|strong]` | format it the standard way |
+| `y3 test [paths…] [--engine vm\|hir]` | run every program that has a `[test]` table and check its output |
+| `y3 build <file> [-o out] [--target y3bc\|wasm]` | compile to bytecode ([format](internals/bytecode.md)) or WebAssembly ([backend](internals/wasm.md)) |
+| `y3 doc [<file>] [--json] [--std]` | show a module's documentation, or the standard library's |
+| `y3 lock <file>` | pin git imports in `y3.lock` |
+| `y3 serve` | answer engine requests from an editor, one JSON line each |
+| `y3 ir`, `y3 cfg`, `y3 mir [--optimized]`, `y3 bytecode` | show each compiler stage |
 
 The inspection commands are for debugging; nothing requires them.
 
@@ -26,22 +26,16 @@ through the same runtime core; a `.wasm` artifact always runs on it.
 
 Programs that declare foreign libraries (`[foreign]`, `docs/spec/ffi.md`) read them, from
 inside the program's directory only, when they are checked, built and run. `y3 test`
-runs each test with its own directory as the library root. The interpreter stays on purpose:
-the frozen corpus holds the engines equal on every fixture and on thousands of generated
+runs each test with its own directory as the library root. All three engines give the same
+results; the test suite holds them to that on every example and on thousands of generated
 programs.
 
-## The editor model
+## Editors
 
-Editors do not parse the command's output. They keep the engine open, as a library
-([native interface](internals/native-interface.md)) or as a process (`y3 serve`), and ask
-its editor model: stable ids, structural edits, undo/redo, source maps, builds, runs and
-semantic services (`docs/internals/editor-model.md`,
-`docs/internals/source-mapping.md`, `docs/internals/lsp-services.md`). Its builds run the same
-pipeline as `y3 build`. The only difference is that the debug map carries each cell's ids
-and the build's revision (Y3BC 3). A plain `y3 build` has no ids and stays
-byte-for-byte reproducible. There is no `y3 model` command: everything it would show is
-available as data through the API, and a dump command would be a second, unversioned
-format.
+Editors don't parse the command's output. They keep the engine open, as a library
+([native interface](internals/native-interface.md)) or as a process (`y3 serve`, one JSON
+request and answer per line), and ask it for diagnostics, edits, undo, builds, runs, go to
+definition, rename and the rest ([editor model](internals/editor-model.md)).
 
 ## Tests
 
