@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0
+## 1.0.0 (2026-12-17)
 
 The first release of the second Y3: a language written in Korean sentences, laid out as
 a building and run through space and time. It replaces the first language of 0.1, whose
